@@ -1,4 +1,5 @@
 import {budgetScopeExclusion} from './budget-pending.js';
+import {contar} from '../../design-system/copy.js';
 
 const normalizeAuditText = value => String(value || "").toLowerCase()
   .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -21,10 +22,12 @@ export const auditBudgetTechnicalScope = (orc, areaConstruida) => {
 
   const semQuantidade = itens.filter(item => !(Number(item.quantidade) > 0));
   const semPreco = itens.filter(item => !(Number(item.precoUnit) > 0));
-  if (semQuantidade.length) add("critico", `${semQuantidade.length} item(ns) sem quantidade`,
-    `Revisar: ${semQuantidade.slice(0,4).map(item=>item.descricao||item.codigo||"item sem descrição").join("; ")}.`);
-  if (semPreco.length) add("critico", `${semPreco.length} item(ns) sem preço`,
-    `O total está subestimado enquanto houver custo unitário zerado. Exemplos: ${semPreco.slice(0,4).map(item=>item.descricao||item.codigo||"item sem descrição").join("; ")}.`);
+  if (semQuantidade.length) add("critico", `${contar(semQuantidade.length,"item","itens")} sem quantidade`,
+    `Revisar: ${semQuantidade.slice(0,4).map(item=>item.descricao||item.codigo||"item sem descrição").join("; ")}.`,
+    // O id fica salvo no checklist: mantém a forma antiga, mesmo com o texto novo.
+    `critico-${semQuantidade.length}-item-ns-sem-quantidade`);
+  if (semPreco.length) add("critico", `${contar(semPreco.length,"item","itens")} sem preço`,
+    `O total está subestimado enquanto houver custo unitário zerado. Exemplos: ${semPreco.slice(0,4).map(item=>item.descricao||item.codigo||"item sem descrição").join("; ")}.`, `critico-${semPreco.length}-item-ns-sem-preco`);
   if (!(Number(areaConstruida) > 0)) add("atencao", "Área construída não informada",
     "Sem a área de referência não é possível testar quantitativos por m² nem custo por m².");
   if (!orc?.dataBase) add("atencao", "Data-base de preços não informada",
@@ -36,8 +39,9 @@ export const auditBudgetTechnicalScope = (orc, areaConstruida) => {
     porCodigo.set(chave,[...(porCodigo.get(chave)||[]),item]);
   });
   const repetidos=[...porCodigo.values()].filter(lista=>lista.length>1);
-  if(repetidos.length)add("atencao",`${repetidos.length} código(s) repetido(s)`,
-    "Pode ser distribuição legítima entre ambientes/etapas, mas confirme se as quantidades não foram duplicadas.");
+  if(repetidos.length)add("atencao",contar(repetidos.length,"código repetido","códigos repetidos"),
+    "Pode ser distribuição legítima entre ambientes/etapas, mas confirme se as quantidades não foram duplicadas.",
+    `atencao-${repetidos.length}-codigo-s-repetido-s`);
 
   const gruposCotacao = [
     {nome:"Bancadas e pedras", termos:["bancada","granito","marmore","quartzo","silestone"]},
@@ -51,7 +55,7 @@ export const auditBudgetTechnicalScope = (orc, areaConstruida) => {
     const encontrados=itens.filter(item=>grupo.termos.some(t=>normalizeAuditText(item.descricao).includes(normalizeAuditText(t))));
     const oficiais=encontrados.filter(item=>!/^(COTA[CÇ][AÃ]O|EXTERNO|PR[ÓO]PRIA)$/.test(String(item.fonte||"").trim().toUpperCase()));
     if(oficiais.length)add("cotacao",`${grupo.nome}: validar por cotação`,
-      `${oficiais.length} item(ns) usam preço de base oficial. Para fornecimento sob medida, confirme escopo, marca, medidas, instalação, frete e validade com fornecedores.`);
+      `${contar(oficiais.length,"item usa","itens usam")} preço de base oficial. Para fornecimento sob medida, confirme escopo, marca, medidas, instalação, frete e validade com fornecedores.`);
   });
 
   if (tem("porcelanato","ceramica","revestimento de piso","piso vinilico","piso laminado") && !tem("rodape")) add("atencao","Rodapés não localizados",

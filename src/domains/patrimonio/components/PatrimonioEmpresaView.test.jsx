@@ -31,7 +31,7 @@ it("cada bem tem uma ação direta e as demais num menu", async () => {
   await act(async () => gatilho.click());
   expect(gatilho.getAttribute("aria-expanded")).toBe("true");
   const itens = [...container.querySelectorAll("[role=menuitem]")].map(i => i.textContent);
-  expect(itens).toEqual(["Histórico", "Alterar status…"]);
+  expect(itens).toEqual(["Histórico", "Alterar situação…"]);
   expect(document.activeElement.textContent).toBe("Histórico");
 });
 
@@ -72,4 +72,40 @@ it("com busca sem resultado, Limpar filtros aparece e restaura a lista", async (
   expect(container.textContent).toContain("Nenhum bem com estes filtros");
   await act(async () => porRotulo("Limpar filtros").click());
   expect(container.textContent).toContain("Serra mármore 110mm");
+});
+
+const noDialogo = texto => [...document.querySelectorAll('[role="dialog"] button')].find(b => b.textContent.trim() === texto);
+const abrirSituacao = async props => {
+  await act(async () => root.render(<PatrimonioEmpresaView data={{ companyAssets: [asset] }} showToast={vi.fn()} dispatchCommand={vi.fn()} {...props} />));
+  await act(async () => porRotulo("Mais ações de Serra mármore 110mm").click());
+  await act(async () => [...container.querySelectorAll("[role=menuitem]")].find(i => i.textContent === "Alterar situação…").click());
+  const select = document.querySelector('[role="dialog"] select');
+  await act(async () => { select.value = "baixado"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+};
+
+it("baixa exige motivo à vista, avisa a consequência e só então envia", async () => {
+  const dispatchCommand = vi.fn(async () => ({ ok: false, reason: "Sem conexão." }));
+  await abrirSituacao({ dispatchCommand });
+  const dialogo = document.querySelector('[role="dialog"]');
+  expect(dialogo.textContent).toContain("Motivo *");
+  expect(dialogo.textContent).toContain("A baixa não pode ser desfeita");
+  expect(dialogo.textContent).toContain("Escreva o motivo para continuar.");
+  await act(async () => noDialogo("Dar baixa no bem").click());
+  expect(dispatchCommand).not.toHaveBeenCalled();
+  const campo = dialogo.querySelector("input");
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(campo, "Quebrou na obra"); campo.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => noDialogo("Dar baixa no bem").click());
+  expect(dispatchCommand.mock.calls[0][0].payload).toEqual({ assetId: "a1", status: "baixado", reason: "Quebrou na obra" });
+  // A falha fica no diálogo, com o motivo preservado.
+  expect(document.querySelector('[role="dialog"] [role="alert"]').textContent).toBe("Sem conexão.");
+  expect(campo.value).toBe("Quebrou na obra");
+});
+
+it("histórico mostra o evento em português", async () => {
+  const comHistorico = { ...asset, operationalHistory: [{ id: "h1", type: "ASSET_STATUS_CHANGED", after: { status: "manutencao" } }] };
+  await act(async () => root.render(<PatrimonioEmpresaView data={{ companyAssets: [comHistorico] }} showToast={vi.fn()} dispatchCommand={vi.fn()} />));
+  await act(async () => porRotulo("Mais ações de Serra mármore 110mm").click());
+  await act(async () => container.querySelector("[role=menuitem]").click());
+  expect(document.querySelector('[role="dialog"]').textContent).toContain("Situação alterada: Manutenção");
+  expect(document.querySelector('[role="dialog"]').textContent).not.toContain("ASSET_");
 });

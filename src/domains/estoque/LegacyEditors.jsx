@@ -1,20 +1,19 @@
 // Declarações extraídas literalmente da entrada legada; não importar LegacyApp aqui.
 import { Modal, Inp, Sel, Btn, Ic } from "../../legacy/ui.jsx";
 import { CATS_MATERIAL } from "../compras/LegacySupport.jsx";
-import { C } from "../../legacy/palette.js";
 
 
-export function ModalMaterial({ form, setForm, onSave, unidades = [] }) {
+export function ModalMaterial({ form, setForm, onSave, unidades = [], busy = false }) {
   const F = k => v => setForm(f => ({ ...f, [k]: v }));
   return (
     <Modal title={form.id ? "Editar insumo" : "Novo insumo"} onClose={()=>setForm(null)} wide footer={<>
       <Btn v="ghost" onClick={()=>setForm(null)}>Cancelar</Btn>
-      <Btn onClick={()=>onSave(form)}><Ic n="check"/> Salvar</Btn>
+      <Btn onClick={()=>onSave(form)} loading={busy&&"Salvando…"}><Ic n="check"/> Salvar</Btn>
     </>}>
       <div className="mrc-dialog-fields__row">
         <Inp label="Código automático" value={form.codigo} onChange={()=>{}} disabled/>
         <Inp label="Descrição *" value={form.descricao} onChange={F("descricao")}
-             placeholder="Cimento CP-II 50kg"/>
+             placeholder="Cimento CP-II 50kg" error={form.descricao.trim()?"":form.erros?.descricao}/>
         <Sel label="Unidade *" value={form.unidade} onChange={F("unidade")}
              options={unidades.map(u => ({ v:u.sigla, l:`${u.sigla} - ${u.nome}` }))}/>
         <Sel label="Categoria" value={form.categoria} onChange={F("categoria")}
@@ -29,7 +28,7 @@ export function ModalMaterial({ form, setForm, onSave, unidades = [] }) {
 }
 
 
-export function ModalComposicao({ form, setForm, onSave, materiais, unidades = [] }) {
+export function ModalComposicao({ form, setForm, onSave, materiais, unidades = [], busy = false }) {
   const F = k => v => setForm(f => ({ ...f, [k]: v }));
   const setItem = (i, campo, v) =>
     setForm(f => ({ ...f, itens: f.itens.map((x,k) => k===i ? {...x,[campo]:v} : x) }));
@@ -39,13 +38,13 @@ export function ModalComposicao({ form, setForm, onSave, materiais, unidades = [
   return (
     <Modal title={form.id ? "Editar composição" : "Nova composição"} onClose={()=>setForm(null)} wide footer={<>
       <Btn v="ghost" onClick={()=>setForm(null)}>Cancelar</Btn>
-      <Btn onClick={()=>onSave(form)}><Ic n="check"/> Salvar</Btn>
+      <Btn onClick={()=>onSave(form)} loading={busy&&"Salvando…"}><Ic n="check"/> Salvar</Btn>
     </>}>
       <div className="mrc-dialog-fields">
         <div className="mrc-dialog-fields__row">
           <Inp label="Código automático" value={form.codigo||""} onChange={()=>{}} disabled/>
           <Inp label="Serviço *" value={form.nome} onChange={F("nome")}
-               placeholder="Alvenaria de vedação"/>
+               placeholder="Alvenaria de vedação" error={form.nome.trim()?"":form.erros?.nome}/>
           <Sel label="Unidade *" value={form.unidade} onChange={F("unidade")}
                options={unidades.map(u => ({ v:u.sigla, l:`${u.sigla} - ${u.nome}` }))}/>
         </div>
@@ -65,8 +64,7 @@ export function ModalComposicao({ form, setForm, onSave, materiais, unidades = [
                    onChange={v=>setItem(i,"coef",v)} placeholder="0,00"/>
             </div>
             {form.itens.length > 1 && (
-              <button onClick={()=>delItem(i)} style={{background:"transparent",border:0,color:"var(--arcd-text-secondary)",
-                fontSize:"var(--arcd-type-control)",cursor:"pointer",marginTop:"var(--arcd-space-1)",textDecoration:"underline"}}>remover insumo</button>
+              <Btn v="quiet" size="sm" onClick={()=>delItem(i)} ariaLabel={`Remover insumo ${i+1}`}>Remover insumo</Btn>
             )}
           </div>
         ))}

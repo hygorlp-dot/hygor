@@ -22,7 +22,7 @@ export default function ReconciliationEditDialog({data,transaction={},fmt,onSave
   const save=async()=>{if(lock.current||!entries.length)return;lock.current=true;setBusy(true);setError('');
     try{if(await onSave({transactionId:transaction.id,expectedFingerprint,entries}))onClose();else setError('A edição não foi confirmada. Confira o aviso e mantenha este formulário aberto para corrigir.');}
     catch{setError('Não foi possível salvar a edição. Confira a conexão e tente novamente.');}finally{lock.current=false;setBusy(false);}};
-  return <><Dialog open onOpenChange={open=>{if(!open)guard.requestClose();}} title="Editar classificação da conciliação"
+  return <><Dialog open guardEdits={false} onOpenChange={open=>{if(!open)guard.requestClose();}} title="Editar classificação da conciliação"
     footer={<><Button variant="outline" disabled={busy} onClick={guard.requestClose}>Cancelar</Button><Button disabled={busy||!entries.length||entries.some(entry=>!entry.category||!entry.description.trim()||!entry.competence||(entry.destination==='obra'&&!entry.obraId))} onClick={save}>{busy?'Salvando…':'Salvar classificação'}</Button></>}>
     <fieldset disabled={busy} className="flex min-w-0 flex-col gap-4">
       <p>Movimento original: {fmt(Math.abs(Number(transaction.valor)))} · {financialDateLabel(transaction.data)}. O valor e a data do banco permanecem iguais.</p>

@@ -65,7 +65,7 @@ export default function ReconciliationReview({ data, transaction, analysis, reas
       </section>
       <section aria-label="Identificação no app">
         <h3 className="font-semibold">Identificação no app</h3>
-        <p>{analysis?.identidadeProvavel?.nome || "Contraparte não identificada"}</p>
+        <p>{analysis?.identidadeProvavel?.nome || "Não sabemos quem pagou ou recebeu"}</p>
         <p>{analysis?.identidadeProvavel?.evidencias?.join(" · ")}</p>
         <p>Identificar a pessoa não confirma o lançamento financeiro.</p>
         <p className="reconciliation-review__reason"><strong>Motivo da revisão: </strong>{bank?.hold || (closed?'Período financeiro fechado. A confirmação está indisponível nesta revisão.':reason) || "Confira os lançamentos antes de vincular."}</p>

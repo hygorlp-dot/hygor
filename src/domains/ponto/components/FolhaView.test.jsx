@@ -308,3 +308,12 @@ it("diz que a conferência conta os dias até hoje e o selo, a quinzena inteira,
   expect(fechamento.textContent).toContain("Não descontar atrasos nesta quinzena");
   expect(fechamento.textContent).toContain("todas as obras");
 });
+
+it('sem funcionários a folha fica neutra: sem alerta de pronta e sem exportação',()=>{
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<Folha data={{config:{},employees:[],obras:[{id:'a',name:'Obra A'}],attendance:{},advances:[]}} showToast={vi.fn()} currentUser={{id:'u',role:'admin'}} dispatchCommand={vi.fn()}/>));
+  expect(container.textContent).toContain('Nenhum funcionário com movimento nesta quinzena.');
+  expect(container.textContent).not.toContain('Folha pronta para conferência');
+  const pdf=[...container.querySelectorAll('button')].find(item=>item.textContent.trim()==='Gerar PDF');
+  expect(pdf.disabled||pdf.getAttribute('aria-disabled')==='true').toBe(true);
+});

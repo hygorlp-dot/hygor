@@ -108,7 +108,7 @@ type MeasurementActions = {
 };
 
 export type MeasurementEvolutionProps = MeasurementActions & {
-  update: (data: MeasurementData) => void;
+  update: (next: MeasurementData | ((atual: MeasurementData) => MeasurementData)) => void;
   obraIdFixo?: string;
   onAbrirPlanejamento?: ((obraId: string) => void) | null;
 };

@@ -1,3 +1,5 @@
+import {UI_TEXT} from '../../../design-system/copy.js';
+import {confirmar} from '../../../design-system/confirmacao.js';
 import { contar } from "../../../design-system/copy.js";
 import {openReportPreview} from '../../../reports/report-preview.js';
 import {ChoiceControl} from '../../../design-system/primitives/ChoiceControl.jsx';
@@ -21,9 +23,9 @@ export function LaborProvisions({data,currentUser,dispatchCommand,showToast,year
   const employees=(data.employees||[]).filter(e=>e.active!==false||e.endDate>=`${competence}-01`).filter(e=>e.startDate<=referenceDate).filter(e=>obra==="all"||resolveHistoricalEmployeeObraId({employee:e,date:referenceDate,transferEvents:data.changeLog,obras:data.obras})===obra);
   const rows=employees.map(employee=>{const values=employee.id===selected&&draft?draft:employee.laborProvisions?.[competence]||newProvisionDraft(employee,competence);return {employee,values,result:calculateLaborProvision(values)};});
   const summary=summarizeLaborProvisions(rows);
-  const choose=id=>{if(dirty&&!window.confirm("Descartar alterações não salvas?"))return;const employee=employees.find(e=>e.id===id);setSelected(id);setDraft(employee?structuredClone(employee.laborProvisions?.[competence]||newProvisionDraft(employee,competence)):null);setRevision(Number(employee?.version||0));setDirty(false);setStatus(employee?.laborProvisions?.[competence]?"Salvo":"Estimativa — ainda não salva");};
+  const choose=async id=>{if(dirty&&!await confirmar(UI_TEXT.discardEdits))return;const employee=employees.find(e=>e.id===id);setSelected(id);setDraft(employee?structuredClone(employee.laborProvisions?.[competence]||newProvisionDraft(employee,competence)):null);setRevision(Number(employee?.version||0));setDirty(false);setStatus(employee?.laborProvisions?.[competence]?"Salvo":"Estimativa — ainda não salva");};
   const update=(key,value)=>{setDraft(d=>({...d,[key]:value}));setDirty(true);setStatus("Alterações não salvas");};
-  const changePeriod=value=>{if(!/^\d{4}-\d{2}$/.test(value))return;if(dirty&&!window.confirm("Descartar alterações não salvas?"))return;setCompetence(value);setSelected("");setDraft(null);setDirty(false);};
+  const changePeriod=async value=>{if(!/^\d{4}-\d{2}$/.test(value))return;if(dirty&&!await confirmar(UI_TEXT.discardEdits))return;setCompetence(value);setSelected("");setDraft(null);setDirty(false);};
   const result=draft?calculateLaborProvision(draft):null;
   const hasSavedProvision=!!employees.find(e=>e.id===selected)?.laborProvisions?.[competence];
   const save=async()=>{setSaving(true);setStatus("Salvando…");try{
@@ -36,7 +38,7 @@ export function LaborProvisions({data,currentUser,dispatchCommand,showToast,year
   };
   const number=(key,label)=><Inp key={key} label={label} type="number" value={String(draft[key]??"")} onChange={v=>update(key,v)}/>;
   return <section className="clt-payslips" aria-label="Provisões trabalhistas"><header><h3>Quanto reservar para a equipe</h3><p>Visão mensal e por funcionário. Estimativas gerenciais separadas do holerite, dos pagamentos e do DRE.</p>{!canEdit&&<p>As provisões salvas são restritas ao RH e ao administrador. Os valores abaixo são um rascunho.</p>}</header>
-    <div className="clt-grid"><Inp label="Competência das provisões" type="month" value={competence} onChange={changePeriod}/><Sel label="Obra das provisões" value={obra} onChange={v=>{if(dirty&&!window.confirm("Descartar alterações não salvas?"))return;setObra(v);setSelected("");setDraft(null);setDirty(false);}} options={[{v:"all",l:"Todas as obras"},...data.obras.map(o=>({v:o.id,l:o.name}))]}/></div>
+    <div className="clt-grid"><Inp label="Competência das provisões" type="month" value={competence} onChange={changePeriod}/><Sel label="Obra das provisões" value={obra} onChange={async v=>{if(dirty&&!await confirmar(UI_TEXT.discardEdits))return;setObra(v);setSelected("");setDraft(null);setDirty(false);}} options={[{v:"all",l:"Todas as obras"},...data.obras.map(o=>({v:o.id,l:o.name}))]}/></div>
     <div className="clt-totals" aria-live="polite"><div>Reserva mensal {summary.missing?"parcial":"total"}<strong>{fmt(summary.monthly)}</strong></div><div>Férias + 1/3 / mês<strong>{fmt(summary.vacation+summary.vacationThird)}</strong></div><div>13º / mês<strong>{fmt(summary.thirteenth)}</strong></div><div>Multa contingente / mês<strong>{fmt(summary.fine)}</strong></div></div>
     <p>{contar(summary.employees,"funcionário incluído","funcionários incluídos")}. {summary.missing} com base incompleta. FGTS sobre as verbas: {fmt(summary.fgts)}/mês. Saldo projetado: {summary.employees===summary.missingAccumulated?"Não apurado":`${fmt(summary.accumulated)}${summary.missingAccumulated?" (parcial)":" (total)"}`} · {contar(summary.missingAccumulated,"saldo","saldos")} não apurado(s).</p>
     <p>Multa sobre bases rescisórias de extratos informados: {summary.employees===summary.missingFine?"Não apurada":`${fmt(summary.contingentFine)}${summary.missingFine?" (parcial)":" (total)"}`} · {contar(summary.missingFine,"funcionário","funcionários")} sem base de extrato. Não somamos essa exposição à reserva mensal.</p>

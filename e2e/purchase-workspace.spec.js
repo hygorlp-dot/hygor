@@ -990,8 +990,10 @@ for(const width of [390,1440])test.describe(`Pedidos em ${width} px`,()=>{
   const draft=await abrirPedido(page,'PC-002');
   await press(draft.getByRole('button',{name:'Mais ações do pedido PC-002',exact:true}));
   const reason='Fornecedor não atende à necessidade da obra';
-  page.once('dialog',dialog=>dialog.accept(reason));
   await press(draft.getByRole('menuitem',{name:/^Cancelar pedido/}));
+  const cancelar=page.getByRole('dialog',{name:'Cancelar o pedido PC-002?',exact:true});
+  await cancelar.getByLabel('Motivo').fill(reason);
+  await press(cancelar.getByRole('button',{name:'Cancelar pedido',exact:true}));
   await expect(draft.getByRole('region',{name:'Andamento de PC-002',exact:true})).toContainText('Pedido cancelado');
   await expect(draft.getByRole('button',{name:'Revisar pedido',exact:true})).toHaveCount(0);
   await press(draft.getByRole('button',{name:'Ficha completa · notas e anexos',exact:true}));
@@ -2019,7 +2021,7 @@ for(const theme of ['marcell','noite'])test(`Curva e preços explica vínculos a
     state.orcamentos.push({id:'draft-b',obraId:'b',nome:'Rascunho Horizonte',status:'rascunho',etapas:[],itens:[]});
   }});
   await page.getByRole('combobox',{name:'Telas de Compras e suprimentos'}).selectOption({label:'Curva e preços'});
-  await expect(page.getByText('Vínculos do orçamento e planejamento por obra',{exact:true})).toBeInViewport();
+  await expect(page.getByText('O que falta em cada obra',{exact:true})).toBeInViewport();
   const work=page.getByRole('listitem').filter({hasText:'Residencial Horizonte'});
   const withoutBudget=page.getByRole('listitem').filter({hasText:'Obra sem orçamento'});
   await expect(work.getByText('Sem orçamento de controle disponível; sem planejamento da obra')).toBeVisible();

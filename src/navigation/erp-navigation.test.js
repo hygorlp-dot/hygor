@@ -1,6 +1,6 @@
 import {describe,it,expect} from "vitest";
 import {ROLE_TABS,allowedTabsForUser} from "../domains/administracao/abas-acesso.js";
-import {ERP_MODULES,visibleErpModules,moduleForTab,activeErpModule} from "./erp-navigation.js";
+import {ERP_MODULES,visibleErpModules,moduleForTab,activeErpModule,menuTabFor} from "./erp-navigation.js";
 
 describe("módulos ERP preservam os destinos e as permissões",()=>{
   it("dá um único módulo a todas as telas existentes, inclusive atalhos antigos",()=>{
@@ -29,5 +29,12 @@ describe("módulos ERP preservam os destinos e as permissões",()=>{
     const groups=visibleErpModules(allowedTabsForUser({role:"compras",id:"buyer"}));
     expect(groups.find(group=>group.id==="painel").tabs).not.toContain("dre_emp");
     expect(groups.flatMap(group=>group.tabs)).not.toContain("equip_fin");
+  });
+  it("marca no menu a tela que reúne a subárea aberta",()=>{
+    const grupo=visibleErpModules(allowedTabsForUser({role:"admin",id:"a"})).find(group=>group.id==="com_grp").tabs;
+    expect(menuTabFor("com_contratos",grupo)).toBe("com_deals");
+    expect(menuTabFor("com_metas",grupo)).toBe("com_management");
+    expect(menuTabFor("com_pipeline",grupo)).toBe("com_pipeline");
+    expect(menuTabFor("com_clientes",["com_clientes"])).toBe("com_clientes");
   });
 });

@@ -1,4 +1,4 @@
-import {afterEach,beforeEach,expect,it} from 'vitest';
+import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {RankingFornecedores} from './RankingFornecedores.jsx';
@@ -56,4 +56,23 @@ it('busca sem resultado oferece Limpar busca',async()=>{
   expect(estado.textContent).toContain('Nenhum fornecedor para “zzz”');
   await act(async()=>[...estado.querySelectorAll('button')].find(b=>b.textContent==='Limpar busca').click());
   expect(container.textContent).toContain('Cimento Forte');
+});
+
+it('CNPJ já cadastrado em outro fornecedor pergunta antes de salvar',async()=>{
+  const dispatch=vi.fn(async()=>({ok:true}));
+  const pergunta=vi.spyOn(window,'confirm').mockReturnValue(false);
+  const host=document.createElement('div');document.body.append(host);const raiz=createRoot(host);
+  const data={obras:[],cotacoes:[],pedidos:[],notasFiscais:[],fornecedores:[{id:'a',nome:'Alfa',cnpj:'11.222.333/0001-81',ativo:true,categorias:[]},{id:'b',nome:'Beta',cnpj:'11222333000181',ativo:true,categorias:[]}]};
+  await act(async()=>raiz.render(<RankingFornecedores data={data} showToast={()=>{}} currentUser={{id:'u',role:'admin'}} dispatchCommand={dispatch}/>));
+  await act(async()=>host.querySelector('button[aria-label="Ver detalhes de Alfa"]').click());
+  await act(async()=>[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Editar cadastro')).click());
+  for(let i=0;i<40&&![...document.querySelectorAll('[role=dialog] button')].some(b=>/^Salvar/.test(b.textContent.trim()));i++)await act(async()=>new Promise(r=>setTimeout(r,50)));
+  const salvar=()=>[...document.querySelectorAll('[role=dialog] button')].find(b=>/^Salvar/.test(b.textContent.trim()));
+  await act(async()=>salvar().click());
+  expect(pergunta.mock.calls[0][0]).toContain('já está em Beta');
+  expect(dispatch).not.toHaveBeenCalled();
+  pergunta.mockReturnValue(true);
+  await act(async()=>salvar().click());
+  expect(dispatch).toHaveBeenCalledOnce();
+  await act(async()=>raiz.unmount());host.remove();pergunta.mockRestore();
 });

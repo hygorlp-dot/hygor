@@ -6,6 +6,8 @@ import {SelectControl} from '../../../design-system/primitives/Select.jsx';
 import {RecordAction} from '../../../design-system/primitives/RecordAction.jsx';
 import {TaskDisclosure} from '../../../design-system/patterns/TaskDisclosure.jsx';
 import {podeAcessarAba} from '../../administracao/abas-acesso.js';
+import {EmptyState} from '../../../design-system/patterns/FeedbackState.jsx';
+import {confirmar} from '../../../design-system/confirmacao.js';
 import {RecordListPagination} from '../../../design-system/data/RecordListPagination.jsx';
 import {useRecordPage} from '../../../design-system/data/useRecordPage.js';
 import {useBreakpoint} from '../../../hooks/useBreakpoint.js';
@@ -58,7 +60,7 @@ import LaborProjectionReport from "./LaborProjectionReport.jsx";
 import { checkPayrollCertificates, obterProjecaoMaoObra } from "../../../api.js";
 import {LaborAreaTabs} from '../../rh/components/LaborAreaTabs.jsx';
 import {laborArea,laborAreaLabel,matchesLaborArea} from '../../rh/labor-area.js';
-import {useWorkspaceState} from '../../../features/workflow/workspace-session.jsx';
+import {useWorkspaceState} from '../../../navigation/workspace-session.jsx';
 import {useSyncedWorkObra} from '../../../features/workflow/work-context.js';
 import {useHelpTopic} from '../../../features/help/HelpContext.jsx';
 import '../../../design-system/data/styles.css';
@@ -126,10 +128,13 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
   const [entryScope]=useState(()=>readPayrollHandoff());
   const [laborGroup,setLaborGroup]=useWorkspaceState('folha','laborGroup',()=>entryScope?.employeeId?laborArea(data.employees.find(e=>e.id===entryScope.employeeId)||{}):'all');
   const [cltDirty,setCltDirty]=useState(false);
-  const changeLaborGroup=value=>{
-    if(cltDirty&&!window.confirm('Há alterações não salvas no holerite. Deseja descartá-las para trocar o grupo?'))return;
-    setCltDirty(false);setExpandedId(null);setLaborGroup(value);
+  // Só espera quando há o que perder; sem alterações a troca é imediata.
+  const aposHolerite=async trocar=>{
+    if(cltDirty&&!await confirmar({title:'Descartar as alterações do holerite?',
+      description:'O que foi digitado e ainda não foi salvo será perdido.',confirmLabel:'Descartar alterações',cancelLabel:'Continuar editando',tone:'danger'}))return;
+    setCltDirty(false);trocar();
   };
+  const changeLaborGroup=value=>aposHolerite(()=>{setExpandedId(null);setLaborGroup(value);});
 
   const now = new Date();
   const refInicial = now.getDate() <= 5 ? new Date(now.getFullYear(), now.getMonth()-1, 1) : now;
@@ -159,10 +164,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
   const canReview=['admin','rh'].includes(currentUser?.role);
   const [selection,setSelection]=useState(null);
   useHelpTopic('folha',payrollView==='dossier'?'folha_prontuario':payrollView==='readiness'&&canReview?'folha_pendencias':laborGroup==='all'?'folha':`folha_${laborGroup}`);
-  const changePayrollView=value=>{
-    if(cltDirty&&!window.confirm('Há alterações não salvas. Deseja descartá-las para trocar de área?'))return;
-    setCltDirty(false);setPayrollView(value);
-  };
+  const changePayrollView=value=>aposHolerite(()=>setPayrollView(value));
   const openReadiness=({step,employee,competence,report})=>{
     if(!canReview)return;
     const selected={employeeId:String(employee.id),competence};
@@ -253,7 +255,8 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
     [data.employees, data.attendance, data.changeLog, data.obras, data.advances, data.config, days, holidaysInPeriod, filterObra, q,laborGroup,waiveDelayDeduction]);
   const payrollQuery=payrollSearch.trim().toLocaleLowerCase('pt-BR');
   const payrollPageSize=isMobile?6:12;
-  const payrollPage=useRecordPage('folha',rows.filter(row=>row.name.toLocaleLowerCase('pt-BR').includes(payrollQuery)),
+  const payrollRows=rows.filter(row=>row.name.toLocaleLowerCase('pt-BR').includes(payrollQuery));
+  const payrollPage=useRecordPage('folha',payrollRows,
     JSON.stringify([year,month,q,filterObra,laborGroup,payrollQuery,payrollPageSize]),'',payrollPageSize);
 
   // Valores EFETIVOS de uma linha conforme o filtro de obra. Com "all", usa os
@@ -856,23 +859,20 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
     <div className="anim payroll-workspace">
       {payrollView==='clt'&&<LaborAreaTabs value={laborGroup} onChange={changeLaborGroup}/>}
       {(payrollView==="payroll"||payrollView==="union")&&<>      <PageHero
-        title="Folha de Pagamento"
-        description={isMobile?undefined:"Conferência quinzenal da equipe, dos apontamentos e do valor líquido por obra."}
+        title="Folha de pagamento"
+        description={!rows.length?"Nenhum funcionário com movimento nesta quinzena.":isMobile?undefined:"Conferência quinzenal da equipe, dos apontamentos e do valor líquido por obra."}
         statsDisclosure={isMobile}
-        alert={pendenciasRelatorio.length?{
-          tone:"danger",
-          text:`${contar(pendenciasRelatorio.length,"funcionário exige","funcionários exigem")} conferência antes do fechamento`,
-        }:{
+        alert={rows.length&&!pendenciasRelatorio.length&&!closingBlockers.length?{
           tone:"success",
           text:"Folha pronta para conferência e exportação",
-        }}
+        }:undefined}
         stats={[
           {label:"A conferir",value:pendenciasRelatorio.length,detail:closingBlockers.length?contar(closingBlockers.length,"bloqueio para fechar","bloqueios para fechar"):"Nada impede o fechamento",color:pendenciasRelatorio.length?C.red:undefined},
           {label:"Valor bruto",value:fmt(T.gross),detail:`VT + VR: ${fmt(T.vt+T.vr)}`},
           {label:"Funcionários",value:rows.length,detail:filterObra==="all"?"Todas as obras":obraName(filterObra)},
           {label:"Pagamento",value:paymentDateLabel,detail:paymentObs,color:paymentInfo.adjusted?C.orange:undefined},
         ]}
-        actions={<>{/* O fechamento encerra a tela; com bloqueio, a principal passa a ser revisar o ponto, que resolve o bloqueio. */}{canManageClosing&&!closedTitles.length&&<Btn v={closingBlockers.length&&canOpenPoint&&pendenciasRelatorio.length?"secondary":"primary"} onClick={()=>document.getElementById('folha-fechamento')?.scrollIntoView({behavior:'smooth',block:'start'})}>{closingBlockers.length?`Ir ao fechamento · ${contar(closingBlockers.length,"bloqueio","bloqueios")}`:"Ir ao fechamento"}</Btn>}{canReview&&<Btn v="secondary" onClick={()=>changePayrollView('readiness')}>Organizar pendências do RH</Btn>}{canOpenPoint&&pendenciasRelatorio.length>0&&<Btn v={canManageClosing&&!closedTitles.length&&closingBlockers.length?"primary":"secondary"} onClick={openPointForPayroll}>Revisar ponto</Btn>}</>}
+        actions={<>{/* O fechamento encerra a tela; com bloqueio, a principal passa a ser revisar o ponto, que resolve o bloqueio. */}{canManageClosing&&!closedTitles.length&&<Btn v={closingBlockers.length&&canOpenPoint&&pendenciasRelatorio.length?"secondary":"primary"} onClick={()=>document.getElementById('folha-fechamento')?.scrollIntoView({behavior:'smooth',block:'start'})}>Ir ao fechamento</Btn>}{canReview&&<Btn v="secondary" onClick={()=>changePayrollView('readiness')}>Organizar pendências do RH</Btn>}{canOpenPoint&&pendenciasRelatorio.length>0&&<Btn v={canManageClosing&&!closedTitles.length&&closingBlockers.length?"primary":"secondary"} onClick={openPointForPayroll}>Revisar ponto</Btn>}</>}
       />
       <TaskDisclosure enabled={!isDesktop} summary={`Competência e escopo · ${periodLabel} · ${reportScope}`}>
       <section className="payroll-controls" aria-label="Competência e escopo da folha">
@@ -1003,12 +1003,12 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
 
 
 
-      <TaskDisclosure enabled={isMobile} summary={pendenciasRelatorio.length?`Pendências para conferir (${pendenciasRelatorio.length})`:"Conferência da quinzena"}>
+      <TaskDisclosure summary={pendenciasRelatorio.length?`Pendências para conferir (${pendenciasRelatorio.length})`:"Conferência da quinzena"}>
       <section className="payroll-checklist" aria-label="Conferência da folha">
-        <h3>{pendenciasRelatorio.length?"Pendências para conferir":"Conferência da quinzena"}</h3>
         <p>{contar(pendenciasRelatorio.length,"funcionário com pendência","funcionários com pendência")} · {contar(totalDiasSemRegistro,"dia sem registro até hoje","dias sem registro até hoje")} · {contar(totalSemPix,"PIX ausente","PIX ausentes")}.</p>
         <p>Abra cada funcionário abaixo para conferir a composição. Gerar o relatório não registra um pagamento.</p>
         {canOpenPoint&&pendenciasRelatorio.length>0&&<Btn v="secondary" onClick={openPointForPayroll}>Abrir gestão do ponto</Btn>}
+        {totalSemPix>0&&onTab&&podeAcessarAba(currentUser,"equipe")&&<Btn v="secondary" onClick={()=>onTab("equipe")}>Abrir Equipes</Btn>}
       </section>
       </TaskDisclosure>
       <div className="payroll-list-heading">
@@ -1016,13 +1016,14 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
         <span>{contar(rows.length,"registro","registros")}</span>
       </div>
 
-      {rows.length === 0 && <div className="payroll-empty"><Ic n="users" s={22}/><strong>Nenhuma movimentação nesta quinzena</strong><p>Confira a competência, o grupo e a obra.</p>{canOpenPoint&&<Btn v="secondary" onClick={openPointForPayroll}>Abrir gestão do ponto</Btn>}</div>}
+      {rows.length === 0 && <EmptyState title="Nenhuma movimentação nesta quinzena" description="Confira a competência, o grupo e a obra." action={canOpenPoint&&<Btn v="secondary" onClick={openPointForPayroll}>Abrir gestão do ponto</Btn>}/>}
 
-      {!isDesktop&&rows.length>0&&<div className="grid gap-2">
+      {rows.length>0&&<div className="grid gap-2">
         {!isMobile&&<Inp label="Buscar funcionário na folha" value={payrollSearch} onChange={setPayrollSearch}/>}
-        <RecordListPagination pagination={payrollPage} label="funcionários da folha"/>
+        {!payrollRows.length?<EmptyState title="Nenhum funcionário com esta busca" action={<Btn v="secondary" onClick={()=>setPayrollSearch("")}>Limpar busca</Btn>}/>
+          :!isDesktop&&<RecordListPagination pagination={payrollPage} label="funcionários da folha"/>}
       </div>}
-      {(isDesktop?rows:payrollPage.rows).map(r => {
+      {(isDesktop?payrollRows:payrollPage.rows).map(r => {
         const v = valEfetivos(r);
         const hasIssue=v.semRegistro>0||v.faltas>0;
         return (
@@ -1043,10 +1044,10 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
             </div>
             <div className="payroll-person__signals" aria-label="Resumo do ponto">
               {r.meiTotal>0&&<span data-tone="neutral">MEI · valor fixo</span>}
-              {(v.presentes>0||!r.meiTotal)&&<span data-tone={v.presentes>0?"success":"neutral"}>{contar(v.presentes,"presente","presentes")}</span>}
+              {(v.presentes>0||!r.meiTotal)&&<span data-tone={v.presentes>0?"success":"neutral"}>{contar(v.presentes,"presença","presenças")}</span>}
               {v.meiodia>0&&<span data-tone="warning">{contar(v.meiodia,"meio","meios")}</span>}
               {v.faltas>0&&<span data-tone="danger">{contar(v.faltas,"falta","faltas")}</span>}
-              {v.semRegistro>0&&<span data-tone="danger" title="Inclui os dias da quinzena que ainda não chegaram">{contar(v.semRegistro,"dia sem registro na quinzena","dias sem registro na quinzena")}</span>}
+              {v.semRegistro>0&&<span data-tone="danger" title="Inclui os dias da quinzena que ainda não chegaram">{contar(v.semRegistro,"dia sem registro na quinzena inteira","dias sem registro na quinzena inteira")}</span>}
               {!hasIssue&&!r.meiTotal&&<span data-tone="neutral">Ponto conferido</span>}
             </div>
             <div className="payroll-person__amount">
@@ -1094,8 +1095,8 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
                   <div className="payroll-project-grid">
                     {r.obrasPorDia.filter(o => filterObra === "all" || o.obraId === filterObra).map(o => (
                       <div key={o.obraId || "sem-obra"} className="payroll-project-row">
-                        <div><strong>{o.obraName}</strong><span>{o.presentes} integral(is) + {contar(o.meiodia,"meio","meios")} · {contar(o.faltas,"falta","faltas")}</span></div>
-                        <b>{o.diasTrabalhados.toFixed(1).replace(".",",")} dia(s)</b>
+                        <div><strong>{o.obraName}</strong><span>{contar(o.presentes,"dia integral","dias integrais")} + {contar(o.meiodia,"meio","meios")} · {contar(o.faltas,"falta","faltas")}</span></div>
+                        <b>{contarDecimal(o.diasTrabalhados,"dia","dias")}</b>
                       </div>
                     ))}
                   </div>
@@ -1196,8 +1197,8 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
           <p>Os arquivos respeitam o grupo, a competência e a obra selecionados acima.</p>
         </div>
         <div className="payroll-actions">
-          <Btn v="secondary" onClick={() => solicitarRelatorio("excel")}><Ic n="download" /> Exportar Excel</Btn>
-          <Btn v="secondary" onClick={() => solicitarRelatorio("pdf")}><Ic n="file" /> Gerar PDF</Btn>
+          <Btn v="secondary" disabled={!rows.length} disabledReason="Não há funcionários para exportar nesta quinzena." onClick={() => solicitarRelatorio("excel")}><Ic n="download" /> Exportar Excel</Btn>
+          <Btn v="secondary" disabled={!rows.length} disabledReason="Não há funcionários para exportar nesta quinzena." onClick={() => solicitarRelatorio("pdf")}><Ic n="file" /> Gerar PDF</Btn>
           <Btn v="secondary" onClick={() => window.open(`mailto:${data.config.hrEmail || ""}?subject=${encodeURIComponent("Folha - " + periodLabel)}&body=${encodeURIComponent(buildText())}`)}><Ic n="mail" /> Enviar por e-mail</Btn>
           <Btn v="secondary" onClick={() => navigator.clipboard.writeText(buildText()).then(() => showToast("Resumo copiado.")).catch(() => showToast("Não foi possível copiar o resumo.", "error"))}><Ic n="copy" /> Copiar resumo</Btn>
         </div>

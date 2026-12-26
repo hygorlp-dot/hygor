@@ -1,5 +1,5 @@
 import {useEffect} from 'react';
-import {useWorkspaceState} from '../../features/workflow/workspace-session.jsx';
+import {useWorkspaceState} from '../../navigation/workspace-session.jsx';
 
 /** @template Row @param {Row[]} rows */
 export function recordPage(rows,page=0,size=12){

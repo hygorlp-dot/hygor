@@ -79,18 +79,22 @@ test('WF06 corrige a origem, conserva formulário rejeitado e retorna à compet�
  await page.screenshot({path:test.info().outputPath('wf06-origem-corrigida.png')});
 });
 
+async function fecharCompetencia(page){
+ await page.getByRole('button',{name:'Fechar competência',exact:true}).click();
+ await page.getByRole('dialog').getByRole('button',{name:'Fechar competência',exact:true}).click();
+}
 test('WF06 falha no fechamento libera a interface e reutiliza a chave na retomada',async({page})=>{
  const app=await enter(page,{failClosing:true});await selectFinanceArea(page,'Fechamento');await page.getByLabel('Competência',{exact:true}).fill('2026-08');
- page.on('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Fechar competência',exact:true}).click();await expect(page.getByRole('alert').filter({hasText:'Falha simulada ao confirmar o fechamento.'})).toBeVisible();
+ await fecharCompetencia(page);await expect(page.getByRole('alert').filter({hasText:'Falha simulada ao confirmar o fechamento.'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Fechar competência',exact:true})).toBeEnabled();await expect(page.getByLabel('Competência',{exact:true})).toBeEnabled();
  await page.screenshot({path:test.info().outputPath('wf06-falha-recuperavel.png')});
  await page.getByRole('button',{name:'Abrir central deste mês',exact:true}).click();await page.getByRole('button',{name:'Voltar à conferência do fechamento',exact:true}).click();await expect(page.getByLabel('Competência',{exact:true})).toHaveValue('2026-08');
- await page.getByRole('button',{name:'Fechar competência',exact:true}).click();await expect.poll(()=>app.closing.length).toBe(2);expect(app.closing[0].idempotencyKey).toBe(app.closing[1].idempotencyKey);expect(app.state().fechamentosFinanceiros||[]).toHaveLength(0);expect(app.errors).toEqual([]);
+ await fecharCompetencia(page);await expect.poll(()=>app.closing.length).toBe(2);expect(app.closing[0].idempotencyKey).toBe(app.closing[1].idempotencyKey);expect(app.state().fechamentosFinanceiros||[]).toHaveLength(0);expect(app.errors).toEqual([]);
 });
 
 test('WF06 fechamento adota a confirmação auditável sem reenviar o cadastro',async({page})=>{
- const app=await enter(page);await selectFinanceArea(page,'Fechamento');await page.getByLabel('Competência',{exact:true}).fill('2026-08');page.on('dialog',dialog=>dialog.accept());
- await page.getByRole('button',{name:'Fechar competência',exact:true}).click();await expect(page.getByText(/Fechado por Servidor confirmado/)).toBeVisible();await expect(page.getByRole('button',{name:'Fechar competência',exact:true})).toBeDisabled();
+ const app=await enter(page);await selectFinanceArea(page,'Fechamento');await page.getByLabel('Competência',{exact:true}).fill('2026-08');
+ await fecharCompetencia(page);await expect(page.getByText(/Fechado por Servidor confirmado/)).toBeVisible();await expect(page.getByRole('button',{name:'Fechar competência',exact:true})).toBeDisabled();
  expect(app.state().fechamentosFinanceiros).toHaveLength(1);expect(app.closing).toHaveLength(1);expect(app.writes).toEqual([]);expect(app.errors).toEqual([]);
  await page.screenshot({path:test.info().outputPath('wf06-fechamento-confirmado.png')});
 });
@@ -134,7 +138,7 @@ test('WF06 queda antes da confirmação repete somente por ação explícita com
  await modal.getByRole('button',{name:'Salvar e conferir',exact:true}).click();await expect(modal).toHaveCount(0);expect(app.commands).toHaveLength(2);expect(app.commands[0].idempotencyKey).toBe(app.commands[1].idempotencyKey);expect(app.state().notasFiscais[0].version).toBe(1);expect(app.errors).toEqual([]);
 });
 test('WF06 fechamento renova a sessão e conserva competência e chave da tentativa',async({page})=>{
- const app=await enter(page,{mode:'expired-closing'});await selectFinanceArea(page,'Fechamento');await page.getByLabel('Competência',{exact:true}).fill('2026-08');page.on('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Fechar competência',exact:true}).click();await expect(page.getByLabel('Senha para renovar a sessão',{exact:true})).toBeVisible();await page.getByLabel('Senha para renovar a sessão',{exact:true}).fill('renovar-local');await page.getByRole('button',{name:'Renovar sessão',exact:true}).click();await expect(page.getByText('Acesso renovado. Confira a competência e confirme novamente quando estiver pronto.',{exact:true})).toBeVisible();await expect(page.getByLabel('Competência',{exact:true})).toHaveValue('2026-08');await page.getByRole('button',{name:'Fechar competência',exact:true}).click();await expect(page.getByText(/Fechado por Servidor confirmado/)).toBeVisible();expect(app.closing).toHaveLength(2);expect(app.closing[0].idempotencyKey).toBe(app.closing[1].idempotencyKey);expect(app.state().fechamentosFinanceiros).toHaveLength(1);expect(app.errors).toEqual([]);
+ const app=await enter(page,{mode:'expired-closing'});await selectFinanceArea(page,'Fechamento');await page.getByLabel('Competência',{exact:true}).fill('2026-08');await fecharCompetencia(page);await expect(page.getByLabel('Senha para renovar a sessão',{exact:true})).toBeVisible();await page.getByLabel('Senha para renovar a sessão',{exact:true}).fill('renovar-local');await page.getByRole('button',{name:'Renovar sessão',exact:true}).click();await expect(page.getByText('Acesso renovado. Confira a competência e confirme novamente quando estiver pronto.',{exact:true})).toBeVisible();await expect(page.getByLabel('Competência',{exact:true})).toHaveValue('2026-08');await fecharCompetencia(page);await expect(page.getByText(/Fechado por Servidor confirmado/)).toBeVisible();expect(app.closing).toHaveLength(2);expect(app.closing[0].idempotencyKey).toBe(app.closing[1].idempotencyKey);expect(app.state().fechamentosFinanceiros).toHaveLength(1);expect(app.errors).toEqual([]);
 });
 test('WF06 novo documento conserva a identidade após queda e edição do preenchimento',async({page})=>{
  const app=await enter(page,{mode:'lost-before'});await selectFinanceArea(page,'Documentos');await page.getByRole('button',{name:'Receber documento fiscal',exact:true}).click();const modal=page.getByRole('dialog');if(page.viewportSize().width<901)await modal.getByRole('tab',{name:'Dados da nota',exact:true}).click();await modal.getByLabel('Obra *',{exact:true}).selectOption('a');await modal.getByLabel('Número *',{exact:true}).fill('NOVA-WF06');await modal.getByLabel('Valor bruto *',{exact:true}).fill('100');await modal.getByRole('button',{name:'Salvar e conferir',exact:true}).click();await expect(modal.getByRole('region',{name:'Recuperação da edição'})).toBeVisible();await modal.getByLabel('Fornecedor',{exact:true}).fill('Fornecedor revisto');await modal.getByRole('button',{name:'Consultar versão atual',exact:true}).click();await modal.getByRole('button',{name:'Aplicar revisão ao formulário',exact:true}).click();await modal.getByRole('button',{name:'Salvar e conferir',exact:true}).click();await expect(modal).toHaveCount(0);expect(app.state().notasFiscais).toHaveLength(3);expect(app.commands[0].payload.invoice.id).toBe(app.commands[1].payload.invoice.id);expect(app.state().notasFiscais.find(n=>n.numero==='NOVA-WF06').fornecedorNome).toBe('Fornecedor revisto');expect(app.errors).toEqual([]);
@@ -213,7 +217,7 @@ test('Documentos do movimento registra comprovante, nota e rubrica sem editar o 
  const search=page.getByPlaceholder('Buscar obra, lead, pedido, funcionário, tela...');
  await search.fill('Conciliação');
  await search.locator('xpath=../..').getByRole('button').filter({hasText:'Conciliação'}).first().click();
- await expect(page.getByRole('heading',{name:'Conciliação Bancária'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Conciliação bancária'})).toBeVisible();
  const tab=page.getByRole('combobox',{name:'Selecionar visão',exact:true});
  if(await tab.isVisible())await tab.selectOption({label:'Conciliados · 1'});
  else await page.getByRole('button',{name:/^Conciliados/}).click();

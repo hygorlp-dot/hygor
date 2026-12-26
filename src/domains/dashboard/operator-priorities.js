@@ -39,6 +39,10 @@ import { priorityContext } from "./priority-context.js";
 /** @typedef {{id: string, setor: string, titulo: string, detalhe: string, quantidade: number, severidade: 1|2|3, tab: string, icon: string, color: string, registros?: PriorityRecord[]} & Partial<PriorityContext>} OperatorPriority */
 /** @typedef {{blue: string, orange: string, purple: string, red: string, yellowD: string, green: string}} PriorityColors */
 
+// Junta só as contagens que existem: "0 títulos vencidos" é ruído na lista de pendências.
+/** @param {...[quantidade: number, singular: string, plural?: string]} partes */
+const semZeros=(...partes)=>partes.filter(([n])=>n).map(([n,singular,plural=singular])=>contar(n,singular,plural)).join(" · ");
+
 /**
  * @param {DashboardData} data
  * @param {DashboardUser|null|undefined} currentUser
@@ -91,9 +95,9 @@ export const construirFilaOperador=(data,currentUser,C,hoje)=>{
     incluir("ponto-hoje","Campo","Apontamentos de equipe incompletos",`${semPonto.length} de ${contar(equipe.length,"profissional","profissionais")} sem situação registrada hoje`,semPonto.length,semPonto.length===equipe.length?3:2,"ponto","clock",C.orange,
       priorityContext(semPonto.map(employee=>({obraId:resolveEmployeeAttendanceObraId({data,employee,date:hoje,record:null})})),workNames,()=>hoje,"Referência"));
     const fichas=(data.qualidadeRegistros||[]).filter(q=>idsObras.has(q.obraId)&&q.status!=="aprovada"&&(role==="admin"||!q.responsavelId||q.responsavelId===userId));
-    incluir("qualidade","Qualidade","FVS/FVM aguardando inspeção",`${contar(fichas.filter(q=>q.status==="reprovada").length,"ficha reprovada","fichas reprovadas")} a corrigir`,fichas.length,fichas.some(q=>q.status==="reprovada")?3:1,"obras","check",C.purple,priorityContext(fichas,workNames));
+    incluir("qualidade","Qualidade","FVS/FVM aguardando inspeção",semZeros([fichas.filter(q=>q.status==="reprovada").length,"ficha reprovada a corrigir","fichas reprovadas a corrigir"])||"Nenhuma ficha reprovada",fichas.length,fichas.some(q=>q.status==="reprovada")?3:1,"obras","check",C.purple,priorityContext(fichas,workNames));
     const patologias=(data.conferencias||[]).flatMap(c=>(c.pendencias||[]).filter(p=>p.status!=="resolvida"&&(role==="admin"||(role==="engenheiro_auditor"&&c.responsavelId===userId)||(role==="engenheiro"&&p.responsavelAjusteId===userId))).map(p=>({...p,obraId:c.obraId})));
-    incluir("patologias","Qualidade","Patologias e inconformidades abertas",`${contar(patologias.filter(p=>p.impacto==="critico").length,"crítica","críticas")} · ${patologias.filter(p=>!(p.fotos||[]).some(f=>f.tipo==="ajuste")).length} aguardando foto`,patologias.length,patologias.some(p=>p.impacto==="critico")?3:2,"conferencia","alert",C.red,priorityContext(patologias,workNames));
+    incluir("patologias","Qualidade","Patologias e inconformidades abertas",semZeros([patologias.filter(p=>p.impacto==="critico").length,"crítica","críticas"],[patologias.filter(p=>!(p.fotos||[]).some(f=>f.tipo==="ajuste")).length,"aguardando foto"])||"Em correção ou validação",patologias.length,patologias.some(p=>p.impacto==="critico")?3:2,"conferencia","alert",C.red,priorityContext(patologias,workNames));
   }
 
   {
@@ -121,7 +125,7 @@ export const construirFilaOperador=(data,currentUser,C,hoje)=>{
       solicitacoes.map((s,n)=>({id:`solicitacao-${s.id??n}`,rotulo:`Solicitação ${s.numero||""}`.trim(),detalhe:`${s.prioridade==="urgente"?"Urgente · ":""}${nomeObra(s.obraId)}`,data:s.necessidade,obraId:s.obraId})));
     const pedidos=(data.pedidos||[]).filter(p=>!(/** @type {(string|undefined)[]} */ (["recebido","cancelado"])).includes(p.status));
     const atrasados=pedidos.filter(p=>(/** @type {(string|undefined)[]} */ (["enviado","parcial"])).includes(p.status)&&p.previsao&&p.previsao<hoje).length;
-    incluir("pedidos","Compras","Pedidos ainda não concluídos",`${atrasados?`${contar(atrasados,"entrega atrasada","entregas atrasadas")} · `:""}${pedidos.filter(p=>p.status==="parcial").length} com recebimento parcial`,pedidos.length,atrasados?3:pedidos.some(p=>p.status==="parcial")?2:1,"cmp","box",C.yellowD,
+    incluir("pedidos","Compras","Pedidos ainda não concluídos",semZeros([atrasados,"entrega atrasada","entregas atrasadas"],[pedidos.filter(p=>p.status==="parcial").length,"com recebimento parcial"])||"Nenhuma entrega atrasada",pedidos.length,atrasados?3:pedidos.some(p=>p.status==="parcial")?2:1,"cmp","box",C.yellowD,
       priorityContext(pedidos,workNames,p=>p.previsao,"Previsão mais antiga"),
       pedidos.map((p,n)=>({id:`pedido-${p.id??n}`,rotulo:`Pedido ${p.numero||""}`.trim(),
         detalhe:`${p.previsao&&p.previsao<hoje&&["enviado","parcial"].includes(String(p.status))?"Entrega atrasada":p.status==="parcial"?"Recebimento parcial":"Aguardando entrega"} · ${nomeObra(p.obraId)}`,
@@ -141,17 +145,17 @@ export const construirFilaOperador=(data,currentUser,C,hoje)=>{
       const aPagar=id=>(filas.find(q=>q.id===id)?.items||[]).filter(item=>item.direction==="A pagar");
       const vencidos=aPagar("overdue"),titulos=[...vencidos,...aPagar("payToday"),...aPagar("nextWeek")];
       const total=(titulos.reduce((soma,item)=>soma+item.amountCents,0)/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
-      incluir("a-pagar","Financeiro","Contas a pagar vencidas ou até 7 dias",`${contar(vencidos.length,"título vencido","títulos vencidos")} · ${total} no total`,titulos.length,vencidos.length?3:2,"fin","receipt",C.red,
+      incluir("a-pagar","Financeiro","Contas a pagar vencidas ou até 7 dias",`${semZeros([vencidos.length,"título vencido","títulos vencidos"])||"Nada vencido"} · ${total} no total`,titulos.length,vencidos.length?3:2,"fin","receipt",C.red,
         priorityContext(titulos,workNames,item=>item.dueDate,"Vencimento mais antigo"),
         /** @type {any[]} */ (titulos).map((item,n)=>({id:`titulo-${item.id??n}`,rotulo:String(item.counterparty||item.description||"Título a pagar"),
           detalhe:`${item.dueDate&&item.dueDate<hoje?"Vencido":"A vencer"} · ${reais(item.amountCents)} · ${item.obra||nomeObra(item.obraId)}`,data:item.dueDate,obraId:item.obraId})));
     }
     const notas=(data.notasFiscais||[]).filter(n=>n.status==="recebida");
-    incluir("fiscal","Financeiro","Notas aguardando conferência",`${contar(notas.filter(n=>n.divergencias?.length).length,"documento","documentos")} com divergência de pedido ou recebimento`,notas.length,notas.some(n=>n.divergencias?.length)?3:2,"fin","fileText",C.red,priorityContext(notas,workNames),
+    incluir("fiscal","Financeiro","Notas aguardando conferência",semZeros([notas.filter(n=>n.divergencias?.length).length,"documento com divergência de pedido ou recebimento","documentos com divergência de pedido ou recebimento"])||"Sem divergência de pedido ou recebimento",notas.length,notas.some(n=>n.divergencias?.length)?3:2,"fin","fileText",C.red,priorityContext(notas,workNames),
       notas.map((n,i)=>({id:`nota-${n.id??i}`,rotulo:`Nota ${n.numero||""}`.trim(),detalhe:`${n.divergencias?.length?"Com divergência · ":""}${n.fornecedorNome||nomeObra(n.obraId)}`,data:n.vencimento,obraId:n.obraId,
         ...(n.id!=null&&n.obraId?{abrir:{action:"review-purchase-invoice",record:{invoiceId:n.id}}}:{})})));
     const med=(data.medicoes||[]).filter(m=>statusRecebimentoMedicao(m)!=="recebida"&&(!m.dataVencimento||m.dataVencimento<=hoje));
-    incluir("medicoes","Financeiro","Medições a receber",contar(med.filter(m=>m.dataVencimento&&m.dataVencimento<hoje).length,"vencida","vencidas"),med.length,med.some(m=>m.dataVencimento&&m.dataVencimento<hoje)?3:1,"medicoes","ruler",C.green,
+    incluir("medicoes","Financeiro","Medições a receber",semZeros([med.filter(m=>m.dataVencimento&&m.dataVencimento<hoje).length,"vencida","vencidas"])||"Nenhuma vencida",med.length,med.some(m=>m.dataVencimento&&m.dataVencimento<hoje)?3:1,"medicoes","ruler",C.green,
       priorityContext(med,workNames,m=>m.dataVencimento,"Vencimento mais antigo"),
       med.map((m,n)=>({id:`medicao-${m.id??n}`,rotulo:`Medição ${m.numeroParcela||""}`.trim(),detalhe:`${m.dataVencimento&&m.dataVencimento<hoje?"Vencida":"A receber"} · ${nomeObra(m.obraId)}`,data:m.dataVencimento,obraId:m.obraId})));
   }
@@ -162,15 +166,15 @@ export const construirFilaOperador=(data,currentUser,C,hoje)=>{
     incluir("rh-ponto","RH","Fechamento diário do ponto",`${semPonto.length} de ${contar(ativos.length,"cadastro","cadastros")} sem apontamento`,semPonto.length,semPonto.length===ativos.length?3:2,"ponto_geral","users",C.green,
       priorityContext(semPonto.map(employee=>({obraId:resolveEmployeeAttendanceObraId({data,employee,date:hoje,record:null})})),workNames,()=>hoje,"Referência"));
     const incompletos=ativos.filter(e=>!e.pixKey||!e.dailyRate||!e.obra);
-    incluir("rh-cadastro","RH","Cadastros de equipe incompletos",`${incompletos.filter(e=>!e.pixKey).length} sem PIX · ${incompletos.filter(e=>!e.obra).length} sem lotação`,incompletos.length,1,"equipe","user",C.blue);
+    incluir("rh-cadastro","RH","Cadastros de equipe incompletos",semZeros([incompletos.filter(e=>!e.pixKey).length,"sem PIX"],[incompletos.filter(e=>!e.dailyRate).length,"sem diária"],[incompletos.filter(e=>!e.obra).length,"sem lotação"]),incompletos.length,1,"equipe","user",C.blue);
   }
 
   if(role==="admin"||role==="comercial"||acessos.has("com_tarefas")){
     const atividades=(data.comercial?.atividades||[]).filter(a=>a.status!=="concluida"&&(role==="admin"||!a.responsavelId||a.responsavelId===userId));
     const atrasadas=atividades.filter(a=>a.dataHora&&a.dataHora<new Date().toISOString());
-    incluir("comercial-atividades","Comercial","Follow-ups e atividades pendentes",`${contar(atrasadas.length,"atividade","atividades")} fora do prazo`,atividades.length,atrasadas.length?3:1,"com_tarefas","funnel",C.green);
+    incluir("comercial-atividades","Comercial","Follow-ups e atividades pendentes",semZeros([atrasadas.length,"atividade fora do prazo","atividades fora do prazo"])||"Nenhuma fora do prazo",atividades.length,atrasadas.length?3:1,"com_tarefas","funnel",C.green);
     const leads=(data.comercial?.leads||[]).filter(l=>!(/** @type {(string|undefined)[]} */ (["perdido","arquivado","transferido"])).includes(l.etapa)&&(role==="admin"||!l.responsavelId||l.responsavelId===userId)&&!l.proximaAtividadeEm);
-    incluir("comercial-leads","Comercial","Leads sem próximo passo",`${contar(leads.length,"oportunidade","oportunidades")} precisam de data e ação definida`,leads.length,2,"com_leads","target",C.orange);
+    incluir("comercial-leads","Comercial","Leads sem próximo passo",contar(leads.length,"oportunidade precisa de data e ação definida","oportunidades precisam de data e ação definida"),leads.length,2,"com_leads","target",C.orange);
   }
   return fila.sort((a,b)=>b.severidade-a.severidade||b.quantidade-a.quantidade);
 };

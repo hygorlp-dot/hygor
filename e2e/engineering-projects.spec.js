@@ -39,7 +39,7 @@ async function enter(page, { failLink = false, prepare } = {}) {
 }
 
 async function capture(page, name) {
-  await expect(page.getByText("Registro salvo.", { exact: true })).toBeHidden({ timeout: 10000 });
+  await expect(page.getByText(/^(Registro salvo|Projeto salvo|Etapa do projeto atualizada|Cronômetro iniciado|Cronômetro pausado|Link adicionado|Revisão enviada|Parecer registrado|Atividade salva|Horas ajustadas)\.$/)).toBeHidden({ timeout: 10000 });
   await page.evaluate(() => { window.scrollTo(0, 0); document.querySelectorAll("*").forEach(element => { if (element.scrollTop) element.scrollTop = 0; }); });
   await expect(page.getByRole("heading", { name: "Projetos", exact: true })).toBeInViewport();
   await page.screenshot({ path: `artifacts/projetos/${name}.png`, fullPage: true });

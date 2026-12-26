@@ -56,10 +56,10 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
     const compras=(data.solicitacoesCompra||[]).filter(s=>s.obraId===obra.id&&!["atendida","cancelada","concluida"].includes(s.status));
     const necessidades=[];
     if(!obra.engineerId&&!obra.engineer)necessidades.push("Definir engenheiro responsável");
-    if(equipe.length&&!diarioHoje)necessidades.push("RDO de hoje pendente");
-    if(atrasadas.length)necessidades.push(`${contar(atrasadas.length,"atividade atrasada","atividades atrasadas")}`);
-    if(pendencias.length)necessidades.push(`${contar(pendencias.length,"inconformidade aberta","inconformidades abertas")}`);
-    if(qualidade.length)necessidades.push(`${qualidade.length} FVS/FVM em inspeção`);
+    if(equipe.length&&!diarioHoje)necessidades.push("Diário de hoje pendente");
+    if(atrasadas.length)necessidades.push(contar(atrasadas.length,"atividade atrasada","atividades atrasadas"));
+    if(pendencias.length)necessidades.push(contar(pendencias.length,"inconformidade aberta","inconformidades abertas"));
+    if(qualidade.length)necessidades.push(contar(qualidade.length,"ficha de qualidade em inspeção","fichas de qualidade em inspeção"));
     if(compras.length)necessidades.push(`${contar(compras.length,"solicitação","solicitações")} de compra`);
     const criticas=pendencias.filter(p=>p.impacto==="critico").length;
     const prazo=obra.contractEnd?Math.ceil((new Date(`${obra.contractEnd}T12:00:00`)-new Date(`${dia}T12:00:00`))/86400000):null;
@@ -78,6 +78,9 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
   }).sort((a,b)=>b.severidade-a.severidade||b.pendencias-a.pendencias||String(a.obra.name||"").localeCompare(String(b.obra.name||""))),[obras,data.planos,data.employees,data.rdos,data.conferencias,data.qualidadeRegistros,data.solicitacoesCompra,dia,situacaoPorObra]);
   const porPagina=isDesktop?4:2,totalPaginas=Math.max(1,Math.ceil(linhas.length/porPagina));
   const visiveis=linhas.slice(pagina*porPagina,pagina*porPagina+porPagina);
+  const temRotacao=totalPaginas>1||linhas.some(l=>l.imagens.length>1);
+  // A tela busca dados a cada 90 s: três buscas sem resposta já são dado velho.
+  const minutosParado=ultimaSync?Math.floor((agora-ultimaSync)/60000):0;
   const linhasPlanejadas=linhas.filter(o=>o.temPlanejamento);
   const progressoGeral=linhasPlanejadas.length?Math.round(linhasPlanejadas.reduce((s,o)=>s+o.progresso,0)/linhasPlanejadas.length):0;
   const planejadoGeral=linhasPlanejadas.length?Math.round(linhasPlanejadas.reduce((s,o)=>s+o.planejado,0)/linhasPlanejadas.length):0;
@@ -91,6 +94,18 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
   useEffect(()=>{if(!rotacaoAtiva||totalPaginas<2)return;const t=window.setInterval(()=>setPagina(p=>(p+1)%totalPaginas),12000);return()=>window.clearInterval(t);},[rotacaoAtiva,totalPaginas]);
   useEffect(()=>{if(!rotacaoAtiva)return;const t=window.setInterval(()=>setCicloImagem(c=>c+1),7800);return()=>window.clearInterval(t);},[rotacaoAtiva]);
   useEffect(()=>setPagina(p=>Math.min(p,totalPaginas-1)),[totalPaginas]);
+  // Teclado ou controle da TV: setas trocam a página e espaço pausa, fora de botões e campos.
+  useEffect(()=>{
+    if(visaoAtual!=="panorama"||!temRotacao)return;
+    const aoTeclar=event=>{
+      if(event.ctrlKey||event.altKey||event.metaKey||event.target.closest?.("button,a,input,select,textarea,[role=tab],[role=dialog]"))return;
+      const passo={ArrowRight:1,ArrowLeft:-1}[event.key];
+      if(passo)setPagina(p=>(p+passo+totalPaginas)%totalPaginas);
+      else if(event.key===" "){event.preventDefault();setRotacaoPausada(value=>!value);}
+    };
+    window.addEventListener("keydown",aoTeclar);
+    return()=>window.removeEventListener("keydown",aoTeclar);
+  },[visaoAtual,temRotacao,totalPaginas]);
   useEffect(()=>{if(!onAtualizar)return undefined;const t=window.setInterval(()=>onAtualizar(),90000);return()=>window.clearInterval(t);},[onAtualizar]);
   useEffect(()=>{const fn=()=>setTelaCheia(document.fullscreenElement===raizRef.current);document.addEventListener("fullscreenchange",fn);return()=>document.removeEventListener("fullscreenchange",fn);},[]);
   const alternarTelaCheia=async()=>{if(document.fullscreenElement)await document.exitFullscreen?.();else await raizRef.current?.requestFullscreen?.();};
@@ -98,8 +113,8 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
   const resumo=[
     {rotulo:"Obras em operação",valor:emOperacaoTotal,detalhe:pausadasTotal?`carteira ativa · ${contar(pausadasTotal,"pausada fora da conta","pausadas fora da conta")}`:"carteira ativa"},
     {rotulo:"Planejado × executado",valor:linhasPlanejadas.length?`${planejadoGeral}% · ${progressoGeral}%`:"—",detalhe:linhasPlanejadas.length?`${progressoGeral-planejadoGeral>=0?"+":"-"}${contar(Math.abs(progressoGeral-planejadoGeral),"ponto","pontos")} do previsto`:"sem cronograma",tom:linhasPlanejadas.length>0&&progressoGeral<planejadoGeral?"warning":undefined},
-    {rotulo:"Pendências de hoje",valor:pendenciasPainel.total,detalhe:pendenciasPainel.total?contar(pendenciasPainel.criticas,"crítica","críticas"):"nada pendente no seu acesso",tom:pendenciasPainel.criticas?"critical":undefined},
-    {rotulo:"Obras em atenção",valor:obrasAtencao,detalhe:obrasCriticas?contar(obrasCriticas,"crítica","críticas"):"critério do Placar das obras",tom:obrasCriticas?"critical":obrasAtencao?"warning":undefined},
+    {rotulo:"Pendências de hoje",valor:pendenciasPainel.total,detalhe:pendenciasPainel.total?contar(pendenciasPainel.criticas,"crítica","críticas"):"nada pendente no seu acesso",tomDetalhe:pendenciasPainel.criticas?"critical":undefined},
+    {rotulo:"Obras em atenção",valor:obrasAtencao,detalhe:obrasCriticas?contar(obrasCriticas,"crítica","críticas"):"critério do Placar das obras",tom:obrasAtencao?"warning":undefined,tomDetalhe:obrasCriticas?"critical":undefined},
   ];
 
   return <div ref={raizRef} className="anim arcd-tv" data-fullscreen={telaCheia||undefined} style={{background:`radial-gradient(circle at 78% 8%,${tvMix("--mrc-gold",13)},transparent 26%),linear-gradient(142deg,var(--arcd-tv-canvas),var(--arcd-tv-panel) 62%,var(--arcd-tv-canvas))`,color:tvColors.surface}}>
@@ -110,22 +125,25 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
 
     <Tabs className="arcd-tv-content" value={visaoAtual} onValueChange={setVisao}><TabsList className="arcd-tv-visoes" aria-label="Visão do Modo TV"><TabsTrigger value="panorama">Panorama executivo</TabsTrigger>{podeVerEquipe&&<TabsTrigger value="equipe">Equipe nas Obras</TabsTrigger>}</TabsList>
     <TabsContent value="panorama" className="arcd-tv-panel-content" hidden={visaoAtual!=="panorama"}>
-    <div className="arcd-tv-pagination" role="group" aria-label="Navegação do panorama">
+    {temRotacao&&<div className="arcd-tv-pagination" role="group" aria-label="Navegação do panorama">
       <Btn v="secondary" size="sm" onClick={()=>setRotacaoPausada(value=>!value)}>{rotacaoPausada?"Retomar rotação":"Pausar rotação"}</Btn>
       {totalPaginas>1&&<>
         <Btn v="secondary" size="sm" iconOnly ariaLabel="Página anterior" onClick={()=>setPagina(p=>(p-1+totalPaginas)%totalPaginas)}><Ic n="chevL"/></Btn>
         <span>Página {Math.min(pagina+1,totalPaginas)} de {totalPaginas}</span>
         <Btn v="secondary" size="sm" iconOnly ariaLabel="Próxima página" onClick={()=>setPagina(p=>(p+1)%totalPaginas)}><Ic n="chevR"/></Btn>
       </>}
-    </div>
-    <section aria-label="Resumo do panorama" className="arcd-tv-summary">{resumo.map(k=><div key={k.rotulo} data-tone={k.tom}><p>{k.rotulo}</p><p data-testid={`tv-${k.rotulo}`}>{k.valor}</p><p>{k.detalhe}</p></div>)}</section>
+    </div>}
+    <section aria-label="Resumo do panorama" className="arcd-tv-summary">{resumo.map(k=><div key={k.rotulo} data-tone={k.tom}><p>{k.rotulo}</p><p data-testid={`tv-${k.rotulo}`}>{k.valor}</p><p data-tone={k.tomDetalhe}>{k.detalhe}</p></div>)}</section>
 
     <section className="arcd-tv-grid" aria-live="polite">
       {visiveis.map((item,cardIndex)=>{const indiceImagem=item.imagens.length?(cicloImagem+cardIndex)%item.imagens.length:0;return <DesktopTVWork key={item.obra.id} item={item} photo={item.imagens[indiceImagem]}/>;})}
-      {!visiveis.length&&<div className="arcd-tv-empty">Nenhuma obra ativa para exibir.</div>}
+      {!visiveis.length&&<div className="arcd-tv-empty">Nenhuma obra ativa para exibir. Cadastre ou reative uma obra em Obras e ela aparece aqui.</div>}
     </section>
 
-    <footer className="arcd-tv-footer">Última sincronização · {ultimaSync?ultimaSync.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"aguardando"}</footer>
+    <footer className="arcd-tv-footer">
+      <span role="status" data-tone={minutosParado>=5?"warning":undefined}>{minutosParado>=5&&`Sem atualizar há ${contar(minutosParado,"minuto","minutos")}: confira a internet desta tela. `}</span>
+      Última sincronização · {ultimaSync?ultimaSync.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"aguardando"}. Atenção e Crítico seguem o Placar das obras; planejado × executado é a média das obras com cronograma.
+    </footer>
     </TabsContent>
     {podeVerEquipe&&<TabsContent value="equipe" className="arcd-tv-panel-content"><Suspense fallback={<LoadingState label="equipe"/>}><EquipeObrasTV /></Suspense></TabsContent>}
     </Tabs>

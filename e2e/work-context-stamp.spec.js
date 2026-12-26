@@ -99,6 +99,7 @@ test('separa avanço, boletim e custo reconhecido da obra no mês',async({page},
   await expect(summary).toContainText('31,25%');
   await expect(summary).toContainText('Medição 1 · 22/10/2026');
   await expect(summary).not.toContainText('99%');
+  await page.getByText('Mais detalhes: orçamento em uso, linha de base e DRE',{exact:true}).click();
   await expect(page.getByRole('note').filter({hasText:'Vínculos por item com valor'})).toBeVisible();
   await summary.screenshot({path:info.outputPath(`planejamento-avanco-${theme}.png`)});
   const dre=page.getByRole('region',{name:'Integração com o DRE'});
@@ -127,9 +128,9 @@ test('o calendário indica dias trabalhados e distingue feriados por ano',async(
   const days=page.getByRole('button',{name:'Dias',exact:true});
   if(!await days.isVisible())await page.getByText('Escala, calendário e colunas',{exact:true}).click();
   await days.click();
-  const dialog=page.getByRole('dialog',{name:'Calendario de trabalho',exact:true});
+  const dialog=page.getByRole('dialog',{name:'Calendário de trabalho',exact:true});
   const sunday=dialog.getByRole('button',{name:'Dom',exact:true});
-  const saturday=dialog.getByRole('button',{name:'Sab',exact:true});
+  const saturday=dialog.getByRole('button',{name:'Sáb',exact:true});
   await expect(sunday).toHaveAttribute('aria-pressed','false');
   await expect(saturday).toHaveAttribute('aria-pressed','true');
   expect(await saturday.evaluate(el=>getComputedStyle(el).backgroundColor)).not.toBe(
@@ -156,6 +157,7 @@ test('o cronograma identifica o orçamento de controle ou o rascunho vinculado',
   const errors=await enter(page,'plan',state,theme);
   const source=page.getByRole('note').filter({hasText:'Orçamento em uso no cronograma'});
   await screenObra(page).selectOption('a');
+  await page.getByText('Mais detalhes: orçamento em uso, linha de base e DRE',{exact:true}).click();
   await expect(source).toContainText(`V1 · ${original.nome} · Rascunho vinculado ao plano.`);
   await expect(source).not.toContainText('Revisão R02');
   await source.screenshot({path:info.outputPath(`planejamento-origem-${theme}.png`)});
@@ -181,6 +183,7 @@ for(const theme of ['marcell','noite','vidro'])test(`Obras mantém a versão de 
   await expect(main.getByText('V3 · APROVADA',{exact:true})).toBeVisible();
   if(mobile)await screen.selectOption('plan');
   else await main.getByRole('button',{name:'Planejamento',exact:true}).click();
+  await page.getByText('Mais detalhes: orçamento em uso, linha de base e DRE',{exact:true}).click();
   const note=main.getByRole('note').filter({hasText:'Orçamento em uso no cronograma'});
   await expect(note).toContainText(`V3 · ${budget.nome} · Orçamento de controle ativo.`);
   await note.screenshot({path:info.outputPath(`planejamento-controle-${theme}.png`)});
@@ -472,7 +475,7 @@ for(const theme of ['marcell','noite','vidro'])test(`Folha leva obra, quinzena e
   const revealScope=async()=>{
     if(!await payrollScope.isVisible())await payroll.locator('summary').filter({hasText:'Competência e escopo'}).click();
   };
-  await payroll.getByRole('heading',{name:'Folha de Pagamento'}).waitFor();
+  await payroll.getByRole('heading',{name:'Folha de pagamento'}).waitFor();
   await revealScope();
   await payrollScope.getByLabel('Mês de referência',{exact:true}).selectOption('9');
   await payrollScope.getByLabel('Ciclo da folha',{exact:true}).selectOption('2');
@@ -486,14 +489,14 @@ for(const theme of ['marcell','noite','vidro'])test(`Folha leva obra, quinzena e
   await expect(point.getByLabel('Ciclo',{exact:true})).toHaveValue('2');
   await expect(point.getByLabel('Obra',{exact:true})).toHaveValue('a');
   await expect(point.getByRole('button',{name:'Pessoal de obra',exact:true})).toHaveAttribute('aria-current','page');
-  await expect(point.getByRole('heading',{name:'Ponto da quinzena'})).toBeVisible();
+  await expect(point.getByRole('heading',{name:'Gestão do ponto'})).toBeVisible();
   const employeeRow=point.getByRole('row').filter({hasText:employee.name});
   await expect(employeeRow.getByTitle('Presente',{exact:true})).toHaveCount(1);
   await expect(employeeRow.getByTitle('Falta',{exact:true})).toHaveCount(1);
   expect(await employeeRow.getByTitle('Sem registro',{exact:true}).count()).toBeGreaterThan(0);
   await page.screenshot({path:info.outputPath('ponto-mesmo-recorte.png'),animations:'disabled'});
   await page.getByRole('button',{name:/^Voltar a Folha$/}).click();
-  await payroll.getByRole('heading',{name:'Folha de Pagamento'}).waitFor();
+  await payroll.getByRole('heading',{name:'Folha de pagamento'}).waitFor();
   await revealScope();
   await expect(payrollScope.getByLabel('Obra',{exact:true})).toHaveValue('a');
   await expect(payrollScope.getByLabel('Mês de referência',{exact:true})).toHaveValue('9');

@@ -138,7 +138,7 @@ export default function ItemMemoryPanel({budget,budgets=[],onSave,onSaveModel,on
     </div>
     <div className="item-memory-layout">
       <nav aria-label="Itens do memorial" className="item-memory-list">
-        <small>{shown.length} item(ns) encontrado(s)</small>
+        <small>{contar(shown.length,"item encontrado","itens encontrados")}</small>
         {shown.map(i=><StandardButton variant="secondary" key={i.id} type="button" aria-current={i.id===selected?'true':undefined} onClick={()=>setSelected(i.id)}>
           <span>Item {i.codigoItem} · {i.unidade}</span><strong>{i.descricao || 'Sem descrição'}</strong><small>{i.stagePath}</small>
           <span>{i.owner?'Memorial da disciplina':!i.memorialMedicao?'A preencher':i.memorialMedicao.active&&evaluateItemMemory(i,budget).valid?'Aplicado':'Rascunho / ajustar'}</span>

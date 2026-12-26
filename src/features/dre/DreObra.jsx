@@ -2,6 +2,7 @@ import { Fragment, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { chamarIA, consultarDreCanonico } from "../../api";
 import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { Input as StandardInput } from "../../components/ui/input.jsx";
+import { pedirMotivo } from "../../design-system/confirmacao.js";
 import { contar } from "../../design-system/copy.js";
 import { RecordListPagination } from "../../design-system/data/RecordListPagination.jsx";
 import { useRecordPage } from "../../design-system/data/useRecordPage.js";
@@ -10,6 +11,7 @@ import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx"
 import { Button as DesignSystemButton } from "../../design-system/primitives/Button.jsx";
 import { Dialog as DesignSystemDialog } from "../../design-system/primitives/Dialog.jsx";
 import { Input as DesignSystemInput } from "../../design-system/primitives/Input.jsx";
+import { RecordMore } from "../../design-system/primitives/RecordMore.jsx";
 import { RecordAction } from "../../design-system/primitives/RecordAction.jsx";
 import { Select as DesignSystemSelect } from "../../design-system/primitives/Select.jsx";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
@@ -18,7 +20,7 @@ import { PROJECT_EXPENSE_ROLES } from "../../domains/financeiro/expense-commands
 import { active as activeFinancialRecord } from "../../domains/financeiro/facts.js";
 import { selectFinancialMovements } from "../../domains/financeiro/ledger";
 import { calcDREConsolidado, calcDREHistorico, calcDREObra } from "../../domains/financeiro/legacy-calculations.js";
-import { dreCostLines, dreReferenceLines, dreRevenueLines } from "../../domains/dre/statement-lines.js";
+import { dreCostGroups, dreCostLines, dreReferenceLines, dreRevenueLines } from "../../domains/dre/statement-lines.js";
 import { CONTRACT_LABELS } from "../../domains/licenciamento/legacy-checklists.js";
 import { orcamentoDaObra } from "../../domains/planejamento/legacy-engine.js";
 import { attStatus } from "../../domains/ponto/attendance-engine";
@@ -30,7 +32,7 @@ import WorkDreCostEvidence from "../financeiro/WorkDreCostEvidence.jsx";
 import { useRememberWorkflowScope, useWorkflow } from "../workflow/WorkflowNavigation.jsx";
 import { useWorkContextScreen } from "../workflow/work-context.js";
 import { normalizeWorkflowScope } from "../workflow/workflow-model.js";
-import { useWorkspaceScroll, useWorkspaceState } from "../workflow/workspace-session.jsx";
+import { useWorkspaceScroll, useWorkspaceState } from "../../navigation/workspace-session.jsx";
 import { useBreakpoint } from "../../hooks/useBreakpoint";
 import { XLSX, carregarXLSX } from "../../legacy/files.js";
 import { escapeHtml, fmt, fmtDate, fmtDateFull, fullMonth, monthName, pct1, uid } from "../../legacy/format.js";
@@ -42,7 +44,6 @@ import { lazyWithCssRetry as lazy } from "../../lib/lazy-with-css-retry.js";
 import { dreMargin } from "./dre-margin.js";
 
 const LazyDreFaturamentoResultadoChart = lazy(() => import("../../components/charts/DreFaturamentoResultadoChart.jsx"));
-const LazyDreDistribuicaoCustosChart = lazy(() => import("../../components/charts/DreDistribuicaoCustosChart.jsx"));
 const LazyDreMargemChart = lazy(() => import("../../components/charts/DreMargemChart.jsx"));
 
 //
@@ -54,6 +55,17 @@ const categoriasDesp = workExpenseCategories;
 // Rotulo de uma categoria por chave (cai na propria chave se nao achar).
 const rotuloCategoria = (data, v) =>
   (categoriasDesp(data).find(c => c.v === v)?.l) || v;
+
+// Cada grupo com nome, valor e percentual lidos na tela, sem depender de cor nem de passar o mouse.
+// Grupo negativo (material enviado a outra obra) aparece na lista e fica sem barra.
+function DistribuicaoCustos({dre}){
+  const total=Number(dre.totalCustos||0);
+  const grupos=dreCostGroups(dre).filter(g=>Math.abs(g.value)>0.004).sort((a,b)=>b.value-a.value);
+  return <div className="obra-fin-categories"><h3>Distribuição de custos</h3>
+    {grupos.map(g=>{const pct=total>0?g.value/total*100:0;return <div key={g.id}><span>{g.id==="mao_obra"?"Mão de obra própria":g.name}</span><i><b style={{width:`${Math.min(100,Math.max(0,pct))}%`}}/></i><strong>{fmt(g.value)}{total>0&&` · ${pct1(pct)}`}</strong></div>;})}
+    {!grupos.length&&<em>Nenhum custo lançado no período.</em>}
+  </div>;
+}
 
 function FinanceiroObraPainel({data,showToast,currentUser=null,obraId,dispatchCommand=null}){
   const podeLancarDespesa=Boolean(dispatchCommand)&&PROJECT_EXPENSE_ROLES.includes(currentUser?.role)&&podeAcessarAba(currentUser,"dre")&&(!currentUser?.obraId||currentUser.obraId===obraId);
@@ -121,7 +133,7 @@ function FinanceiroObraPainel({data,showToast,currentUser=null,obraId,dispatchCo
   const Tabela=({lista})=><div className="obra-fin-table-wrap"><table className="arcd-data-table__table obra-fin-table"><thead><tr><th>Movimentação</th><th>Origem</th><th>Data</th><th>Natureza</th><th>Valor</th></tr></thead><tbody>{lista.map(m=><tr key={m.id}><td data-label="Movimentação"><b>{m.descricao}</b><small>{m.documento||m.grupo}</small></td><td data-label="Origem">{m.origem}</td><td data-label="Data">{m.data?fmtDate(m.data):"—"}</td><td data-label="Natureza"><span className={`obra-fin-status ${m.status}`}>{m.tipo==="receita"?"Receita reconhecida":m.tipo==="custo"?"Custo incorrido":m.tipo==="reducao"?"Redução de custo":m.tipo==="entrada"?"Entrada de caixa":"Saída de caixa"}</span></td><td data-label="Valor" className={["custo","saida"].includes(m.tipo)?"despesa":"receita"}>{["custo","saida"].includes(m.tipo)?"− ":"+ "}{fmt(m.valor)}</td></tr>)}</tbody></table>{!lista.length&&<div className="obra-fin-empty">Nenhuma movimentação encontrada neste filtro.</div>}</div>;
 
   return <div className="obra-financeiro">
-    <header className="obra-fin-header"><div><p>CONTROLE FINANCEIRO DA OBRA</p><h2>{obra?.name||"Obra"}</h2><span>{textoFinanceiro}</span></div>{podeLancarDespesa&&<DesignSystemButton onClick={()=>{setDespForm({obraId,competencia:periodo,categoria:"material",descricao:"",valor:""});setDespModal(true);}}><Ic n="plus"/> Nova despesa</DesignSystemButton>}</header>
+    <header className="obra-fin-header"><div><p>Controle financeiro da obra</p><h2>{obra?.name||"Obra"}</h2><span>{textoFinanceiro}</span></div>{podeLancarDespesa&&<DesignSystemButton onClick={()=>{setDespForm({obraId,competencia:periodo,categoria:"material",descricao:"",valor:""});setDespModal(true);}}><Ic n="plus"/> Nova despesa</DesignSystemButton>}</header>
     <TabRow tabs={[["resumo","Resumo"],["dre","DRE por competência"],["caixa","Entradas e saídas"],["posicoes","Contas em aberto"],["movimentos","Rastreabilidade"],["orcado","Orçado × comprometido"]]} active={aba} onChange={setAba}/>
     <div className="obra-fin-controls"><label><span>Competência</span><StandardInput type="month" value={periodo} onChange={e=>setPeriodo(e.target.value)}/></label>{aba!=="resumo"&&aba!=="orcado"&&<label className="obra-fin-search"><span>Pesquisar</span><StandardInput value={busca} onChange={e=>setBusca(e.target.value)} placeholder="Descrição, fornecedor ou categoria"/></label>}</div>
     {aba==="resumo"&&<><section className="obra-fin-summary">
@@ -131,18 +143,18 @@ function FinanceiroObraPainel({data,showToast,currentUser=null,obraId,dispatchCo
     </section></>}
     {["dre","caixa","movimentos"].includes(aba)&&<Tabela lista={listaAba}/>}
     {aba==="posicoes"&&<section className="obra-fin-summary"><div className="obra-fin-column"><h3>Contas a receber</h3><Metric label="Saldo" value={dre.contasReceber} detail="Medições menos recebimentos vinculados"/><Metric label="Recebimentos não alocados" value={dre.recebimentosNaoAlocados} detail="Entraram no caixa sem baixar documento"/></div><div className="obra-fin-column"><h3>Contas a pagar</h3><Metric label="Saldo" value={dre.contasPagar} detail="NFs e medições de terceiros menos pagamentos"/><Metric label="Pagamentos não alocados" value={dre.pagamentosNaoAlocados} detail="Saíram do caixa sem obrigação reconhecida"/></div><div className="obra-fin-column"><h3>Compromissos</h3><Metric label="Pedidos comprometidos" value={dre.comprometido} detail="Pedido aprovado menos documentos reconhecidos"/></div></section>}
-    {aba==="orcado"&&<section className="obra-fin-budget"><div className="obra-fin-budget-kpis"><Metric label="Custo orçado" value={orcado} detail="Orçamento aprovado"/><Metric label="Custo realizado" value={realizadoCustos} detail={`${orcado?(realizadoCustos/orcado*100).toFixed(1):"0,0"}% consumido`} tone={realizadoCustos>orcado?"danger":"negative"}/><Metric label="Saldo do orçamento" value={orcado-realizadoCustos} detail="Disponível para executar" tone={orcado-realizadoCustos>=0?"positive":"danger"}/></div><div className="obra-fin-budget-progress"><div><span>Execução financeira</span><b>{orcado?Math.round(realizadoCustos/orcado*100):0}%</b></div><i><b style={{width:`${Math.min(100,orcado?realizadoCustos/orcado*100:0)}%`}}/></i></div><div className="obra-fin-categories"><h3>Custos realizados por categoria</h3>{categorias.map(([l,v])=><div key={l}><span>{l}</span><i><b style={{width:`${realizadoCustos?v/realizadoCustos*100:0}%`}}/></i><strong>{fmt(v)}</strong></div>)}{!categorias.length&&<em>Sem custos realizados nesta competência.</em>}</div></section>}
+    {aba==="orcado"&&<section className="obra-fin-budget"><div className="obra-fin-budget-kpis"><Metric label="Custo orçado" value={orcado} detail="Orçamento aprovado"/><Metric label="Custo realizado" value={realizadoCustos} detail={`${pct1(orcado?realizadoCustos/orcado*100:0)} consumido`} tone={realizadoCustos>orcado?"danger":"negative"}/><Metric label="Saldo do orçamento" value={orcado-realizadoCustos} detail="Disponível para executar" tone={orcado-realizadoCustos>=0?"positive":"danger"}/></div><div className="obra-fin-budget-progress"><div><span>Execução financeira</span><b>{orcado?Math.round(realizadoCustos/orcado*100):0}%</b></div><i><b style={{width:`${Math.min(100,orcado?realizadoCustos/orcado*100:0)}%`}}/></i></div><div className="obra-fin-categories"><h3>Custos realizados por categoria</h3>{categorias.map(([l,v])=><div key={l}><span>{l}</span><i><b style={{width:`${realizadoCustos?v/realizadoCustos*100:0}%`}}/></i><strong>{fmt(v)}</strong></div>)}{!categorias.length&&<em>Sem custos realizados nesta competência.</em>}</div></section>}
     <DesignSystemDialog open={podeLancarDespesa&&despModal} onOpenChange={setDespModal} title="Nova despesa da obra"><div style={{display:"grid",gap:"var(--arcd-space-2)"}}><DesignSystemInput label="Obra" value={obra?.name||""} onChange={()=>{}} disabled/><DesignSystemInput label="Descrição" required value={despForm.descricao} onChange={e=>setDespForm(f=>({...f,descricao:e.target.value}))}/><DesignSystemSelect label="Categoria" value={despForm.categoria} onChange={e=>setDespForm(f=>({...f,categoria:e.target.value}))} options={categoriasDesp(data).map(c=>({value:c.v,label:c.l}))}/><DesignSystemInput label="Competência" type="month" value={despForm.competencia} onChange={e=>setDespForm(f=>({...f,competencia:e.target.value}))}/><DesignSystemInput label="Valor" required inputMode="decimal" value={despForm.valor} onChange={e=>setDespForm(f=>({...f,valor:e.target.value}))}/>
       {despForm.categoria==="material" && ["admin_only","fixed_labor_admin"].includes(obra?.contractType) && (
         <div>
-          <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-muted)",textTransform:"uppercase",marginBottom:"var(--arcd-space-1)"}}>Este material entra na taxa de administração?</p>
+          <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-muted)",marginBottom:"var(--arcd-space-1)"}}>Este material entra na taxa de administração?</p>
           <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
             <DesignSystemButton size="sm" variant={despForm.contaAdmin!==false?"success":"ghost"} onClick={()=>setDespForm(f=>({...f,contaAdmin:true}))} style={{flex:1}}>Sim, entra</DesignSystemButton>
             <DesignSystemButton size="sm" variant={despForm.contaAdmin===false?"danger":"ghost"} onClick={()=>setDespForm(f=>({...f,contaAdmin:false}))} style={{flex:1}}>Não entra</DesignSystemButton>
           </div>
         </div>
       )}
-      <div style={{display:"flex",gap:"var(--arcd-space-2)"}}><DesignSystemButton variant="ghost" onClick={()=>setDespModal(false)} style={{flex:1}}>Cancelar</DesignSystemButton><DesignSystemButton disabled={expenseCommandPending} onClick={salvarDespesa} style={{flex:1}}>{expenseCommandPending?"Salvando...":"Salvar despesa"}</DesignSystemButton></div></div></DesignSystemDialog>
+      <div style={{display:"flex",gap:"var(--arcd-space-2)"}}><DesignSystemButton variant="ghost" onClick={()=>setDespModal(false)} style={{flex:1}}>Cancelar</DesignSystemButton><DesignSystemButton disabled={expenseCommandPending} onClick={salvarDespesa} style={{flex:1}}>{expenseCommandPending?"Salvando…":"Salvar despesa"}</DesignSystemButton></div></div></DesignSystemDialog>
   </div>;
 }
 
@@ -152,21 +164,21 @@ export function DRE({data,showToast,currentUser=null,obraIdFixo="",dispatchComma
   </>:<DRELegado data={data} showToast={showToast} currentUser={currentUser} update={update} dispatchCommand={dispatchCommand}/>;
 }
 
-function DRELegado({ data, showToast, currentUser=null, obraIdFixo="", dispatchCommand=null, update }) {
+function DRELegado({ data, showToast, currentUser=null, dispatchCommand=null, update }) {
   const podeLancarDespesa=Boolean(dispatchCommand)&&PROJECT_EXPENSE_ROLES.includes(currentUser?.role);
   const {isDesktop}=useBreakpoint();
   const dreControls=useRef(null);
   const {intent}=useWorkflow();
-  const useSessionState=(key,initial)=>useWorkspaceState("dre",key,initial,obraIdFixo);
-  useWorkspaceScroll("dre",obraIdFixo);
+  const useSessionState=(key,initial)=>useWorkspaceState("dre",key,initial);
+  useWorkspaceScroll("dre");
   // O DRE escolhe a obra na própria tela: o topo mostra o carimbo como está, sem segui-lo.
-  useWorkContextScreen(obraIdFixo?{mode:"locked",obraId:obraIdFixo,allowAll:false}:{mode:"passthrough"});
+  useWorkContextScreen({mode:"passthrough"});
   const now   = new Date();
   const [year,  setYear]   = useSessionState("year",now.getFullYear());
   const [month, setMonth]  = useSessionState("month",now.getMonth());
   const [periodoDRE,setPeriodoDRE] = useSessionState("periodoDRE","mes");
-  const [view,  setView]   = useSessionState("view",obraIdFixo?"obra":"consolidado"); // "consolidado" | "obra" | "historico"
-  const [selObra, setSelObra] = useSessionState("selObra",obraIdFixo||data.obras[0]?.id||"");
+  const [view,  setView]   = useSessionState("view","consolidado"); // "consolidado" | "obra" | "historico"
+  const [selObra, setSelObra] = useSessionState("selObra",data.obras[0]?.id||"");
   useEffect(()=>{
     if(intent?.tabId!=="dre"||intent.action==="resume")return;
     const scope=normalizeWorkflowScope(intent.scope,currentUser);
@@ -174,15 +186,15 @@ function DRELegado({ data, showToast, currentUser=null, obraIdFixo="", dispatchC
     if(scope.month!=null)setMonth(scope.month);
     if(intent.linked!==false)setPeriodoDRE(scope.period);
     if(scope.obraId){if(scope.obraId!==selObra||intent.linked!==false)setView("obra");setSelObra(scope.obraId);}
-    else if(!obraIdFixo&&intent.linked!==false)setView("consolidado");
+    else if(intent.linked!==false)setView("consolidado");
   },[intent?.sequence]);
-  useRememberWorkflowScope("dre",{obraId:obraIdFixo||(view==="obra"?selObra:""),year,month,period:periodoDRE});
+  useRememberWorkflowScope("dre",{obraId:view==="obra"?selObra:"",year,month,period:periodoDRE});
   const [despModal, setDespModal] = useState(false);
   const [expenseCommandPending,setExpenseCommandPending]=useState(false);
   const [despForm,  setDespForm]  = useState({ obraId:"", competencia:"", categoria:"material", descricao:"", valor:"" });
   const [detalheNormal, setDetalheKpi] = useState("");
   const [origemCusto,setOrigemCusto]=useState(null);
-  const custoDaOrigem=origemCusto&&view==="obra"&&periodoDRE==="mes"&&origemCusto.obraId===(obraIdFixo||selObra)&&
+  const custoDaOrigem=origemCusto&&view==="obra"&&periodoDRE==="mes"&&origemCusto.obraId===selObra&&
     origemCusto.year===year&&origemCusto.month===month?origemCusto:null;
   const detalheKpi=custoDaOrigem?"custos":detalheNormal;
   useEffect(()=>{
@@ -207,7 +219,7 @@ function DRELegado({ data, showToast, currentUser=null, obraIdFixo="", dispatchC
   const pedidoCFO=useRef(0);
   const DF = k => v => setDespForm(f=>({...f,[k]:v}));
 
-  const obraFinanceiraId = obraIdFixo || selObra;
+  const obraFinanceiraId = selObra;
   const consultaDRE=useMemo(()=>({year,month,period:periodoDRE,obraId:obraFinanceiraId}),[year,month,periodoDRE,obraFinanceiraId,data,tentativaDRE]);
   const respostaAtual=respostaDRE?.consulta===consultaDRE?respostaDRE:null;
   const razaoDRE=respostaAtual||{};
@@ -248,7 +260,7 @@ function DRELegado({ data, showToast, currentUser=null, obraIdFixo="", dispatchC
   // A visão selecionada é a única fonte dos cards, do período e do extrato.
   // Antes, apenas o demonstrativo inferior mudava para a obra; os KPIs
   // permaneciam presos ao consolidado.
-  const dreResumo=(obraIdFixo||view==="obra")?dreObra:dre;
+  const dreResumo=view==="obra"?dreObra:dre;
   const hist  = useMemo(()=>calcDREHistorico(data,year,month,6).map((linha,index)=>
     razaoDRE.consolidado?.source==="canonical_ledger"&&razaoDRE.consolidado.history?.[index]
       ? {...linha,...razaoDRE.consolidado.history[index],fonteFinanceira:"razao_canonico"} : linha
@@ -318,7 +330,7 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
   const movimentosDRE = useMemo(() => {
     const porId=new Map((data.obras||[]).map(obra=>[obra.id,obra.name]));
     const filters={
-      ...(obraIdFixo||view==="obra"?{obraId:obraFinanceiraId}:{}),
+      ...(view==="obra"?{obraId:obraFinanceiraId}:{}),
       startDate:dreResumo.per0,endDate:dreResumo.perF,
       ...(periodoDRE==="mes"?{competence:dreResumo.ym}:{}),
     };
@@ -330,7 +342,7 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
         natureza:item.natureza==="revenue"?"faturamento":item.natureza==="cash_in"?"recebido":"custo",
         valor:item.natureza==="cost_reversal"?-item.valor:item.valor,
       }));
-  }, [data,periodoDRE,obraIdFixo,view,obraFinanceiraId,dreResumo,custoDaOrigem]);
+  }, [data,periodoDRE,view,obraFinanceiraId,dreResumo,custoDaOrigem]);
 
   const movimentosDetalhe = useMemo(() => {
     const permitidos = detalheKpi==="faturamento" ? ["faturamento"]
@@ -374,10 +386,15 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
     }
   };
 
-  const delDesp = async id => {
+  const delDesp = async despesa => {
+    const {id}=despesa;
     if(!podeLancarDespesa||expenseCommandPending)return;
-    const motivo=window.prompt("Motivo do cancelamento da despesa:");
-    if(!String(motivo||"").trim())return;
+    const motivo=await pedirMotivo({
+      title:"Cancelar esta despesa?",
+      description:`${despesa.descricao||rotuloCategoria(data,despesa.categoria)} · ${fmt(despesa.valor)} · ${data.obras.find(o=>o.id===despesa.obraId)?.name||"sem obra"}\nEla sai do DRE e continua guardada no histórico com o motivo.`,
+      confirmLabel:"Cancelar despesa",
+    });
+    if(!motivo)return;
     setExpenseCommandPending(true);
     try {
       const result=await dispatchCommand(atual=>{
@@ -402,7 +419,7 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
   //  Linha DRE reutilizável
   // Valores em coluna única: o recuo da direita é fixo (antes era indent*12 e ficava zero nas linhas de total).
   // Cor só para desvio: negativo em vermelho; o resto neutro. A cor da categoria não pinta mais o número.
-  const DRERow = ({label,value,color=C.text,bold=false,indent=0,pct=null,marginBase=null}) => { const tom=Number(value)<0?C.red:C.text; return (
+  const DRERow = ({label,value,bold=false,indent=0,pct=null,marginBase=null}) => { const tom=Number(value)<0?C.red:C.text; return (
     <div style={{
       display:"flex",justifyContent:"space-between",alignItems:"center",
       padding:`${bold?"8px":"5px"} 12px 5px ${12+indent*12}px`,
@@ -412,13 +429,13 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
       <p style={{fontSize:"var(--arcd-type-body)",color:bold?"var(--arcd-text-primary)":"var(--arcd-text-secondary)",fontWeight:bold?600:400}}>{label}</p>
       <div style={{textAlign:"right",flexShrink:0,fontVariantNumeric:"tabular-nums"}}>
         <p style={{fontSize:bold?"var(--arcd-type-card-title)":"var(--arcd-type-body)",color:tom,fontWeight:600}}>{fmt(value)}</p>
-        {(pct!==null||marginBase!==null)&&<p style={{fontSize:"var(--arcd-type-caption)",color:tom,marginTop:1}}>{marginBase===null?pct1(pct):dreMargin(marginBase,pct)}</p>}
+        {(pct!==null||marginBase!==null)&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:1}}>{marginBase===null?pct1(pct):`Margem ${dreMargin(marginBase,pct).toLowerCase()}`}</p>}
       </div>
     </div>
   ); };
-  const DRESection = ({title,color=C.yellow}) => (
-    <div style={{background:`${color}15`,borderLeft:`var(--arcd-border-width) solid ${color}`,padding:"var(--arcd-space-1) var(--arcd-space-3)",marginTop:"var(--arcd-space-1)"}}>
-      <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color,textTransform:"uppercase",letterSpacing:1}}>{title}</p>
+  const DRESection = ({title}) => (
+    <div style={{background:"var(--arcd-surface-muted)",padding:"var(--arcd-space-1) var(--arcd-space-3)",marginTop:"var(--arcd-space-1)"}}>
+      <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-text-secondary)"}}>{title}</p>
     </div>
   );
   // Linha de referência: informa a origem do desembolso e não entra na soma.
@@ -430,15 +447,17 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
   );
   const DRESeparator = () => <div style={{height:1,background:`linear-gradient(90deg,transparent,${C.line},transparent)`,margin:"var(--arcd-space-1) 0"}}/>;
 
+  const acoesDespesa = despesa => podeLancarDespesa&&<RecordMore label={`Mais ações da despesa ${despesa.descricao||rotuloCategoria(data,despesa.categoria)}`}>
+    <DesignSystemButton variant="destructive" disabled={expenseCommandPending} onClick={()=>delDesp(despesa)}>Cancelar despesa</DesignSystemButton>
+  </RecordMore>;
+
   //  DRE de uma obra (card)
-  const renderObraDRE = (d, compact=false) => {
+  const renderObraDRE = d => {
     if(!d.obra) return null;
-    const lucroCor = (d.lucroBruto>0?C.green:d.lucroBruto<0?C.red:C.muted);
-    const caixaCor = d.saldoCaixa>=0?C.blue:C.red;
     return (
-      <div key={d.obra.id} style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderLeft:`var(--arcd-border-width) solid ${lucroCor}`,borderRadius:"var(--arcd-box-radius)",overflow:"hidden"}}>
+      <div key={d.obra.id} style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",overflow:"hidden"}}>
         {/* Header obra */}
-        <div style={{background:`${lucroCor}10`,padding:"var(--arcd-space-2) var(--arcd-space-3)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)"}}>
+        <div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)"}}>
           <div>
             <p style={{fontFamily:"var(--arcd-font-sans)",fontWeight:600,fontSize:"var(--arcd-type-card-title)"}}>{d.obra.name}</p>
             <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
@@ -448,38 +467,38 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
             </p>
           </div>
           <div style={{textAlign:"right",flexShrink:0}}>
-            <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",fontWeight:600}}>Lucro Bruto</p>
-            <p style={{fontFamily:"var(--arcd-font-sans)",fontWeight:600,fontSize:"var(--arcd-type-section-title)",color:lucroCor,letterSpacing:.5}}>{fmt(d.lucroBruto)}</p>
-            <p style={{fontSize:"var(--arcd-type-label)",color:lucroCor}}>{dreMargin(d.faturamento,d.margemBruta)}</p>
+            <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:600}}>Lucro bruto</p>
+            <p style={{fontFamily:"var(--arcd-font-sans)",fontWeight:600,fontSize:"var(--arcd-type-section-title)",color:d.lucroBruto<0?C.red:C.text}}>{fmt(d.lucroBruto)}</p>
+            <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Margem {dreMargin(d.faturamento,d.margemBruta).toLowerCase()}</p>
           </div>
         </div>
 
         {/* DRE */}
         <div style={{padding:"var(--arcd-space-2) 0"}}>
-          <DRESection title="Receitas" color={C.green}/>
-          <DRERow label="Faturamento emitido" value={d.faturamento} color={C.green} bold/>
-          <DRERow label="Recebido em caixa"   value={d.recebido}    color={C.blue}  indent={1}/>
-          <DRERow label="A receber"            value={d.aReceber}    color={d.aReceber>0?C.orange:C.muted} indent={1}/>
+          <DRESection title="Receitas"/>
+          <DRERow label="Faturamento emitido" value={d.faturamento} bold/>
+          <DRERow label="Recebido em caixa"   value={d.recebido}  indent={1}/>
+          <DRERow label="A receber"            value={d.aReceber} indent={1}/>
 
-          <DRESection title="Custos Diretos" color={C.red}/>
+          <DRESection title="Custos diretos"/>
           {dreCostLines(d).map(linha=><Fragment key={linha.key}>
             <DRERow label={linha.key==="laborCost"?`${linha.label} · ${d.days?.length||0} dias no período`:linha.label} value={linha.display} indent={1}/>
             {linha.key==="tercCost"&&d.tercPago>0&&<DREReferenceRow label="↳ já pago em caixa (referência, não afeta a margem desta obra)" value={d.tercPago}/>}
           </Fragment>)}
-          <DRERow label="Total custos" value={d.totalCustos} color={C.red} bold/>
+          <DRERow label="Total custos" value={d.totalCustos} bold/>
           {dreReferenceLines(d).map(linha=><DREReferenceRow key={linha.key} label={linha.label} value={linha.value}/>)}
 
           <DRESeparator/>
-          <DRERow label="Lucro Bruto" value={d.lucroBruto} color={lucroCor} bold pct={d.margemBruta} marginBase={d.faturamento}/>
-          <DRERow label="Saldo de Caixa" value={d.saldoCaixa} color={caixaCor} bold pct={d.margemCaixa} marginBase={d.recebido}/>
+          <DRERow label="Lucro bruto" value={d.lucroBruto} bold pct={d.margemBruta} marginBase={d.faturamento}/>
+          <DRERow label="Saldo de caixa" value={d.saldoCaixa} bold pct={d.margemCaixa} marginBase={d.recebido}/>
 
-          {!compact && d.obra.contractValue>0&&(<>
-            <DRESection title="Posição do Contrato (Acumulado)" color={C.blue}/>
-            <DRERow label="Contrato total"    value={d.contratoTotal}  color={C.subtle}/>
-            <DRERow label="Faturado acumulado" value={d.faturadoAcum} color={C.blue}  pct={d.pctFaturado}/>
-            <DRERow label="Recebido acumulado" value={d.recebidoAcum} color={C.green} pct={d.pctRecebido}/>
-            <DRERow label="A receber (acum.)"  value={d.aReceberAcum} color={d.aReceberAcum>0?C.orange:C.muted}/>
-            <DRERow label="Backlog disponível"  value={d.backlog}      color={d.backlog>0?C.yellow:C.muted}/>
+          {d.obra.contractValue>0&&(<>
+            <DRESection title="Posição do contrato (acumulado)"/>
+            <DRERow label="Contrato total"    value={d.contratoTotal}/>
+            <DRERow label="Faturado acumulado" value={d.faturadoAcum}  pct={d.pctFaturado}/>
+            <DRERow label="Recebido acumulado" value={d.recebidoAcum} pct={d.pctRecebido}/>
+            <DRERow label="A receber (acum.)"  value={d.aReceberAcum}/>
+            <DRERow label="Saldo a faturar"  value={d.backlog}/>
             {/* Barra de progresso do contrato */}
             <div style={{padding:"var(--arcd-space-2) var(--arcd-space-3) var(--arcd-space-1)"}}>
               <div style={{height:5,background:"var(--arcd-surface-card)",borderRadius:"var(--arcd-radius-pill)",overflow:"hidden",marginBottom:"var(--arcd-space-half)"}}>
@@ -488,20 +507,20 @@ Regras: diferencie faturamento de recebimento; não conclua excesso de pessoas a
               <div style={{height:3,background:"var(--arcd-surface-card)",borderRadius:"var(--arcd-radius-pill)",overflow:"hidden"}}>
                 <div style={{height:"100%",width:`${Math.min(d.pctRecebido,100)}%`,background:C.green,borderRadius:"var(--arcd-radius-pill)"}}/>
               </div>
-              <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}> Faturado {d.pctFaturado.toFixed(0)}%  <span style={{color:C.green}}></span> Recebido {d.pctRecebido.toFixed(0)}%</p>
+              <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Faturado {Math.round(d.pctFaturado)}% · Recebido {Math.round(d.pctRecebido)}%</p>
             </div>
           </>)}
 
           {/* Outras despesas detalhadas */}
-          {!compact && d.outrasDesp.length>0&&(
+          {d.outrasDesp.length>0&&(
             <div style={{padding:"var(--arcd-space-1) var(--arcd-space-3) var(--arcd-space-2)"}}>
-              <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",fontWeight:600,marginBottom:"var(--arcd-space-1)"}}>Detalhamento outras despesas</p>
+              <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:600,marginBottom:"var(--arcd-space-1)"}}>Detalhe das outras despesas</p>
               {d.outrasDesp.map(x=>(
                 <div key={x.id} style={{display:"flex",justifyContent:"space-between",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",padding:"var(--arcd-space-half) 0"}}>
                   <span>{x.descricao||x.categoria} <span style={{color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-caption)"}}>({fmtDateFull(x.competencia+"-01")})</span></span>
                   <div style={{display:"flex",gap:"var(--arcd-space-2)",alignItems:"center"}}>
-                    <span style={{color:C.orange,fontWeight:600}}>{fmt(x.valor)}</span>
-                    <button disabled={expenseCommandPending} onClick={()=>delDesp(x.id)} style={{background:"transparent",border:0,color:"var(--arcd-text-secondary)",cursor:"pointer",fontSize:"var(--arcd-type-control)",padding:0}}>x</button>
+                    <span style={{fontWeight:600}}>{fmt(x.valor)}</span>
+                    {acoesDespesa(x)}
                   </div>
                 </div>
               ))}
@@ -606,7 +625,11 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
   };
 
   //  Excel do DRE
+  const [gerandoXLS,setGerandoXLS]=useState(false);
   const exportXLS = async () => {
+    if(gerandoXLS)return;
+    setGerandoXLS(true);
+    try{
     await carregarXLSX();
     const wb = XLSX.utils.book_new();
     const dreRows = (obj,cashBase) => [
@@ -644,7 +667,9 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
     XLSX.utils.book_append_sheet(wb,wsH,"Histórico");
 
     await XLSX.writeFile(wb,`arcd-dre-${year}-${String(month+1).padStart(2,"0")}.xlsx`);
-    showToast("Excel DRE gerado!");
+    showToast("Excel do DRE gerado.");
+    }catch{showToast("Não foi possível gerar o Excel do DRE. Tente de novo.","error");}
+    finally{setGerandoXLS(false);}
   };
 
   //  RENDER
@@ -660,7 +685,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
   const dreWorkSelector=<Sel label="Obra em análise" value={selObra} onChange={setSelObra} options={data.obras.map(o=>({v:o.id,l:o.name}))}/>;
   const despesasVisiveis=(data.outrasDesp||[]).filter(d=>
     d.competencia===`${year}-${String(month+1).padStart(2,"0")}`&&
-    (!(obraIdFixo||view==="obra")||d.obraId===obraFinanceiraId));
+    (view!=="obra"||d.obraId===obraFinanceiraId));
 
   return (
     <div className="anim dre-page" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
@@ -669,17 +694,21 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
         eyebrow="Demonstrativo gerencial"
         title="DRE por Obra"
         description="Faturamento, custos, resultado, caixa e posição dos contratos."
+        actions={<>
+          <Btn onClick={gerarPDF} disabled={bloquearPdfObra} v="secondary"><Ic n="file"/> DRE PDF</Btn>
+          <Btn onClick={exportXLS} disabled={carregandoObra} loading={gerandoXLS&&"Gerando…"} v="secondary"><Ic n="download"/> Excel completo</Btn>
+        </>}
       />
-      <ScopeNote title="Recorte deste DRE">{obraIdFixo||view==='obra'?`Obra ${data.obras.find(o=>o.id===obraFinanceiraId)?.name||'não disponível'}`:'Consolidado do seu acesso'} · {view==='historico'?`Evolução mensal até ${fullMonth(month)} ${year}`:`${fullMonth(month)} ${year} · ${periodoDRE==='mes'?'mês completo':periodoDRE==='q1'?'1ª quinzena (06–20)':'2ª quinzena (21–05)'}`}.</ScopeNote>
+      <ScopeNote title="Recorte deste DRE">{view==='obra'?`Obra ${data.obras.find(o=>o.id===obraFinanceiraId)?.name||'não disponível'}`:'Consolidado do seu acesso'} · {view==='historico'?`Evolução mensal até ${fullMonth(month)} ${year}`:`${fullMonth(month)} ${year} · ${periodoDRE==='mes'?'mês completo':periodoDRE==='q1'?'1ª quinzena (06–20)':'2ª quinzena (21–05)'}`}.</ScopeNote>
 
       <section ref={dreControls} className="dre-toolbar" aria-label="Filtros e visualização do DRE">
-        {!isDesktop&&!obraIdFixo&&<Sel label="Visão do DRE" value={view} onChange={mudarVisaoDRE} options={dreViews.map(([v,l])=>({v,l}))}/>}
-        {!isDesktop&&!obraIdFixo&&view==="obra"&&dreWorkSelector}
+        {!isDesktop&&<Sel label="Visão do DRE" value={view} onChange={mudarVisaoDRE} options={dreViews.map(([v,l])=>({v,l}))}/>}
+        {!isDesktop&&view==="obra"&&dreWorkSelector}
         <TaskDisclosure enabled={!isDesktop} summary={`Período de análise · ${period}`}>
         <div className="dre-toolbar-heading">
           <div>
             <p>Período de análise</p>
-            <span>Escolha a competência e a mesma régua usada na folha.</span>
+            <span>Para comparar com a folha, escolha a mesma quinzena dela. Exemplo: 1ª quinzena vai do dia 06 ao 20.</span>
           </div>
           <span className="dre-toolbar-period">{period}</span>
         </div>
@@ -701,8 +730,8 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
             :`mesmos dias da Folha de Pagamento: ${fmtDate(dreObra.per0||dre.per0)} a ${fmtDate(dreObra.perF||dre.perF)}.`}</p>
         </div>
         </TaskDisclosure>
-        {isDesktop&&!obraIdFixo&&<TabRow equal tabs={dreViews} active={view} onChange={mudarVisaoDRE}/>}
-        {isDesktop&&!obraIdFixo&&view==="obra"&&<div className="dre-work-selector">{dreWorkSelector}</div>}
+        {isDesktop&&<TabRow equal tabs={dreViews} active={view} onChange={mudarVisaoDRE}/>}
+        {isDesktop&&view==="obra"&&<div className="dre-work-selector">{dreWorkSelector}</div>}
       </section>
 
       <DreReconciliationManager key={view==="obra"?obraFinanceiraId:"consolidado"} data={data} update={update}
@@ -720,9 +749,9 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
       <div className="dre-kpi-grid">
         {[
           ["faturamento","Faturamento",  dreResumo.faturamento,  `${period}`],
-          ["recebido","Recebido",     dreResumo.recebido,     `a receber: ${fmt(dreResumo.aReceber)}`],
-          ["custos","Total de custos", dreResumo.totalCustos,  `MO + terceiros + outros`],
-          ["lucro","Lucro bruto",  dreResumo.lucroBruto,   `margem ${dreMargin(dreResumo.faturamento,dreResumo.margemBruta)}`],
+          ["recebido","Recebido",     dreResumo.recebido,     `A receber: ${fmt(dreResumo.aReceber)}`],
+          ["custos","Total de custos", dreResumo.totalCustos,  "Mão de obra, terceiros e outros"],
+          ["lucro","Lucro bruto",  dreResumo.lucroBruto,   `Margem ${dreMargin(dreResumo.faturamento,dreResumo.margemBruta).toLowerCase()}`],
         ].map(([k,l,v,s])=>(
           <button type="button" className="dre-kpi-card" key={l} onClick={()=>{setDetalheKpi(k);setFiltroDetalhe({busca:"",categoria:"todos",obra:"todas",ordem:"data_desc"});}}>
             <p>{l}</p>
@@ -736,53 +765,51 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
       {view==="consolidado"&&(
         <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)"}}>
           <TaskDisclosure summary="Demonstrativo consolidado completo" defaultOpen={isDesktop}><div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",overflow:"hidden"}}>
-            <div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",background:`${C.green}10`,borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`}}>
-              <p style={{fontFamily:"var(--arcd-font-sans)",fontWeight:600,fontSize:"var(--arcd-type-card-title)",color:C.green,textTransform:"uppercase"}}>DRE Consolidado - {period}</p>
+            <div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`}}>
+              <p style={{fontFamily:"var(--arcd-font-sans)",fontWeight:600,fontSize:"var(--arcd-type-card-title)"}}>DRE consolidado · {period}</p>
             </div>
-            <DRESection title="Receitas" color={C.green}/>
-            <DRERow label="Faturamento total" value={dre.faturamento} color={C.green} bold/>
+            <DRESection title="Receitas"/>
+            <DRERow label="Faturamento total" value={dre.faturamento} bold/>
             {dreRevenueLines(dre).map(linha=><DRERow key={linha.key} label={linha.label} value={linha.value} indent={1}/>)}
-            <DRERow label="Recebido em caixa"  value={dre.recebido}    color={C.blue}  indent={1}/>
-            <DRERow label="A receber"           value={dre.aReceber}    color={dre.aReceber>0?C.orange:C.muted} indent={1}/>
-            <DRESection title="Custos Diretos" color={C.red}/>
+            <DRERow label="Recebido em caixa"  value={dre.recebido}  indent={1}/>
+            <DRERow label="A receber"           value={dre.aReceber} indent={1}/>
+            <DRESection title="Custos diretos"/>
             {dreCostLines(dre).map(linha=><DRERow key={linha.key} label={linha.key==="laborCost"?`${linha.label} · ${dre.days?.length||0} dias no período`:linha.label} value={linha.display} indent={1}/>)}
-            <DRERow label="Total custos" value={dre.totalCustos} color={C.red} bold/>
+            <DRERow label="Total custos" value={dre.totalCustos} bold/>
             {dreReferenceLines(dre).map(linha=><DREReferenceRow key={linha.key} label={linha.label} value={linha.value}/>)}
             <DRESeparator/>
-            <DRERow label="LUCRO BRUTO" value={dre.lucroBruto} color={(dre.lucroBruto>0?C.green:dre.lucroBruto<0?C.red:C.muted)} bold pct={dre.margemBruta} marginBase={dre.faturamento}/>
-            <DRERow label="Saldo de Caixa" value={dre.saldoCaixa} color={dre.saldoCaixa>=0?C.blue:C.red} bold pct={dre.margemCaixa} marginBase={dre.entradasCaixa}/>
-            <DRESection title="Posição Acumulada (Todas as Obras)" color={C.blue}/>
-            <DRERow label="Faturado acumulado" value={dre.faturadoAcum} color={C.blue}/>
-            <DRERow label="Recebido acumulado" value={dre.recebidoAcum} color={C.green}/>
-            <DRERow label="Backlog disponível"  value={dre.backlog}      color={dre.backlog>0?C.yellow:C.muted}/>
+            <DRERow label="Lucro bruto" value={dre.lucroBruto} bold pct={dre.margemBruta} marginBase={dre.faturamento}/>
+            <DRERow label="Saldo de caixa" value={dre.saldoCaixa} bold pct={dre.margemCaixa} marginBase={dre.entradasCaixa}/>
+            <DRESection title="Posição acumulada (todas as obras)"/>
+            <DRERow label="Faturado acumulado" value={dre.faturadoAcum}/>
+            <DRERow label="Recebido acumulado" value={dre.recebidoAcum}/>
+            <DRERow label="Saldo a faturar"  value={dre.backlog}/>
           </div>
 
           </TaskDisclosure>
-          <TaskDisclosure summary="Gráficos do consolidado" defaultOpen={isDesktop}>
+          <TaskDisclosure summary="Gráficos do consolidado">
           {/* Gráfico: Faturamento vs Lucro 6 meses */}
-          <Suspense fallback={<LoadingState label="gráfico"/>}>
+          {hist.some(h=>h.faturamento||h.recebido||h.lucroBruto)?<Suspense fallback={<LoadingState label="gráfico"/>}>
             <LazyDreFaturamentoResultadoChart hist={hist}/>
-          </Suspense>
+          </Suspense>:<p className="mrc-box mrc-box--padded">Nenhum faturamento, recebimento ou custo nos últimos seis meses.</p>}
 
           {/* Distribuição de custos */}
-          <Suspense fallback={<LoadingState label="gráfico"/>}>
-            <LazyDreDistribuicaoCustosChart dre={dre}/>
-          </Suspense>
+          <DistribuicaoCustos dre={dre}/>
 
           </TaskDisclosure>
-          {/* Por obra compact */}
-          <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-text-secondary)",textTransform:"uppercase",letterSpacing:1}}>Resumo por obra</p>
+          {/* Uma linha por obra */}
+          <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-text-secondary)"}}>Resumo por obra</p>
           <Inp label="Pesquisar obra no resumo do DRE" value={dreWorkSearch} onChange={setDreWorkSearch}/>
           <ScopeNote title="Resumo por obra">A busca e a paginação não alteram os totais consolidados nem o relatório exportado.</ScopeNote>
           <RecordListPagination pagination={dreWorksPage} label="obras no DRE"/>
-          {dreWorksPage.rows.map(o=>isDesktop?renderObraDRE(o,true):o.obra&&
+          {dreWorksPage.rows.map(o=>o.obra&&
             <RecordAction key={o.obra.id} className="w-full" onClick={()=>{
               setSelObra(o.obra.id);mudarVisaoDRE("obra");
               requestAnimationFrame(()=>dreControls.current?.querySelector("select")?.focus());
             }}>
               <span className="grid gap-1">
                 <strong><span className="sr-only">Abrir DRE de </span>{o.obra.name}</strong>
-                <span>Lucro bruto {fmt(o.lucroBruto)} · Margem {dreMargin(o.faturamento,o.margemBruta)}</span>
+                <span>Lucro bruto {fmt(o.lucroBruto)} · Margem {dreMargin(o.faturamento,o.margemBruta).toLowerCase()}</span>
               </span>
             </RecordAction>)}
         </div>
@@ -791,16 +818,16 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
       {/*  VIEW: POR OBRA  */}
       {view==="obra"&&(
         <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
-          {!isDesktop&&<TaskDisclosure summary="Demonstrativo da obra">{renderObraDRE(dreObra,false)}</TaskDisclosure>}
+          {!isDesktop&&<TaskDisclosure summary="Demonstrativo da obra">{renderObraDRE(dreObra)}</TaskDisclosure>}
           <TaskDisclosure enabled={!isDesktop} summary="Avaliação do CFO">
           <section className="dre-ai-full-report" style={{marginTop:0}}>
             <header>
               <div><p>Gemini · direção financeira</p><h3>Avaliação do CFO</h3></div>
-              <button type="button" onClick={analisarObraComoCFO} disabled={avaliandoCFOObra}><Ic n="brain" s={12}/> {avaliandoCFOObra?"Analisando...":avaliacaoCFOObra?"Atualizar avaliação":"Analisar esta obra"}</button>
+              <button type="button" onClick={analisarObraComoCFO} disabled={avaliandoCFOObra}><Ic n="brain" s={12}/> {avaliandoCFOObra?"Analisando…":avaliacaoCFOObra?"Atualizar avaliação":"Analisar esta obra"}</button>
             </header>
             <div className="dre-ai-indicators">
               <div><span>Pessoas no período</span><strong>{equipeObra.pessoas}</strong><small>com presença registrada na obra</small></div>
-              <div><span>Homem-dias</span><strong>{equipeObra.homemDias.toFixed(1)}</strong><small>presenças integrais e meios dias</small></div>
+              <div><span>Homem-dias</span><strong>{equipeObra.homemDias.toLocaleString("pt-BR")}</strong><small>presenças integrais e meios dias</small></div>
               <div><span>Custo de mão de obra</span><strong>{fmt(dreObra.moData.laborCost+dreObra.moData.benefitCost)}</strong><small>folha e benefícios no período</small></div>
               <div><span>Histórico analisado</span><strong>6 meses</strong><small>faturamento, caixa, custo e margem</small></div>
             </div>
@@ -817,7 +844,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
             </>}
           </section>
           </TaskDisclosure>
-          {isDesktop&&renderObraDRE(dreObra,false)}
+          {isDesktop&&renderObraDRE(dreObra)}
         </div>
       )}
 
@@ -828,7 +855,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
           <div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",overflow:"hidden"}}>
             <div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr 1fr",gap:"var(--arcd-space-1)"}}>
               {["Mês","Faturamento","Recebido","Lucro","Margem"].map(h=>(
-                <p key={h} style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-text-secondary)",textTransform:"uppercase"}}>{h}</p>
+                <p key={h} style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-text-secondary)"}}>{h}</p>
               ))}
             </div>
             {hist.map((h,i)=>(
@@ -837,11 +864,11 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
                 display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr 1fr",gap:"var(--arcd-space-1)",
                 background:h.m===month&&h.y===year?`${C.yellow}0a`:"transparent",
               }}>
-                <p style={{fontSize:"var(--arcd-type-body)",fontWeight:h.m===month&&h.y===year?600:500,color:h.m===month&&h.y===year?C.yellow:"var(--arcd-text-primary)"}}>{h.mes}{h.m===month&&h.y===year?" ":""}</p>
-                <p style={{fontSize:"var(--arcd-type-body)",color:C.green,fontWeight:600}}>{fmt(h.faturamento)}</p>
-                <p style={{fontSize:"var(--arcd-type-body)",color:C.blue}}>{fmt(h.recebido)}</p>
-                <p style={{fontSize:"var(--arcd-type-body)",color:(h.lucroBruto>0?C.green:h.lucroBruto<0?C.red:C.muted),fontWeight:600}}>{fmt(h.lucroBruto)}</p>
-                <p style={{fontSize:"var(--arcd-type-body)",color:(h.margemBruta>0?C.green:h.margemBruta<0?C.red:C.muted),fontWeight:600}}>{dreMargin(h.faturamento,h.margemBruta)}</p>
+                <p style={{fontSize:"var(--arcd-type-body)",fontWeight:h.m===month&&h.y===year?600:500,color:h.m===month&&h.y===year?C.yellowD:"var(--arcd-text-primary)"}}>{h.mes}</p>
+                <p style={{fontSize:"var(--arcd-type-body)",fontWeight:600}}>{fmt(h.faturamento)}</p>
+                <p style={{fontSize:"var(--arcd-type-body)"}}>{fmt(h.recebido)}</p>
+                <p style={{fontSize:"var(--arcd-type-body)",color:h.lucroBruto<0?C.red:C.text,fontWeight:600}}>{fmt(h.lucroBruto)}</p>
+                <p style={{fontSize:"var(--arcd-type-body)",color:h.faturamento>0&&h.margemBruta<0?C.red:C.text,fontWeight:600}}>{dreMargin(h.faturamento,h.margemBruta)}</p>
               </div>
             ))}
           </div>
@@ -853,40 +880,28 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
       )}
 
       {/* Botão: lançar outras despesas */}
-      {podeLancarDespesa&&<button onClick={()=>{setDespForm({obraId:obraFinanceiraId||data.obras[0]?.id||"",competencia:`${year}-${String(month+1).padStart(2,"0")}`,categoria:"material",descricao:"",valor:""});setDespModal(true);}} style={{
-        background:`${C.orange}10`,border:`var(--arcd-border-width) dashed ${C.orange}66`,borderRadius:"var(--arcd-box-radius)",
-        color:C.orange,padding:"var(--arcd-space-2) var(--arcd-space-3)",cursor:"pointer",fontFamily:"var(--arcd-font-sans)",
-        fontWeight:600,fontSize:"var(--arcd-type-control)",letterSpacing:.5,textAlign:"left",display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",
-      }}>
-        <Ic n="plus" color={C.orange}/> Lançar outras despesas (materiais, equipamentos, taxas...)
-      </button>}
+      {podeLancarDespesa&&<Btn v="secondary" onClick={()=>{setDespForm({obraId:obraFinanceiraId||data.obras[0]?.id||"",competencia:`${year}-${String(month+1).padStart(2,"0")}`,categoria:"material",descricao:"",valor:""});setDespModal(true);}}><Ic n="plus"/> Lançar outras despesas (materiais, equipamentos, taxas…)</Btn>}
 
       {/* Outras despesas do mês */}
       {!carregandoObra&&despesasVisiveis.length>0&&(
         <div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",overflow:"hidden"}}>
-          <div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,background:`${C.orange}10`}}>
-            <p style={{fontFamily:"var(--arcd-font-sans)",fontWeight:600,fontSize:"var(--arcd-type-body)",color:C.orange,textTransform:"uppercase"}}>Outras despesas - {period}</p>
+          <div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`}}>
+            <p style={{fontFamily:"var(--arcd-font-sans)",fontWeight:600,fontSize:"var(--arcd-type-body)"}}>Outras despesas · {period}</p>
           </div>
           {despesasVisiveis.map(d=>(
             <div key={d.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"var(--arcd-space-2) var(--arcd-space-3)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)22`}}>
               <div>
                 <p style={{fontSize:"var(--arcd-type-body)",fontWeight:600}}>{d.descricao||d.categoria}</p>
-                <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{rotuloCategoria(data, d.categoria)}  {data.obras.find(o=>o.id===d.obraId)?.name||"-"}</p>
+                <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{rotuloCategoria(data, d.categoria)} · {data.obras.find(o=>o.id===d.obraId)?.name||"-"}</p>
               </div>
               <div style={{display:"flex",gap:"var(--arcd-space-2)",alignItems:"center"}}>
-                <p style={{color:C.orange,fontWeight:600}}>{fmt(d.valor)}</p>
-                {podeLancarDespesa&&<Btn size="sm" v="danger" disabled={expenseCommandPending} onClick={()=>delDesp(d.id)}><Ic n="trash"/></Btn>}
+                <p style={{fontWeight:600}}>{fmt(d.valor)}</p>
+                {acoesDespesa(d)}
               </div>
             </div>
           ))}
         </div>
       )}
-
-      {/* Exportações */}
-      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)"}}>
-        <Btn onClick={gerarPDF} disabled={bloquearPdfObra} v="secondary" full><Ic n="file"/> DRE PDF</Btn>
-        <Btn onClick={exportXLS} disabled={carregandoObra} v="success" full><Ic n="download"/> Excel Completo</Btn>
-      </div>
 
       {detalheKpi&&!carregandoObra&&(
         <Modal title={custoDaOrigem?(custoDaOrigem.type==="medicao_terceiro"?"Custo da medição no DRE":"Custos da compra no DRE"):{
@@ -911,7 +926,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
               </label>
               <Sel label="Categoria" value={filtroDetalhe.categoria} onChange={v=>setFiltroDetalhe(f=>({...f,categoria:v}))}
                 options={[{v:"todos",l:"Todas"},...Array.from(new Set(movimentosDRE.map(x=>x.categoria))).sort().map(x=>({v:x,l:x}))]}/>
-              {!obraIdFixo&&view!=="obra"&&<Sel label="Obra" value={filtroDetalhe.obra} onChange={v=>setFiltroDetalhe(f=>({...f,obra:v}))}
+              {view!=="obra"&&<Sel label="Obra" value={filtroDetalhe.obra} onChange={v=>setFiltroDetalhe(f=>({...f,obra:v}))}
                 options={[{v:"todas",l:"Todas as obras"},...data.obras.map(o=>({v:o.id,l:o.name}))]}/>}
               <Sel label="Ordenar" value={filtroDetalhe.ordem} onChange={v=>setFiltroDetalhe(f=>({...f,ordem:v}))} options={[
                 {v:"data_desc",l:"Mais recentes"},{v:"data_asc",l:"Mais antigos"},
@@ -937,21 +952,18 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
       )}
 
       {/* Modal: outras despesas */}
-      <DesignSystemDialog open={podeLancarDespesa&&despModal} onOpenChange={setDespModal} title="Lançar Outras Despesas">
+      <DesignSystemDialog open={podeLancarDespesa&&despModal} onOpenChange={setDespModal} title="Lançar outras despesas">
         <div style={{display:"grid",gap:"var(--arcd-space-2)"}}>
-          {obraIdFixo
-            ? <DesignSystemInput label="Obra" value={data.obras.find(o=>o.id===obraIdFixo)?.name||"Obra atual"} onChange={()=>{}} disabled/>
-            : <DesignSystemSelect label="Obra" required value={despForm.obraId} onChange={e=>DF("obraId")(e.target.value)} options={[{value:"",label:"Selecione"},...data.obras.map(o=>({value:o.id,label:o.name}))]}/>
-          }
+          <DesignSystemSelect label="Obra" required value={despForm.obraId} onChange={e=>DF("obraId")(e.target.value)} options={[{value:"",label:"Selecione"},...data.obras.map(o=>({value:o.id,label:o.name}))]}/>
           <DesignSystemInput label="Competência (mês/ano)" required type="month" value={despForm.competencia} onChange={e=>DF("competencia")(e.target.value)}/>
           <DesignSystemSelect label="Categoria" required value={despForm.categoria} onChange={e=>DF("categoria")(e.target.value)} options={categoriasDesp(data).map(c=>({value:c.v,label:c.l}))}/>
           <DesignSystemInput label="Descrição" value={despForm.descricao} onChange={e=>DF("descricao")(e.target.value)} placeholder="Ex.: Concreto fck 25 - 20m, Andaime locado..."/>
           <DesignSystemInput label="Valor (R$)" required inputMode="decimal" value={despForm.valor} onChange={e=>DF("valor")(e.target.value)} placeholder="0,00"/>
           {despForm.categoria==="material" && ["admin_only","fixed_labor_admin"].includes(
-            (data.obras.find(o=>o.id===(obraIdFixo||despForm.obraId))||{}).contractType
+            (data.obras.find(o=>o.id===despForm.obraId)||{}).contractType
           ) && (
             <div>
-              <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-text-muted)",textTransform:"uppercase",marginBottom:"var(--arcd-space-1)"}}>Este material entra na taxa de administração?</p>
+              <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-text-muted)",marginBottom:"var(--arcd-space-1)"}}>Este material entra na taxa de administração?</p>
               <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
                 <DesignSystemButton size="sm" variant={despForm.contaAdmin!==false?"success":"ghost"} onClick={()=>DF("contaAdmin")(true)} style={{flex:1}}>Sim, entra</DesignSystemButton>
                 <DesignSystemButton size="sm" variant={despForm.contaAdmin===false?"danger":"ghost"} onClick={()=>DF("contaAdmin")(false)} style={{flex:1}}>Não entra</DesignSystemButton>
@@ -961,7 +973,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
           )}
           <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
             <DesignSystemButton variant="ghost" onClick={()=>setDespModal(false)} style={{flex:1}}>Cancelar</DesignSystemButton>
-            <DesignSystemButton disabled={expenseCommandPending} onClick={saveDesp} style={{flex:1}}><Ic n="check"/> {expenseCommandPending?"Salvando...":"Lançar"}</DesignSystemButton>
+            <DesignSystemButton disabled={expenseCommandPending} onClick={saveDesp} style={{flex:1}}><Ic n="check"/> {expenseCommandPending?"Salvando…":"Lançar"}</DesignSystemButton>
           </div>
         </div>
       </DesignSystemDialog>

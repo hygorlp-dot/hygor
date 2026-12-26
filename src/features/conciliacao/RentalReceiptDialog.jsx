@@ -22,7 +22,7 @@ export default function RentalReceiptDialog({data,transaction={},fmt,onSave,onCl
     if(await onSave({transactionId:transaction.id,invoiceId,expectedInvoiceVersion:Number(invoice.version||0)}))onClose();
     else setError('O recebimento não foi confirmado. Confira o saldo e os avisos antes de tentar novamente.');
   }catch{setError('Não foi possível confirmar o recebimento. Tente novamente.');}finally{lock.current=false;setBusy(false);}};
-  return <><Dialog open onOpenChange={open=>{if(!open)guard.requestClose();}} title="Vincular recebimento de locação"
+  return <><Dialog open guardEdits={false} onOpenChange={open=>{if(!open)guard.requestClose();}} title="Vincular recebimento de locação"
     footer={<><Button variant="outline" disabled={busy} onClick={guard.requestClose}>Cancelar</Button><Button disabled={busy||!valid} onClick={save}>{busy?'Vinculando…':'Vincular recebimento'}</Button></>}>
     <fieldset disabled={busy} className="flex min-w-0 flex-col gap-3">
       <p>Entrada do banco: {fmt(Number(transaction.valor))} · {financialDateLabel(transaction.data)}</p>

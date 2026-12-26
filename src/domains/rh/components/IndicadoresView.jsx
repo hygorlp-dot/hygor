@@ -9,8 +9,10 @@ import { contar } from "../../../design-system/copy.js";
 // ===================================================================
 
 import { Badge, PageHero } from "../../../legacy/ui.jsx";
-import { C, TYPO } from "../../../legacy/palette.js";
-import { fmt, fmtDateFull, today } from "../../../legacy/format.js";
+import { C } from "../../../legacy/palette.js";
+import { fmt, fmtDateFull, fullMonth, today } from "../../../legacy/format.js";
+import { sessionContext } from "../../../lib/session-context.js";
+import { RecordAction } from "../../../design-system/primitives/RecordAction.jsx";
 import {
   rhComplianceSummary,
   rhHeadcountSummary,
@@ -40,11 +42,16 @@ function Indicadores({ data,currentUser }) {
     .filter(item => item.expired.length > 0)
     .sort((a, b) => a.employee.name.localeCompare(b.employee.name));
 
+  const abrirFicha = navigate && podeAcessarAba(currentUser, "equipe") ? employee => {
+    sessionContext.setItem("arcd_editar_funcionario", employee.id);
+    navigate("equipe", { obraId: employee.obra || "" });
+  } : null;
+
   return (
     <div className="anim" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)", maxWidth: 1280, margin: "var(--arcd-space-0) auto" }}>
       <PageHero
         eyebrow="Recursos Humanos"
-        title="Indicadores"
+        title="Indicadores da equipe"
         description="Visão consolidada de quadro, movimentação, adiantamentos e documentação da equipe."
       />
 
@@ -60,16 +67,16 @@ function Indicadores({ data,currentUser }) {
           <span className="mrc-kpi__label">{label}</span><strong className="mrc-kpi__value">{value}</strong><small className="mrc-kpi__detail">{detail}</small>
         </div>)}
       </div>
-      <p style={{ fontSize: "var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>No mês: {contar(turnover.admissions, "admissão", "admissões")} e {contar(turnover.terminations, "desligamento", "desligamentos")}.</p>
+      <p style={{ fontSize: "var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>{fullMonth(Number(asOf.slice(5, 7)) - 1)} de {asOf.slice(0, 4)}: {contar(turnover.admissions, "admissão", "admissões")} e {contar(turnover.terminations, "desligamento", "desligamentos")}.</p>
 
       <div style={{ background: "var(--arcd-surface-card)", border: "var(--arcd-border-width) solid var(--arcd-border-default)", borderRadius: "var(--arcd-box-radius)", padding: "var(--arcd-space-3)" }}>
-        <p style={TYPO.eyebrow}>Documentos e certificações vencidos</p>
+        <h2 style={{ fontSize: "var(--arcd-type-section-title)", fontWeight: "var(--arcd-font-weight-semibold)" }}>Documentos e certificações vencidos</h2>
         {pendentes.length === 0 && <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", marginTop: "var(--arcd-space-2)" }}>Nenhum funcionário ativo com ASO ou treinamento (NR) vencido.{compliance.withoutDatesCount ? ` ${contar(compliance.withoutDatesCount, "ativo ainda não tem", "ativos ainda não têm")} validade cadastrada em Equipes: sem a data, o vencimento não é conferido.` : ""}</p>}
         {pendentes.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-1)", marginTop: "var(--arcd-space-2)" }}>
             {pendentes.map(({ employee, expired }) => (
               <div key={employee.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--arcd-space-2)", padding: "var(--arcd-space-2) var(--arcd-space-0)", borderBottom: "var(--arcd-border-width) solid var(--arcd-border-default)" }}>
-                <span style={{ fontSize: "var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-text-primary)" }}>{employee.name}</span>
+                <span style={{ fontSize: "var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-text-primary)" }}>{abrirFicha ? <RecordAction aria-label={`Abrir ficha de ${employee.name}`} onClick={() => abrirFicha(employee)}>{employee.name}</RecordAction> : employee.name}</span>
                 <div style={{ display: "flex", gap: "var(--arcd-space-1)", flexWrap: "wrap", justifyContent: "flex-end" }}>
                   {expired.map(label => <Badge key={label} color={C.red}>{label}</Badge>)}
                 </div>
@@ -79,8 +86,8 @@ function Indicadores({ data,currentUser }) {
         )}
       </div>
 
-      <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>Indicadores calculados em {fmtDateFull(asOf)}. Este painel reúne equipe e documentação. Para conferir a folha, abra Folha e selecione a obra e o período. O custo reconhecido por competência é consultado no DRE, conforme seu acesso; pagamento e custo são informações diferentes.</p>
-      {navigate&&podeAcessarAba(currentUser,'folha')&&<Button variant="secondary" onClick={()=>navigate('folha',{obraId:currentUser.obraId||'',year:Number(asOf.slice(0,4)),month:Number(asOf.slice(5,7))-1})}>Consultar Folha</Button>}
+      <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>Calculado em {fmtDateFull(asOf)}. O custo da equipe por competência fica no DRE.</p>
+      {navigate&&podeAcessarAba(currentUser,'folha')&&<Button variant="secondary" className="self-start" onClick={()=>navigate('folha',{obraId:currentUser.obraId||'',year:Number(asOf.slice(0,4)),month:Number(asOf.slice(5,7))-1})}>Consultar Folha</Button>}
     </div>
   );
 }

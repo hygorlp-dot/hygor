@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { chamarIA, configurarGemini, removerConfiguracaoIA, verificarStatusIA } from "../../api";
 import { C } from "../../legacy/palette.js";
 import { fmt, fmtDateFull, today } from "../../legacy/format.js";
-import { Badge, Btn, Ic, Inp, PageHero } from "../../legacy/ui.jsx";
+import { Btn, Ic, Inp, PageHero } from "../../legacy/ui.jsx";
+import { Badge as StatusPill } from "../../design-system/primitives/Badge.jsx";
 import { FormSection } from "../../design-system/patterns/FormSection.jsx";
 import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
 import { calcObraLaborCost } from "../../domains/financeiro/legacy-calculations.js";
 import { contar } from "../../design-system/copy.js";
-import { useBreakpoint } from "../../hooks/useBreakpoint";
+import { confirmar } from "../../design-system/confirmacao.js";
 import { isLeaveStatus } from "../../domains/ponto/attendance-status";
 import { resolveEmployeeAttendanceObraId } from "../../domains/ponto/permissions";
 import {
@@ -271,7 +272,7 @@ const generateLocalAgentAnswer = (data, question) => {
   if (q.includes("prioridade") || q.includes("risco") || q.includes("alerta") || q.includes("resumo")) return agentFormatPriorities(ctx);
 
   return [
-    "Análise geral:",
+    "Não encontrei uma resposta direta para isso. Posso responder sobre ponto, custo por obra, cadastros incompletos, folha e prioridades. Veja a situação geral:",
     agentFormatPriorities(ctx),
     "",
     agentFormatPendingPoints(ctx),
@@ -303,13 +304,17 @@ export function AgenteIA({ data, showToast, onTab, currentUser = null }) {
   const [aiConfigured, setAiConfigured] = useState(null);
   const ctx = useMemo(() => buildAgentContext(data), [data]);
   const initialAnswer = useMemo(() => generateLocalAgentAnswer(data, "prioridades"), [data]);
-  const [messages, setMessages] = useState([
+  const inicio = () => [
     {
       role: "assistant",
       text: "Sou o agente de IA do MARCELL. Posso ajudar com ponto pendente, folha, custo por obra, custo por m², cadastros incompletos e alertas operacionais.",
     },
     { role: "assistant", text: initialAnswer, engine: "local", actions: agentPriorityActions(ctx) },
-  ]);
+  ];
+  const [messages, setMessages] = useState(inicio);
+  const conversa = useRef(null);
+  // Depois da primeira pergunta, a conversa acompanha a mensagem mais nova.
+  useEffect(() => { if (messages.length > 2 && conversa.current) conversa.current.scrollTop = conversa.current.scrollHeight; }, [messages, thinking]);
   const canOpenIntegration = Boolean(onTab) && (!currentUser || podeAcessarAba(currentUser, "ia_config"));
   const canOpen = tab => Boolean(onTab) && (!currentUser || podeAcessarAba(currentUser, tab));
 
@@ -338,7 +343,7 @@ export function AgenteIA({ data, showToast, onTab, currentUser = null }) {
     const remote = await askRemoteAgent(data, q);
     const message = remote.answer
       ? { role: "assistant", text: remote.answer, engine: "remote" }
-      : { role: "assistant", text: generateLocalAgentAnswer(data, q), engine: "local", reason: remote.reason };
+      : { role: "assistant", text: generateLocalAgentAnswer(data, q), engine: "local", failed: true, reason: remote.reason, question: q };
 
     setMessages(prev => [...prev, message]);
     setThinking(false);
@@ -358,6 +363,7 @@ export function AgenteIA({ data, showToast, onTab, currentUser = null }) {
       <PageHero
         title="Agente de IA"
         description="Consulta ponto, folha, obras, pendências e custo de mão de obra por m² a partir dos dados cadastrados."
+        statsDisclosure
         stats={[
           { label: "Ponto de hoje", value: ctx.allPointsDoneToday ? "Completo" : pendingPoint ? contar(pendingPoint, "obra pendente", "obras pendentes") : "Sem pendência", color: pendingPoint ? C.orange : undefined },
           { label: "Funcionários ativos", value: String(ctx.activeEmployees) },
@@ -381,9 +387,10 @@ export function AgenteIA({ data, showToast, onTab, currentUser = null }) {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--arcd-space-2)", marginBottom: "var(--arcd-space-2)" }}>
           <h2 id="agente-conversa-titulo" className="arcd-form-section__title">Conversa</h2>
           {asked && <Btn v="quiet" size="sm" onClick={copyLastAnswer}><Ic n="copy" /> Copiar última resposta</Btn>}
+          {asked && !thinking && <Btn v="quiet" size="sm" onClick={() => setMessages(inicio())}>Limpar conversa</Btn>}
         </div>
 
-        <div role="log" aria-live="polite" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-2)", maxHeight: 390, overflowY: "auto", paddingRight: "var(--arcd-space-half)" }}>
+        <div ref={conversa} role="log" aria-live="polite" tabIndex={0} aria-label="Conversa com o agente de IA" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-2)", maxHeight: "max(24rem, 50vh)", overflowY: "auto", paddingRight: "var(--arcd-space-half)" }}>
           {messages.map((m, idx) => (
             <div
               key={`${m.role}-${idx}`}
@@ -397,8 +404,9 @@ export function AgenteIA({ data, showToast, onTab, currentUser = null }) {
               {m.role === "user" && <strong>Você: </strong>}
               {m.text}
               {m.engine && <p data-agent-engine={m.engine} style={{ marginTop: "var(--arcd-space-2)", fontSize: "var(--arcd-type-caption)", color: "var(--arcd-text-secondary)", whiteSpace: "normal" }}>
-                Respondido por: <strong>{AGENT_ENGINE_LABEL[m.engine]}</strong>{m.engine === "local" && m.reason ? ` · a IA generativa não respondeu: ${m.reason}` : ""}
+                Respondido por: <strong>{AGENT_ENGINE_LABEL[m.engine]}</strong>{m.failed ? ` · a IA generativa não respondeu${m.reason ? `: ${m.reason}` : ""}` : ""}
               </p>}
+              {m.failed && aiConfigured && idx === messages.length - 1 && <Btn v="secondary" size="sm" disabled={thinking} onClick={() => sendQuestion(m.question)}>Tentar de novo com IA</Btn>}
               {m.actions?.some(action => canOpen(action.tab)) && <div style={{ display: "flex", gap: "var(--arcd-space-2)", flexWrap: "wrap", marginTop: "var(--arcd-space-2)", whiteSpace: "normal" }}>
                 {m.actions.filter(action => canOpen(action.tab)).map(action => <Btn key={action.tab} v="secondary" size="sm" onClick={() => onTab(action.tab)}>{action.label}</Btn>)}
               </div>}
@@ -424,7 +432,6 @@ export function AgenteIA({ data, showToast, onTab, currentUser = null }) {
 
 
 export function IntegracaoGemini({ showToast, standalone=false }) {
-  const { formGrid } = useBreakpoint();
   const [geminiKey,setGeminiKey]=useState("");
   const [aiStatus,setAIStatus]=useState({carregando:true,configured:false,provider:"gemini",model:""});
   const [salvandoIA,setSalvandoIA]=useState(false);
@@ -434,8 +441,9 @@ export function IntegracaoGemini({ showToast, standalone=false }) {
     setAIStatus({carregando:false,configured:!!status.configured,provider:status.provider||"gemini",model:status.model||"",source:status.source||"none",updatedAt:status.updatedAt||"",updatedBy:status.updatedBy||"",validationStatus:status.validationStatus||"unknown",validationMessage:status.validationMessage||"",error:status.ok?"":status.error||"Falha ao verificar."});
   },[]);
   useEffect(()=>{carregarStatusIA();},[carregarStatusIA]);
+  const erroChave=/\s/.test(geminiKey.trim())?"A chave não tem espaços. Copie de novo no Google AI Studio.":"";
   const salvarIntegracaoIA=async()=>{
-    if(!geminiKey.trim()){showToast("Cole uma chave da API Gemini.","error");return;}
+    if(!geminiKey.trim()||erroChave)return;
     setSalvandoIA(true);setResultadoConfiguracao({tipo:"",mensagem:""});
     try{
       const result=await configurarGemini(geminiKey.trim());
@@ -448,19 +456,25 @@ export function IntegracaoGemini({ showToast, standalone=false }) {
     }finally{setSalvandoIA(false);}
   };
   const desconectarIntegracaoIA=async()=>{
-    if(!window.confirm("Desconectar o Gemini configurado no MARCELL? As funções de IA passam a usar só a análise local."))return;
+    if(!await confirmar({title:"Desconectar o Gemini?",description:"As funções de IA passam a usar só a análise local. Para voltar, será preciso colar a chave de novo.",confirmLabel:"Desconectar",tone:"danger"}))return;
     setSalvandoIA(true);const result=await removerConfiguracaoIA();setSalvandoIA(false);
     if(!result.ok){showToast(result.error||"Não foi possível desconectar.","error");return;}
-    await carregarStatusIA();showToast(result.configured?"Configuração do administrador removida; a chave do ambiente continua ativa.":"Gemini desconectado.");
+    await carregarStatusIA();showToast(result.configured?"Configuração do administrador removida; a chave guardada no servidor continua ativa.":"Gemini desconectado.");
   };
-  return <div className={standalone?"anim":""} style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid ${aiStatus.configured&&aiStatus.validationStatus!=="rate_limit"?C.green:aiStatus.configured?C.orange:C.border}`,borderLeft:`var(--arcd-border-width) solid ${aiStatus.configured&&aiStatus.validationStatus!=="rate_limit"?C.green:C.yellow}`,borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3)"}}>
-    <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}><div><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:C.yellow,letterSpacing:1,textTransform:"uppercase"}}>Inteligência artificial corporativa</p><h3 style={{fontSize:"var(--arcd-type-card-title)",marginTop:"var(--arcd-space-half)"}}>Google Gemini · integração única</h3><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)",maxWidth:720}}>Esta autenticação atende Compras, Financeiro, Diário de Obra, Orçamento, Planejamento, auditoria administrativa e o agente geral. A chave fica criptografada no servidor e não aparece novamente.</p></div><Badge color={aiStatus.carregando?C.orange:aiStatus.configured&&aiStatus.validationStatus!=="rate_limit"?C.green:aiStatus.configured?C.orange:C.red}>{aiStatus.carregando?"VERIFICANDO":!aiStatus.configured?"NÃO CONFIGURADA":aiStatus.validationStatus==="rate_limit"?"CHAVE SALVA · COTA ATINGIDA":"GEMINI CONECTADO"}</Badge></div>
-    {aiStatus.configured&&<div style={{marginTop:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-2)",borderRadius:"var(--arcd-box-radius)",background:`${C.green}0A`,border:`var(--arcd-border-width) solid ${C.green}33`,fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)"}}>Modelo: <strong>{aiStatus.model||"Gemini"}</strong> · origem: {aiStatus.source==="admin"?"configurada pelo administrador":"ambiente seguro da Vercel"}{aiStatus.updatedBy?` · por ${aiStatus.updatedBy}`:""}</div>}
-    {aiStatus.error&&<p style={{fontSize:"var(--arcd-type-label)",color:C.red,marginTop:"var(--arcd-space-2)"}}>{aiStatus.error}</p>}
-    {resultadoConfiguracao.mensagem&&<div role="status" style={{marginTop:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-2)",borderRadius:"var(--arcd-box-radius)",background:resultadoConfiguracao.tipo==="sucesso"?`${C.green}0D`:`${resultadoConfiguracao.tipo==="aviso"?C.orange:C.red}0D`,border:`var(--arcd-border-width) solid ${resultadoConfiguracao.tipo==="sucesso"?C.green:resultadoConfiguracao.tipo==="aviso"?C.orange:C.red}55`,fontSize:"var(--arcd-type-label)",fontWeight:600,color:resultadoConfiguracao.tipo==="sucesso"?C.green:resultadoConfiguracao.tipo==="aviso"?C.orange:C.red}}>{resultadoConfiguracao.mensagem}</div>}
-    {aiStatus.validationMessage&&<div style={{marginTop:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-2)",borderRadius:"var(--arcd-box-radius)",background:`${C.orange}0D`,border:`var(--arcd-border-width) solid ${C.orange}44`,fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)"}}>{aiStatus.validationMessage} <a href="https://aistudio.google.com/app/usage" target="_blank" rel="noreferrer" style={{color:C.blue,fontWeight:600}}>Ver uso e limites ↗</a></div>}
-    <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-3)",alignItems:"end"}}><Inp label={aiStatus.configured?"Substituir chave de API":"Chave da API Gemini"} type="password" autoComplete="off" value={geminiKey} onChange={setGeminiKey} description="Cole a chave criada no Google AI Studio. Não envie a chave por mensagem ou e-mail."/><div style={{display:"flex",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}><Btn v="primary" onClick={salvarIntegracaoIA} disabled={salvandoIA||!geminiKey.trim()} disabledReason={salvandoIA?"Validando a chave.":"Cole a chave para validar."}><Ic n="check"/> {salvandoIA?"Validando...":aiStatus.configured?"Validar e substituir":"Validar e conectar"}</Btn>{aiStatus.source==="admin"&&<Btn v="destructive" onClick={desconectarIntegracaoIA} disabled={salvandoIA}>Desconectar</Btn>}</div></div>
-    <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-2)"}}>Crie e copie a chave em <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" style={{color:C.blue,fontWeight:600}}>Google AI Studio · Chaves de API ↗</a>. O nível gratuito tem limites de uso e o Google informa que entradas e respostas podem ser usadas para melhorar seus produtos; avalie isso antes de enviar documentos sigilosos ou dados pessoais.</p>
+  const limite=aiStatus.configured&&aiStatus.validationStatus==="rate_limit";
+  const situacao=aiStatus.carregando?"Verificando…":aiStatus.error?"Não foi possível verificar":!aiStatus.configured?"Opcional, ainda não conectada":limite?"Chave salva, limite de uso atingido":"Gemini conectado";
+  const aviso={padding:"var(--arcd-space-2)",borderRadius:"var(--arcd-box-radius)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",fontSize:"var(--arcd-type-label)"};
+  const tom=tipo=>({...aviso,background:`var(--arcd-${tipo}-surface)`,borderColor:`var(--arcd-${tipo}-border)`,color:`var(--arcd-${tipo}-text)`});
+  const externo={color:"var(--arcd-info-text)",fontWeight:600};
+  return <div className={`mrc-box mrc-box--padded grid gap-[var(--arcd-space-3)]${standalone?" anim":""}`}>
+    <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="arcd-heading-card">Google Gemini</h2><p className="arcd-body-muted" style={{maxWidth:"72ch"}}>Com a chave, as respostas passam a ser escritas pela IA em Compras, Financeiro, Diário de obra, Orçamento, Planejamento, auditoria e no agente. Sem ela, vale a análise local. A chave fica guardada com segurança no servidor e não aparece de novo.</p></div><StatusPill tone={aiStatus.error||limite?"warning":"neutral"}>{situacao}</StatusPill></div>
+    {aiStatus.configured&&<p style={aviso}>Modelo: <strong>{aiStatus.model||"Gemini"}</strong> · {aiStatus.source==="admin"?"chave cadastrada pelo administrador":"chave guardada no servidor"}{aiStatus.updatedBy?` · por ${aiStatus.updatedBy}`:""}</p>}
+    {aiStatus.error&&<div role="alert" className="flex flex-wrap items-center gap-2" style={tom("warning")}><span>{aiStatus.error}</span><Btn size="sm" v="secondary" onClick={carregarStatusIA}>Tentar de novo</Btn></div>}
+    {resultadoConfiguracao.mensagem&&<div role="status" style={tom({sucesso:"success",aviso:"warning"}[resultadoConfiguracao.tipo]||"danger")}>{resultadoConfiguracao.mensagem}</div>}
+    {aiStatus.validationMessage&&<div style={tom("warning")}>{aiStatus.validationMessage} <a href="https://aistudio.google.com/app/usage" target="_blank" rel="noreferrer" style={externo}>Ver uso e limites ↗</a></div>}
+    <p className="arcd-body-muted">Primeiro, crie e copie a chave no <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" style={externo}>Google AI Studio ↗</a>. O nível gratuito tem limites de uso e o Google informa que entradas e respostas podem ser usadas para melhorar seus produtos; avalie isso antes de enviar documentos sigilosos ou dados pessoais.</p>
+    <div style={{maxWidth:"72ch"}}><Inp label={aiStatus.configured?"Substituir chave de acesso":"Chave de acesso do Gemini"} type="password" autoComplete="off" value={geminiKey} onChange={setGeminiKey} error={erroChave} description="Cole a chave criada no Google AI Studio. Não envie a chave por mensagem ou e-mail."/></div>
+    <div className="flex flex-wrap gap-2"><Btn v="primary" onClick={salvarIntegracaoIA} loading={salvandoIA&&"Validando…"} disabled={!geminiKey.trim()||Boolean(erroChave)} disabledReason={erroChave||"Cole a chave para validar."}><Ic n="check"/> {aiStatus.configured?"Validar e substituir":"Validar e conectar"}</Btn>{aiStatus.source==="admin"&&<Btn v="destructive" onClick={desconectarIntegracaoIA} disabled={salvandoIA}>Desconectar</Btn>}</div>
   </div>;
 }
 

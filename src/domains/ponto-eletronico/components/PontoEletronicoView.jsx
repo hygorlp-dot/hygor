@@ -10,6 +10,7 @@ import {UI_TEXT} from "../../../design-system/copy.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chamarPontoEletronico } from "../../../api";
 import { avisoAoDesativar, filaDoAparelho, resumoDaFila } from "../aparelhos.js";
+import { confirmar } from "../../../design-system/confirmacao.js";
 import { LoadingState,Badge, Btn, Ic, Inp, Modal, Sel} from "../../../legacy/ui.jsx";
 import {C} from "../../../legacy/palette.js";
 import { funcionariosDaObra } from "../funcionarios.js";
@@ -217,9 +218,9 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
       setPareamento({ ...contexto, codigo: r.codigo, expiraEm: r.expiraEm, nome: r.nome || contexto.nome });
     });
   };
-  const desativar = d => {
+  const desativar = async d => {
     if (!podeGerir || mutacaoRef.current) return;
-    if (!window.confirm(avisoAoDesativar(d))) return;
+    if (!await confirmar({ title: `Desativar o aparelho ${d.nome}?`, description: avisoAoDesativar(d), confirmLabel: "Desativar aparelho", tone: "danger" })) return;
     executarAcao(`desativar:${d.id}`, async () => {
       const r = await chamarPontoEletronico("ponto-dispositivo-revogar", { dispositivoId: d.id });
       if (falhaAcao(r, "Não foi possível desativar o aparelho.")) return;
@@ -237,9 +238,9 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
       await refreshGlobais();
     });
   };
-  const excluirBiometria = f => {
+  const excluirBiometria = async f => {
     if (!podeGerir || mutacaoRef.current) return;
-    if (!window.confirm(`Excluir a biometria facial de ${f.nome}? Ele precisará ser cadastrado de novo no aparelho para bater ponto pelo rosto. As batidas já feitas continuam guardadas.`)) return;
+    if (!await confirmar({ title: `Excluir a biometria facial de ${f.nome}?`, description: "Será preciso cadastrar o rosto de novo no aparelho para bater ponto por ele. As batidas já feitas continuam guardadas.", confirmLabel: "Excluir biometria", tone: "danger" })) return;
     executarAcao(`biometria:${f.id}`, async () => {
       const r = await chamarPontoEletronico("ponto-biometria-excluir", { employeeId: f.id });
       if (falhaAcao(r, "Não foi possível excluir a biometria.")) return;
@@ -293,7 +294,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
       <StandardButton variant="secondary" ref={relatoriosTabRef} id="pe-tab-relatorios" type="button" role="tab" aria-selected={aba === "relatorios"} aria-controls="pe-panel-relatorios" tabIndex={aba === "relatorios" ? 0 : -1} onClick={() => setAba("relatorios")}>Relatórios por obra</StandardButton>
     </div>
 
-    <ScopeNote title="Escopo do ponto">Esta consulta usa a Obra selecionada abaixo. Obra em foco não filtra esta tela. Trocar a consulta não transfere funcionários nem altera batidas.</ScopeNote>
+    <ScopeNote title="Escopo do ponto">Esta consulta acompanha a obra em foco no topo. Trocar a obra consultada não transfere funcionários nem altera batidas.</ScopeNote>
     <div className="pe-context" hidden={aba === 'relatorios'}>
       <div className="pe-work-selector"><Sel label="Obra" value={obraId} onChange={setObraId} disabled={ocupado} options={obras.map(o => ({ v: String(o.id), l: o.name }))} /></div>
       {aba === "batidas" && <>

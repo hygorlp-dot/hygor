@@ -4,7 +4,7 @@ import { contar } from "../../../design-system/copy.js";
 import {Badge as StatusBadge} from '../../../design-system/primitives/Badge.jsx';
 import {sessionContext} from '../../../lib/session-context.js';
 import {useRecordPage} from '../../../design-system/data/useRecordPage.js';
-import {useWorkspaceState,useWorkspaceScroll} from '../../../features/workflow/workspace-session.jsx';
+import {useWorkspaceState,useWorkspaceScroll} from '../../../navigation/workspace-session.jsx';
 import {useWorkflow} from '../../../features/workflow/WorkflowNavigation.jsx';
 import {podeAcessarAba} from '../../administracao/abas-acesso.js';
 import { PageHeader } from "../../../design-system/patterns/PageHeader";
@@ -133,6 +133,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
   const [advCancelReason, setAdvCancelReason] = useState("");
   const [pendingAction, setPendingAction] = useState("");
   const [formErrors, setFormErrors] = useState({});
+  const [savingAdv, setSavingAdv] = useState(false);
   const [savingEmployee,setSavingEmployee]=useState(false);
   const [employeeSaveError,setEmployeeSaveError]=useState('');
   const nameInputRef = useRef(null);
@@ -174,7 +175,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
     setFormErrors(errors);
     if (Object.keys(errors).length) {
       setEmployeeSaveError(Object.values(errors).join(' '));
-      window.setTimeout(()=>nameInputRef.current?.focus(),0);
+      window.setTimeout(()=>(document.querySelector('[role="dialog"] [aria-invalid="true"]')||nameInputRef.current)?.focus(),0);
       return;
     }
 
@@ -337,6 +338,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
   };
 
   const saveAdv = async () => {
+    if (savingAdv) return;
     if (!(Number(advForm.amount)>0)) {
       showToast("Valor do adiantamento inválido.", "error");
       return;
@@ -347,6 +349,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
       return;
     }
     const advanceId=uid();
+    setSavingAdv(true);
     const result=await dispatchCommand({
       type:OPERATIONAL_COMMAND.PAYROLL_ADVANCE_CREATED,
       idempotencyKey:`adiantamento-criar-${advanceId}-${uid()}`,
@@ -357,7 +360,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
         installmentCount,frequency:advForm.frequency,
         firstDueDate:advForm.firstDueDate||advForm.date||today(),
       }},
-    });
+    }).finally(()=>setSavingAdv(false));
     if(!result?.ok){
       showToast(result?.reason||"O adiantamento não foi confirmado pelo servidor.","error");
       return;
@@ -471,7 +474,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
               <p style={TYPO.eyebrow}>PIX</p>
               <div style={{ display: "grid", gridTemplateColumns:formGrid(2), gap: "var(--arcd-space-3)" }}>
                 <Inp label="Instruções de pagamento (se não usar PIX)" value={form.paymentInstructions||""} onChange={F("paymentInstructions")}/>
-                <Inp label="Tipo PIX" value={form.pixType} onChange={F("pixType")} />
+                <Sel label="Tipo PIX" value={form.pixType||""} onChange={F("pixType")} options={[{v:"",l:"Não informado"},...[...new Set(["CPF","CNPJ","Celular","E-mail","Aleatória",form.pixType])].filter(Boolean).map(v=>({v,l:v}))]}/>
                 <Inp label="Titular PIX" value={form.pixHolder} onChange={F("pixHolder")} />
                 <div style={{ gridColumn: "1/-1" }}><Inp label="Chave PIX" value={form.pixKey} onChange={F("pixKey")} /></div>
               </div>
@@ -526,7 +529,7 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
       {advCancelModal&&<Modal title="Cancelar adiantamento" onClose={()=>setAdvCancelModal(null)}><div className="team-confirm"><p>Cancele o adiantamento de <strong>{fmt(Number(advCancelModal.amount||0))}</strong>{advCancelModal.description?` (${advCancelModal.description})`:""}. O lançamento é preservado para auditoria.</p><Inp label="Motivo do cancelamento *" value={advCancelReason} onChange={setAdvCancelReason} multiline placeholder="Explique por que este adiantamento está sendo cancelado"/><div><Btn v="ghost" full onClick={()=>setAdvCancelModal(null)}>Cancelar</Btn><Btn v="danger" full loading={pendingAction==="advCancel"} onClick={confirmRemoveAdv}>Confirmar cancelamento</Btn></div></div></Modal>}
 
       {advModal && (
-        <Modal title="Solicitar ou registrar adiantamento" onClose={() => setAdvModal(null)}>
+        <Modal title="Solicitar ou registrar adiantamento" guardEdits={!savingAdv} onClose={() => { if (!savingAdv) setAdvModal(null); }}>
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
             <Inp label="Valor *" type="number" value={advForm.amount} onChange={v => setAdvForm(f => ({ ...f, amount: v }))} />
             <Inp label="Descrição" value={advForm.description} onChange={v => setAdvForm(f => ({ ...f, description: v }))} />
@@ -544,8 +547,8 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
               }).map(item=>`${item.number}ª ${fmt(item.amount)} · ${fmtDate(item.dueDate)}`).join("  |  ")||"Informe uma data válida."}</p>
             </div>}
             <div style={{ display: "flex", gap: "var(--arcd-space-2)" }}>
-              <Btn v="ghost" onClick={() => setAdvModal(null)} full>Cancelar</Btn>
-              <Btn v="warning" onClick={saveAdv} full><Ic n="check" /> Confirmar parcelamento</Btn>
+              <Btn v="ghost" disabled={savingAdv} onClick={() => setAdvModal(null)} full>Cancelar</Btn>
+              <Btn v="warning" loading={savingAdv} onClick={saveAdv} full><Ic n="check" /> Confirmar parcelamento</Btn>
             </div>
           </div>
         </Modal>

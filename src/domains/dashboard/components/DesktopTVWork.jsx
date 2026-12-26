@@ -6,7 +6,7 @@ const STATUS = ["Operação regular", "Monitoramento", "Ação necessária", "At
 export function DesktopTVWork({ item, photo }) {
   const progress = Math.max(0, Math.min(100, item.progresso));
   const indicators = [
-    ["Diário de obra", item.diarioHoje ? "Concluído" : "Pendente", !item.diarioHoje && item.equipe > 0],
+    ["Diário de obra", item.diarioHoje ? "Concluído" : item.equipe ? "Pendente" : "Sem equipe", !item.diarioHoje && item.equipe > 0],
     ["Atrasos", item.atrasadas, item.atrasadas > 0],
     ["Qualidade", item.qualidade, item.qualidade > 0],
     ["Compras", item.compras, item.compras > 0],
@@ -26,7 +26,7 @@ export function DesktopTVWork({ item, photo }) {
       </header>
       <div className="desktop-tv-work__progress">
         <div>
-          <strong>{item.progresso}% <span>executado</span></strong>
+          <strong>{item.progresso || item.temPlanejamento ? <>{item.progresso}% <span>executado</span></> : <span>Sem avanço lançado</span>}</strong>
           <span data-tone={item.desvioFisico < 0 ? "warning" : undefined}>
             {item.temPlanejamento ? `${item.planejado}% planejado` : "Sem cronograma"}
           </span>
@@ -42,7 +42,7 @@ export function DesktopTVWork({ item, photo }) {
         ))}
       </dl>
       <footer>
-        <span>{item.necessidades[0] || "Sem pendências operacionais"}{item.necessidades.length > 1 && ` · +${item.necessidades.length - 1}`}</span>
+        <span>{item.necessidades.slice(0, 2).join(" · ") || "Sem pendências operacionais"}{item.necessidades.length > 2 && ` · mais ${item.necessidades.length - 2}`}</span>
         {item.prazo !== null && <span data-tone={item.prazo < 0 ? "critical" : undefined}>
           {item.prazo < 0
             ? `Prazo vencido há ${contar(-item.prazo, "dia", "dias")}`

@@ -3,7 +3,7 @@ import {Input} from '../../design-system/primitives/Input.jsx';
 import {RecordListPagination} from '../../design-system/data/RecordListPagination.jsx';
 import {useRecordPage} from '../../design-system/data/useRecordPage.js';
 import {conferenceTasks} from './sector-tasks.js';
-import {useWorkspaceState} from './workspace-session.jsx';
+import {useWorkspaceState} from '../../navigation/workspace-session.jsx';
 import {useWorkflow} from './WorkflowNavigation.jsx';
 import {Select} from '../../design-system/primitives/Select.jsx';
 import {Button} from '../../design-system/primitives/Button.jsx';

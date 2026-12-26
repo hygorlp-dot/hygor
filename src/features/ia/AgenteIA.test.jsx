@@ -80,3 +80,42 @@ it('integração de IA mostra o Gemini conectado e o modelo vindo do servidor',a
   expect(container.textContent).toContain('gemini-test');
   expect(container.textContent).toContain('Desconectar');
 });
+
+it('falha sem motivo também é dita, com Tentar de novo; Limpar conversa volta ao início',async()=>{
+  await act(async()=>root.render(<AgenteIA data={data} showToast={()=>{}} onTab={()=>{}}/>));
+  await flush();
+  await act(async()=>button('Resumo da folha e pagamento').click());
+  await flush();
+  expect(engines().at(-1)).toBe('Respondido por: Análise local automática · a IA generativa não respondeu');
+  api.chamarIA.mockResolvedValueOnce({ok:true,answer:'Agora sim.'});
+  await act(async()=>button('Tentar de novo com IA').click());
+  await flush();
+  expect(container.textContent).toContain('Agora sim.');
+  expect(button('Tentar de novo com IA')).toBeUndefined();
+  await act(async()=>button('Limpar conversa').click());
+  expect(container.textContent).not.toContain('Agora sim.');
+  expect(button('Limpar conversa')).toBeUndefined();
+});
+
+it('Desconectar só remove a chave depois da confirmação',async()=>{
+  const pergunta=vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  await act(async()=>root.render(<ConfiguracaoIA showToast={()=>{}}/>));
+  await flush();
+  await act(async()=>button('Desconectar').click());
+  expect(api.removerConfiguracaoIA).not.toHaveBeenCalled();
+  await act(async()=>button('Desconectar').click());
+  await flush();
+  expect(api.removerConfiguracaoIA).toHaveBeenCalledTimes(1);
+  pergunta.mockRestore();
+});
+
+it('falha ao verificar não diz que a IA está sem configuração e permite tentar de novo',async()=>{
+  api.verificarStatusIA.mockResolvedValueOnce({ok:false,error:'Sem conexão.'});
+  await act(async()=>root.render(<ConfiguracaoIA showToast={()=>{}}/>));
+  await flush();
+  expect(container.textContent).toContain('Não foi possível verificar');
+  expect(container.textContent).not.toContain('ainda não conectada');
+  await act(async()=>button('Tentar de novo').click());
+  await flush();
+  expect(container.textContent).toContain('Gemini conectado');
+});

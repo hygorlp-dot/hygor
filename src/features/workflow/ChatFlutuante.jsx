@@ -7,6 +7,7 @@ import {
 } from "../../api.js";
 import { CompanyAssetImage, CompanyAssetLink } from "../../components/CompanyAsset.jsx";
 import { Input } from "../../components/ui/input.jsx";
+import { confirmar } from "../../design-system/confirmacao.js";
 import { contar } from "../../design-system/copy.js";
 import { Button as DesignSystemButton } from "../../design-system/primitives/Button.jsx";
 import { resolveMentionsInText, splitMentionText } from "../../domains/chat/mentions.js";
@@ -198,7 +199,7 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
 
   const enviar = async () => {
     const t = texto.trim();
-    if (!t && !anexoPendente) return;
+    if (enviando || (!t && !anexoPendente)) return;
     setEnviando(true);
     /** @type {import("../../domains/chat/contracts").ChatWriteResult} */
     const r = await enviarMensagemChat(t, { mentions: mencoesNoTexto(t), attachment: anexoPendente });
@@ -208,9 +209,9 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
     carregarChat();
   };
 
-  /** @param {string} id */
-  const apagar = async (id) => {
-    if (!window.confirm("Apagar esta mensagem para todos?")) return;
+  /** @param {string} id @param {string} [conteudo] */
+  const apagar = async (id, conteudo) => {
+    if (!await confirmar({ title: "Apagar esta mensagem para todos?", description: conteudo ? `“${conteudo.slice(0, 120)}${conteudo.length > 120 ? "…" : ""}”` : undefined, confirmLabel: "Apagar mensagem", tone: "danger" })) return;
     /** @type {import("../../domains/chat/contracts").ChatWriteResult} */
     const r = await apagarMensagemChat(id);
     if (!r.ok) { showToast?.(r.error || "Não foi possível apagar.", "error"); return; }
@@ -321,7 +322,7 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
                         </p>
                       </div>
                       {ehAdmin && !apagada && (
-                        <button onClick={() => apagar(m.id)} title="Apagar mensagem" aria-label="Apagar mensagem"
+                        <button onClick={() => apagar(m.id, m.text || m.attachment?.name)} title="Apagar mensagem" aria-label="Apagar mensagem"
                           style={{ background: "transparent", border: 0, color: "var(--arcd-danger-text)", cursor: "pointer", padding: "var(--arcd-space-half)", flexShrink: 0 }}>
                           <Ic n="trash" s={10} />
                         </button>

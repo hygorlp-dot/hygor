@@ -20,6 +20,7 @@ import { lazyWithCssRetry as lazy } from "../../../lib/lazy-with-css-retry.js";
 import { useBreakpoint } from "../../../hooks/useBreakpoint";
 import {TaskDisclosure} from "../../../design-system/patterns/TaskDisclosure.jsx";
 import {ScopeNote} from "../../../design-system/patterns/ScopeNote.jsx";
+import {EmptyState} from "../../../design-system/patterns/FeedbackState.jsx";
 import { LoadingState, Badge, Btn, CampoCNPJ, Ic, Inp, MiniKpi, Modal, PageHero, Sel } from "../../../legacy/ui.jsx";
 import { C } from "../../../legacy/palette.js";
 import { escapeHtml, MONTHS, fmt, fmtDate, fmtDateFull, maiusculoOrcamento, today, uid } from "../../../legacy/format.js";
@@ -52,6 +53,7 @@ import { rentalCalendarRow } from "../rental-calendar.js";
 import RentalOperationsPanel from "./RentalOperationsPanel";
 import RentalDiscountRevisionDialog from "./RentalDiscountRevisionDialog.jsx";
 import { rentalInvoiceOpenCents, rentalWorkId } from "../rental-invoices.js";
+import { rentalDueStatus } from "../rental-operations.js";
 import { RecordAction } from "../../../design-system/primitives/RecordAction.jsx";
 import { RecordMore } from "../../../design-system/primitives/RecordMore.jsx";
 import { Button } from "../../../design-system/primitives/Button.jsx";
@@ -83,6 +85,12 @@ function EquipmentImage({equipment,preview=false}) {
     <figcaption>{caption}</figcaption>
   </figure>;
 }
+
+// O mapa abre no dia de hoje: a coluna do equipamento fica fixa e os dias anteriores ficam à esquerda.
+const abrirNoDiaDeHoje=grade=>{
+  const hoje=grade?.querySelector("thead [data-today]");
+  if(hoje)grade.scrollLeft=Math.max(0,hoje.offsetLeft-300);
+};
 
 // Termo com explicação curta: o texto fica visível e o (i) da base abre a dica (foco, ponteiro e toque).
 function TermHelp({label,help}) {
@@ -130,6 +138,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
   // Data de término da locação - substitui window.prompt nativo (mesmo achado).
   const [encerrarLocModal,setEncerrarLocModal]=useState(null);
   const [busca, setBusca] = useState("");
+  const [situacaoFrota, setSituacaoFrota] = useState("");
   const calendarHelpId = useId();
   const [calendarFocus, setCalendarFocus] = useState("");
   const [filtroObraGestao, setFiltroObraGestao] = useState(obraIdFixo||"all");   // filtro da grade de gestao
@@ -149,9 +158,18 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
   const equipamentos = equipamentosAtivos
     .filter(e=>[e.nome,e.categoria,e.patrimonio,donoName(e.proprietarioId)].join(" ").toLowerCase().includes(busca.toLowerCase()))
     .sort((a,b)=>a.nome.localeCompare(b.nome));
+  const eventsByEquipment=useMemo(()=>indexEquipmentUnavailability(data),[
+    data.equipamentos,data.locacoesEquip,data.manutencoesEquip,data.transferenciasEquip,data.equipmentUnavailability,
+  ]);
+  const disponibilidadeHoje=e=>availabilityOnDate(data,e,today(),eventsByEquipment.get(String(e.id))||[]);
+  const frota=!situacaoFrota?equipamentos:equipamentos.filter(e=>{
+    const hoje=disponibilidadeHoje(e),estado=fleetAvailabilityBadge(e,hoje).state;
+    return situacaoFrota==="livre"?["free","partial"].includes(estado)
+      :situacaoFrota==="locado"?hoje.locado>0:e.status==="manutencao"||hoje.manutencao>0;
+  });
 
   const fleetPageSize=isMobile?6:12;
-  const fleetPage=useRecordPage('equip',equipamentos,JSON.stringify([busca.trim(),ym,fleetPageSize]),obraIdFixo||contexto,fleetPageSize);
+  const fleetPage=useRecordPage('equip',frota,JSON.stringify([busca.trim(),situacaoFrota,ym,fleetPageSize]),obraIdFixo||contexto,fleetPageSize);
 
   const rel = useMemo(()=>calcEquipamentosMes(data, ym), [data, ym]);
   const relPorObra = useMemo(()=>calcEquipamentosPorObra(data, ym), [data, ym]);
@@ -159,15 +177,18 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
     const [year,month]=ym.split("-").map(Number);
     return getDays(year,month-1);
   },[ym]);
-  const eventsByEquipment=useMemo(()=>indexEquipmentUnavailability(data),[
-    data.equipamentos,data.locacoesEquip,data.manutencoesEquip,data.transferenciasEquip,data.equipmentUnavailability,
-  ]);
-  const periodRentals=(data.locacoesEquip||[]).filter(locacao=>
-    locacao.status!=="cancelada"&&diasLocacaoNoPeriodo(locacao,fleetPeriodDays[0],fleetPeriodDays.at(-1))>0);
   const periodPeak=useMemo(()=>aba==="gestao"?fleetPeakUsage(fleetPeriodDays,iso=>equipamentosAtivos.map(equipamento=>
     availabilityOnDate(data,equipamento,iso,eventsByEquipment.get(String(equipamento.id))||[]))):null,
   [aba,fleetPeriodDays,equipamentosAtivos,eventsByEquipment]);
   const locacoesAtivas=(data.locacoesEquip||[]).filter(locacao=>locacao.status!=="cancelada"&&!locacao.fim);
+  const devolucoesAtrasadas=(data.locacoesEquip||[]).map(rental=>({rental,prazo:rentalDueStatus(rental,today())}))
+    .filter(({prazo})=>prazo?.tipo==="vencida").sort((a,b)=>b.prazo.dias-a.prazo.dias);
+  // Motivo único para o que não pode ser criado agora; aparece escrito ao lado dos botões.
+  const motivoSemLocacao=fleetTransferred?"A frota e as locações ficam na empresa MRC."
+    :equipamentosAtivos.length?"":"Cadastre um equipamento para liberar locações e reservas.";
+  const semFrota=<EmptyState headingLevel={3} title="Nenhum equipamento cadastrado"
+    description={fleetTransferred?motivoSemLocacao:"Cadastre o primeiro item da frota para controlar locações, ocupação e cobrança."}
+    action={!fleetTransferred&&<Btn v="secondary" onClick={()=>setEquipModal(equipVazio)}><Ic n="plus"/> Cadastrar equipamento</Btn>}/>;
   const physicalRegistry=useMemo(()=>deriveEquipmentLocations(data,today()),[data]);
   const physicalMigration=Number(data.equipmentRegistryMigration?.version||0)>=1;
 
@@ -310,7 +331,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
         expectedVersion:Number(atual.equipmentRegistryMigration?.version||0),
         actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{},
       }));
-      if(!result?.ok){showToast(result?.reason||"Não foi possível materializar o cadastro físico.","error");return;}
+      if(!result?.ok){showToast(result?.reason||"Não foi possível criar o cadastro físico.","error");return;}
       showToast("Cadastro físico criado. Equipamentos e históricos legados foram preservados.");
     }catch(error){showToast(error?.message||"O servidor não respondeu ao criar o cadastro físico.","error");}
     finally{setSalvandoEquipamento("");}
@@ -903,23 +924,23 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
         const novoCliente=()=>setClienteModal({id:`${RENTAL_CLIENT_PREFIX}${uid()}`,label:"",documento:"",endereco:"",telefone:"",email:""});
         return <PageHero
         eyebrow={contexto==="financeiro"?"Financeiro · ativos e locações":"Engenharia"}
-        title={contexto==="financeiro"?"Central de locação de equipamentos":"Equipamentos"}
+        title={contexto==="financeiro"?"Locação de equipamentos":"Equipamentos"}
         description={contexto==="financeiro"
           ?"Disponibilidade, locações, manutenção e cobrança por obra."
-          :`${contar(equipamentosAtivos.length,"equipamento ativo","equipamentos ativos")} · custos integrados à obra.`}
+          :`${contar(equipamentosAtivos.length,"equipamento ativo","equipamentos ativos")}. O custo da locação entra na obra.`}
         actions={<>
           {rentalFirst
-            ?<Btn size="sm" disabled={fleetTransferred||!equipamentosAtivos.length} onClick={()=>setLocModal(locVazio)}
-              title={equipamentosAtivos.length?"Criar uma nova locação":"Cadastre um equipamento antes de criar a locação"}>
+            ?<Btn size="sm" disabled={Boolean(motivoSemLocacao)} disabledReason={motivoSemLocacao} onClick={()=>setLocModal(locVazio)}>
               <Ic n="plus"/> Nova locação
             </Btn>
             :<Btn size="sm" disabled={fleetTransferred} onClick={()=>setEquipModal(equipVazio)}><Ic n="plus"/> Novo equipamento</Btn>}
-          {contexto==="financeiro"&&<Btn size="sm" v="secondary" disabled={!equipamentosAtivos.length} onClick={()=>setIndispModal(indispVazio)}><Ic n="calendar"/> Reservar ou bloquear</Btn>}
+          {contexto==="financeiro"&&<Btn size="sm" v="secondary" disabled={!equipamentosAtivos.length} disabledReason={motivoSemLocacao} onClick={()=>setIndispModal(indispVazio)}><Ic n="calendar"/> Reservar ou bloquear</Btn>}
           <RecordMore label="Cadastros da frota e da locadora" text="Cadastros" className="equipment-registry-menu">
             {rentalFirst&&<Button variant="quiet" disabled={fleetTransferred} onClick={()=>setEquipModal(equipVazio)}>Novo equipamento</Button>}
             {(contexto==="financeiro"||aba==="locacoes")&&<Button variant="quiet" disabled={fleetTransferred} onClick={novoCliente}>Novo cliente da locadora</Button>}
             <Button variant="quiet" disabled={fleetTransferred} onClick={()=>setDonoModal(donoVazio)}>Proprietários de equipamentos</Button>
           </RecordMore>
+          {rentalFirst&&motivoSemLocacao&&<p className="arcd-body-muted">{motivoSemLocacao}</p>}
         </>}
       />;
       })()}
@@ -947,24 +968,23 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
 
       {/* ---------- FROTA ---------- */}
       {aba==="frota" && <>
-        <div className="equipment-scope-bar" role="group" aria-label="Mês e pesquisa da frota">
+        <div className="equipment-scope-bar equipment-scope-bar--map" role="group" aria-label="Mês, situação e pesquisa da frota">
           <Sel label="Mês" value={ym} onChange={setYm} options={mesesOpts}/>
+          <Sel label="Situação hoje" value={situacaoFrota} onChange={setSituacaoFrota}
+            options={[{v:"",l:"Todas"},{v:"livre",l:"Com unidade livre"},{v:"locado",l:"Locado"},{v:"manutencao",l:"Em manutenção"}]}/>
           <Inp label="Pesquisar na frota" value={busca} onChange={setBusca} placeholder="Nome, patrimônio ou dono"/>
         </div>
         {!isDesktop&&<RecordListPagination pagination={fleetPage} label="equipamentos na frota"/>}
-        {equipamentos.length===0
-          ? <div className="equipment-empty-state">
-              <span><Ic n="wrench" s={19}/></span>
-              <div><p>{busca?"Nenhum equipamento encontrado":"Nenhum equipamento ativo"}</p><small>{busca?"Revise o termo pesquisado ou limpe o campo.":"Cadastre o primeiro item da frota para começar a controlar locações e cobranças."}</small></div>
-              {!busca&&<Btn size="sm" onClick={()=>setEquipModal(equipVazio)}><Ic n="plus"/> Cadastrar equipamento</Btn>}
-            </div>
+        {!equipamentosAtivos.length?semFrota:frota.length===0
+          ? <EmptyState headingLevel={3} title="Nenhum equipamento com estes filtros" description="Mude a situação ou a pesquisa para ver os demais itens da frota."
+              action={<Btn v="secondary" onClick={()=>{setBusca("");setSituacaoFrota("");}}>Limpar filtros</Btn>}/>
           : <div className="equipment-fleet-grid" style={{gridTemplateColumns:formGrid(2)}}>
-            {(isDesktop?equipamentos:fleetPage.rows).map(e=>{
+            {(isDesktop?frota:fleetPage.rows).map(e=>{
               const proprio = !e.proprietarioId;
               const fin = calcEquipMes(data, e.id, ym);
               const eventosEquip=eventsByEquipment.get(String(e.id))||[];
-              const hoje=availabilityOnDate(data,e,today(),eventosEquip);
-              const selo=fleetAvailabilityBadge(e,hoje);
+              const selo=fleetAvailabilityBadge(e,disponibilidadeHoje(e));
+              const atrasos=devolucoesAtrasadas.filter(({rental})=>rental.equipamentoId===e.id);
               const dp = picoUsoNoPeriodo(data,e,fleetPeriodDays,eventosEquip);
               const tf = e.tarifas || {};
               const tarifas = PACOTES_TARIFA.filter(p=>Number(tf[p.id]||0)>0).map(p=>`${p.label} ${fmt(tf[p.id])}`).join(" · ");
@@ -980,6 +1000,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                     </div>
                     <StatusPill tone={selo.tone} data-state={selo.state}>{selo.label}</StatusPill>
                   </div>
+                  {atrasos.length>0&&<p className="equipment-fleet-card__meta"><b data-tone="danger">{atrasos.length>1?`${contar(atrasos.length,"devolução atrasada","devoluções atrasadas")}, a mais antiga há `:"Devolução atrasada há "}{contar(atrasos[0].prazo.dias,"dia","dias")}</b></p>}
                   {/* Selo pela locação; local físico pelo cadastro, mesmo com a locação já encerrada. */}
                   {(()=>{const locais=equipmentPhysicalWorkIds(e,physicalRegistry);return locais.length>0&&<p className="equipment-fleet-card__meta">Está em {locais.map(obraName).join(", ")}</p>;})()}
                   {/* Estoque do item: total, em uso no pico e livres no pico */}
@@ -1022,10 +1043,10 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
         <div className="equipment-section-heading">
           <div>
             <p>Identidade e localização física</p>
-            <small>Posição derivada das alocações em {fmtDate(today())}; o cadastro legado permanece preservado.</small>
+            <small>Posição derivada das alocações em {fmtDate(today())}; o cadastro original continua guardado.</small>
           </div>
           {!physicalMigration&&currentUser?.role==="admin"&&<Btn size="sm" disabled={salvandoEquipamento==="cadastro-fisico"} onClick={materializarCadastroFisico}>
-            <Ic n="layers"/> {salvandoEquipamento==="cadastro-fisico"?"Criando...":"Materializar cadastro"}
+            <Ic n="layers"/> {salvandoEquipamento==="cadastro-fisico"?"Criando...":"Criar cadastro físico"}
           </Btn>}
         </div>
 
@@ -1037,8 +1058,8 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
         </div>
 
         <div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",border:`var(--arcd-border-width) solid ${physicalMigration?C.green:C.blue}55`,borderRadius:"var(--arcd-box-radius)",background:`${physicalMigration?C.green:C.blue}09`}}>
-          <p style={{fontSize:"var(--arcd-type-label)",color:physicalMigration?C.green:C.blue,fontWeight:600}}>{physicalMigration?"Cadastro físico materializado e versionado.":"Prévia compatível calculada a partir da frota atual."}</p>
-          <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>A localização abaixo não usa o campo legado de obra atual; ela é composta por locações, reservas, manutenções e bloqueios ativos.</p>
+          <p style={{fontSize:"var(--arcd-type-label)",color:physicalMigration?C.green:C.blue,fontWeight:600}}>{physicalMigration?"Cadastro físico criado.":"Prévia compatível calculada a partir da frota atual."}</p>
+          <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>A localização abaixo não usa o campo antigo de obra atual; ela vem das locações, reservas, manutenções e bloqueios ativos.</p>
         </div>
 
         {physicalRegistry.report.manualReview.length>0&&<div style={{border:`var(--arcd-border-width) solid ${C.orange}66`,borderRadius:"var(--arcd-box-radius)",background:`${C.orange}0B`,padding:"var(--arcd-space-3) var(--arcd-space-3)"}}>
@@ -1103,6 +1124,16 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
           const open = event.rentalId ? setLocModal : event.maintenanceId ? setManutModal : setIndispModal;
           calendarActions.set(`${eq.id}/${day.data}`, () => open(target));
         }
+        // Disponibilidade de cada dia uma vez só: serve às células e à legenda.
+        const siglasEmUso = new Set();
+        for (const linha of linhas) linha.dias = linha.r.grade.map(g => {
+          const disponibilidade=availabilityOnDate(data,linha.eq,g.data,eventsByEquipment.get(String(linha.eq.id))||[]);
+          const estourou=disponibilidade.livre===0&&disponibilidade.conflicts.reduce((sum,event)=>sum+Number(event.quantity||0),0)>disponibilidade.total;
+          g.eventos.forEach(event=>siglasEmUso.add(event.type));
+          if(estourou)siglasEmUso.add("conflict");
+          return {disponibilidade,estourou};
+        });
+        const atrasadas = devolucoesAtrasadas.filter(({rental}) => filtroObraEfetivo==="all" || String(rentalWorkId(rental))===filtroObraEfetivo);
         const activeCalendarCell = calendarActions.has(calendarFocus) ? calendarFocus : calendarActions.keys().next().value;
         const resumo = summarizeRentalCalendar(linhas.map(l=>l.r));
         const ocupacaoTexto = formatCalendarPercent.format(resumo.ocupacaoPct / 100);
@@ -1144,15 +1175,22 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
             </div>
           </dl>
 
-          <ul className="equipment-calendar-legend" aria-label="Legenda do mapa">
-            {Object.entries(siglaTipo).map(([type,sigla])=><li key={type}><span className="equipment-calendar-swatch" data-state={type} aria-hidden="true">{sigla}</span>{EQUIPMENT_UNAVAILABILITY_LABEL[type]}</li>)}
-            <li><span className="equipment-calendar-swatch" aria-hidden="true">—</span>Livre</li>
-            <li><span className="equipment-calendar-swatch" data-state="conflict" aria-hidden="true">!</span>Alocado além da frota</li>
-          </ul>
+          {atrasadas.length>0&&<div role="status" className="flex flex-wrap items-center gap-2">
+            <StatusPill tone="danger">{contar(atrasadas.length,"devolução atrasada","devoluções atrasadas")}</StatusPill>
+            <span>{equipName(atrasadas[0].rental.equipamentoId)} em {obraName(rentalWorkId(atrasadas[0].rental))}, há {contar(atrasadas[0].prazo.dias,"dia","dias")}{atrasadas.length>1?" (a mais antiga)":""}</span>
+            <Btn size="sm" v="secondary" onClick={()=>atrasadas.length>1?setAba("locacoes"):setLocModal(atrasadas[0].rental)}>{atrasadas.length>1?"Ver locações":"Ver locação"}</Btn>
+          </div>}
 
-          {linhas.length===0
-            ? <div className="equipment-empty-state"><div><p>Nenhum equipamento no filtro.</p><small>Troque a obra ou limpe a pesquisa.</small></div></div>
-            : <div tabIndex={0} role="region" aria-label={`Mapa de ocupação de ${mesLabel}, com rolagem lateral`} className="equipment-calendar-scroll">
+          {linhas.length>0&&<ul className="equipment-calendar-legend" aria-label="Legenda do mapa">
+            {Object.entries(siglaTipo).filter(([type])=>siglasEmUso.has(type)).map(([type,sigla])=><li key={type}><span className="equipment-calendar-swatch" data-state={type} aria-hidden="true">{sigla}</span>{EQUIPMENT_UNAVAILABILITY_LABEL[type]}</li>)}
+            <li><span className="equipment-calendar-swatch" aria-hidden="true">—</span>Livre</li>
+            {siglasEmUso.has("conflict")&&<li><span className="equipment-calendar-swatch" data-state="conflict" aria-hidden="true">!</span>Alocado além da frota</li>}
+          </ul>}
+
+          {!equipamentosAtivos.length?semFrota:linhas.length===0
+            ? <EmptyState headingLevel={3} title="Nenhum equipamento com estes filtros" description="Troque a obra ou limpe a pesquisa para ver o mapa."
+                action={(busca||filtroObraEfetivo!==(obraIdFixo||"all"))&&<Btn v="secondary" onClick={()=>{setBusca("");setFiltroObraGestao(obraIdFixo||"all");}}>Limpar filtros</Btn>}/>
+            : <div ref={abrirNoDiaDeHoje} tabIndex={0} role="region" aria-label={`Mapa de ocupação de ${mesLabel}, com rolagem lateral`} className="equipment-calendar-scroll">
               <table className="arcd-data-table__table equipment-calendar" data-table-layout="matrix" onKeyDown={navigateRentalCalendar}>
                 <thead className="arcd-sticky-table-header-cells">
                   <tr>
@@ -1168,7 +1206,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                   </tr>
                 </thead>
                 <tbody>
-                  {linhas.map(({eq,r},rowIndex)=>(
+                  {linhas.map(({eq,r,dias},rowIndex)=>(
                     <tr key={eq.id}>
                       <th scope="row" className="equipment-calendar__equipment">
                         <RecordAction className="w-full text-left" data-rental-calendar-cell="" data-calendar-row={rowIndex} data-calendar-day="-1"
@@ -1191,8 +1229,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                       </th>
                       {r.grade.map((g,dayIndex)=>{
                         const eventos=g.eventos;
-                        const disponibilidade=availabilityOnDate(data,eq,g.data,eventsByEquipment.get(String(eq.id))||[]);
-                        const estourou=disponibilidade.livre===0&&disponibilidade.conflicts.reduce((sum,event)=>sum+Number(event.quantity||0),0)>disponibilidade.total;
+                        const {disponibilidade,estourou}=dias[dayIndex];
                         const varias=disponibilidade.total>1;
                         const resumoTipos=["rental","reservation","maintenance","inspection","transport","damage","administrative_block","quarantine"]
                           .map(type=>{const qtd=eventos.filter(event=>event.type===type).reduce((sum,event)=>sum+Number(event.quantity||0),0);return qtd?`${siglaTipo[type]}${varias?qtd:""}`:"";}).filter(Boolean);
@@ -1226,9 +1263,9 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                 </tbody>
               </table>
             </div>}
-          <p id={calendarHelpId} className="equipment-calendar-help">
+          {linhas.length>0&&<p id={calendarHelpId} className="equipment-calendar-help">
             A sigla mostra o que ocupa o dia e quantas unidades; o número abaixo, as unidades livres na frota toda. Valores seguem a obra filtrada. Role a grade para o lado para ver todos os dias; setas navegam e Enter abre o registro.
-          </p>
+          </p>}
         </>);
       })()}
 
@@ -1243,7 +1280,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
           <Btn size="sm" onClick={()=>setManutModal(manutVazio)}><Ic n="plus"/> Registrar manutenção</Btn>
         </div>
         {(data.manutencoesEquip||[]).length===0
-          ? <div className="equipment-empty-state"><span><Ic n="settings" s={19}/></span><div><p>Nenhuma manutenção registrada</p><small>Registre serviços e custos para acompanhar a disponibilidade real da frota.</small></div></div>
+          ? <EmptyState headingLevel={3} title="Nenhuma manutenção registrada" description="Registre serviços e custos para acompanhar a disponibilidade real da frota."/>
           : <div className="equipment-record-list">
             {[...(data.manutencoesEquip||[])].sort((a,b)=>(b.data||"").localeCompare(a.data||"")).map(m=>{
               const cancelada=m.status==="cancelada";

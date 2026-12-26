@@ -185,12 +185,13 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         // Submissão real do fluxo "exemplar" citado na auditoria - confirma
         // que o confirmModal (que substituiu window.confirm) e o comando
         // versionado funcionam de ponta a ponta, não só a UI de leitura.
-        await page.getByRole("button",{name:"Materializar cadastro"}).click();
+        await page.getByRole("button",{name:"Criar cadastro físico"}).click();
         const migrateDialog=page.getByRole("dialog",{name:"Criar cadastro físico separado?"});
         await migrateDialog.getByRole("button",{name:"Criar cadastro físico"}).click();
         await expect(page.getByText("Cadastro físico criado. Equipamentos e históricos legados foram preservados.")).toBeVisible();
         await page.getByRole("button",{name:/Mapa de ocupação/}).click();
-        // Legenda junto da grade (24/12/2026): cada item traz a sigla e o significado.
+        // Legenda junto da grade: só as siglas em uso no mês, cada uma com o significado.
+        await page.getByLabel("Mês",{exact:true}).selectOption("2026-07");
         const legenda=page.getByRole("list",{name:"Legenda do mapa"});
         await expect(legenda.getByRole("listitem").filter({hasText:/^RReserva$/})).toBeVisible();
         await expect(legenda.getByRole("listitem").filter({hasText:/^LLocação$/})).toBeVisible();
@@ -199,7 +200,6 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         // auditoria de design corrigido em 17/08/2026); o texto abaixo da grade
         // explica o número uma única vez.
         await expect(page.getByText(/o número abaixo, as unidades livres na frota toda/)).toBeVisible();
-        await page.getByLabel("Mês",{exact:true}).selectOption("2026-07");
         await expect(page.getByText("R1").first()).toBeVisible();
         await page.getByRole("button",{name:/Reservar ou bloquear/}).click();
         const reservationDialog=page.getByRole("dialog",{name:"Reservar ou bloquear equipamento"});

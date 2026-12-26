@@ -132,7 +132,7 @@ describe("orçado × comprometido × realizado (C3.2)",()=>{
     expect(compras).toMatch(/Atenção: \{l\.pct\.toFixed\(0\)\}% do orçado já comprometido/);
     expect(compras).toMatch(/alertasOrcamentoDoPedido\(data,pedidoDoFormulario\(form\)\)/);
     const salvar=trecho(compras,"const salvarPedido = async","const abrirPagamento=");
-    expect(salvar).toMatch(/window\.confirm\(`Este pedido estoura o orçamento de/);
+    expect(salvar).toMatch(/estouros\.length&&!await confirmar\(\{title:"O pedido estoura o orçamento\. Salvar mesmo assim\?"/);
     expect(legacy).toMatch(/export \{ calcOrcadoComprado \};/);
   });
 });

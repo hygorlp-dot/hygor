@@ -76,7 +76,7 @@ for(const width of [320,390,1440])test.describe(`${width}px`,()=>{
   await fit(page);check();
  });
  test('FITID aparece sem chave PIX inventada, preservando impedimento de PIX explícito',async({page})=>{
-  const check=await enter(page,'conc');await expect(page.getByRole('heading',{name:'Conciliação Bancária',exact:true})).toBeVisible();
+  const check=await enter(page,'conc');await expect(page.getByRole('heading',{name:'Conciliação bancária',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Comparar e buscar',exact:true}).click();
   const evidence=page.locator('.reconciliation-evidence');const pix=evidence.getByRole('row').filter({has:page.getByRole('rowheader',{name:'Chave PIX',exact:true})});
   await expect(pix).toContainText('Não informado');await expect(pix).not.toContainText('fit:');await expect(pix).not.toContainText('Divergente');

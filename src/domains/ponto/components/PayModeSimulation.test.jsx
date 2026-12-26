@@ -76,24 +76,27 @@ describe("simulação CLT ou diária", () => {
     expect(norm(container.textContent)).toContain("Falha ao salvar (1 de 2 salvos)");
   });
 
-  it("pede confirmação para descartar e para trocar o filtro com alterações", () => {
+  it("pede confirmação para descartar e para trocar o filtro com alterações", async () => {
     const { container } = render();
     act(() => { radio("e2", "clt").click(); });
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true).mockReturnValueOnce(true);
     setValue("Obra da simulação", "o1");
+    await act(async () => {});
     expect(norm(container.textContent)).toContain("Paula Reis");
     setValue("Obra da simulação", "o1");
+    await act(async () => {});
     expect(norm(container.textContent)).not.toContain("Ajustar Paula Reis");
     setValue("Competência da simulação", "2020-01");
+    await act(async () => {});
     expect(norm(container.textContent)).toContain("Nenhum funcionário neste filtro.");
     expect(confirm).toHaveBeenCalledTimes(2);
   });
 
-  it("descarta alterações quando confirmado", () => {
+  it("descarta alterações quando confirmado", async () => {
     const { container } = render();
     act(() => { radio("e1", "clt").click(); });
     vi.spyOn(window, "confirm").mockReturnValue(true);
-    act(() => { button("Descartar").click(); });
+    await act(async () => { button("Descartar").click(); });
     expect(norm(container.textContent)).not.toContain("Simulação não salva");
   });
 

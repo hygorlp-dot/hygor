@@ -87,7 +87,7 @@ html[data-theme="noite"]{background:var(--arcd-surface-page);color-scheme:dark}
 [data-theme="noite"] .arcd-main [style*="border-left: 3px solid var(--arcd-action-primary)"],[data-theme="noite"] .arcd-main [style*="border-left-color: var(--arcd-action-primary)"]{border-left-color:var(--arcd-border-strong) !important}
 [data-theme="noite"] .arcd-main [style*="border: 1px solid var(--arcd-action-primary)"]{border-color:var(--arcd-border-strong) !important}
 [data-theme="noite"] .gav-etapas__passo:not(.is-feita)[style*="action-primary"]{background:var(--arcd-info-text) !important}
-[data-theme="noite"] .dre-integration,[data-theme="noite"] .dre-period-note{border-color:var(--arcd-border-default)}
+[data-theme="noite"] .dre-period-note{border-color:var(--arcd-border-default)}
 [data-theme="noite"] .arcd-main i[style*="rgb(232, 236, 242)"],[data-theme="noite"] .arcd-main i:empty{background-color:var(--arcd-border-strong)}
 [data-theme="noite"] .payroll-controls::before{background:var(--arcd-border-strong)}
 /* Rodada 5: monograma claro em qualquer lugar da tela (topo do celular incluído);
@@ -95,13 +95,12 @@ html[data-theme="noite"]{background:var(--arcd-surface-page);color-scheme:dark}
 [data-theme="noite"] .arcd-app-shell img:is([src*="monogram"],[src*="emblem"]){filter:brightness(0) invert(.93) sepia(.25)}
 [data-theme="noite"] .arcd-main .tab-row :is([aria-pressed="true"],[data-active="true"]),[data-theme="noite"] .arcd-main .tab-row :is([aria-pressed="true"],[data-active="true"]) *{color:var(--arcd-text-primary) !important;border-color:var(--arcd-text-primary) !important}
 [data-theme="noite"] .gav-etapas__passo.is-atual{background:var(--arcd-info-text)}
-[data-theme="noite"] .arcd-mobile-bottom-nav__item[data-active="true"],[data-theme="noite"] .arcd-mobile-nav :is(.mobile-primary-nav,.mobile-subnav)>button[data-active="true"]{color:var(--arcd-text-primary) !important;background:var(--arcd-surface-muted) !important;box-shadow:inset 0 2px 0 var(--arcd-text-primary)}
+[data-theme="noite"] .arcd-mobile-nav :is(.mobile-primary-nav,.mobile-subnav)>button[data-active="true"]{color:var(--arcd-text-primary) !important;background:var(--arcd-surface-muted) !important;box-shadow:inset 0 2px 0 var(--arcd-text-primary)}
 /* Rodada 7: aba ativa e item ativo da navegação são seleção, não ação: texto e filete claros.
    Mesmos seletores do operating-contract.css, que usam a cor de ação (dourado aqui). */
 [data-theme="noite"] .arcd-main :is(.tab-row__tab[data-active="true"],.workflow-tabs>nav>button[aria-current="page"]),
 [data-theme="noite"] .workspace-navigation__desktop > nav > button[aria-current="page"]{color:var(--arcd-text-primary) !important;box-shadow:inset 0 -2px var(--arcd-text-primary) !important}
 [data-theme="noite"] .arcd-main .tab-row__tab[data-active="true"] *{color:inherit !important}
-[data-theme="noite"] .arcd-mobile-bottom-nav__item[data-active="true"] *{color:var(--arcd-text-primary) !important}
 /* Rodada 9: marcell-clean.css e index.css entram depois deste arquivo; com prioridade maior (html + .tab-row),
    a aba ativa e o item ativo da barra inferior ficam em texto claro, sem dourado. */
 html[data-theme="noite"] .arcd-main .tab-row .tab-row__tab[data-active="true"],

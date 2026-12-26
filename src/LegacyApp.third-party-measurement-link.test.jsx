@@ -78,7 +78,7 @@ test("sem serviços, Confirmar medição fica bloqueado com motivo e Medir terce
   expect(container.textContent).not.toContain("Buscar serviço da medição");
   await act(async () => confirmar.click());
   expect(abrirTerceiro).not.toHaveBeenCalled();
-  expect(container.textContent).not.toContain("Confirmar e congelar");
+  expect(container.textContent).not.toContain("Confirmar boletim");
   expect(update).not.toHaveBeenCalled();
   expect(dispatchCommand).not.toHaveBeenCalled();
   await act(async () => button("Abrir Planejamento").click());
@@ -117,7 +117,7 @@ test("com serviços, Confirmar medição abre o boletim como antes", async () =>
   await act(async () => root.render(<MedicaoEvolucao data={plannedData} obraIdFixo="ca106" update={vi.fn()} />));
   expect(container.querySelector('[aria-label="Como iniciar a medição"]')).toBeNull();
   await act(async () => [...container.querySelectorAll("button")].find(b => b.textContent.includes("Confirmar medição")).click());
-  expect(document.body.querySelector('[role="dialog"]').textContent).toContain("Confirmar e congelar");
+  expect(document.body.querySelector('[role="dialog"]').textContent).toContain("Confirmar boletim");
   expect(container.textContent).toContain("Instalações");
 }, 60000);
 

@@ -1,0 +1,41 @@
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+const xlsx = vi.hoisted(() => ({ carregar: vi.fn() }));
+vi.mock('../../legacy/files.js', async importOriginal => ({ ...await importOriginal(), carregarXLSX: xlsx.carregar }));
+vi.mock('../../components/charts/RelatoriosChartPanel.jsx', () => ({ default: () => null }));
+import RelatoriosView from './RelatoriosView.jsx';
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+let container, root;
+beforeEach(() => { container = document.createElement('div'); document.body.append(container); root = createRoot(container); xlsx.carregar.mockReset(); });
+afterEach(() => { act(() => root.unmount()); container.remove(); });
+const data = { obras: [{ id: 'o1', name: 'Alameda', areaM2: 100 }, { id: 'o2', name: 'Horizonte' }], employees: [], attendance: {}, config: {} };
+const botao = texto => [...container.querySelectorAll('button')].find(b => b.textContent.includes(texto));
+const render = showToast => act(async () => root.render(<RelatoriosView data={data} showToast={showToast} currentUser={{ id: 'e', role: 'engenheiro' }}/>));
+
+it('a obra é destacada por um botão que também desfaz o destaque', async () => {
+  await render(vi.fn());
+  await act(async () => botao('Alameda').click());
+  expect(botao('Alameda').getAttribute('aria-pressed')).toBe('true');
+  await act(async () => botao('Alameda').click());
+  expect(botao('Alameda').getAttribute('aria-pressed')).toBe('false');
+  expect(container.textContent).toContain('Faltas e dias sem ponto');
+  expect(container.textContent).not.toContain('Registros críticos');
+});
+
+it('exportar mostra andamento, ignora o segundo clique e avisa quando falha', async () => {
+  let falhar;
+  xlsx.carregar.mockImplementation(() => new Promise((_, reject) => { falhar = reject; }));
+  const showToast = vi.fn();
+  await render(showToast);
+  const exportar = botao('Exportar Excel');
+  await act(async () => { exportar.click(); });
+  expect(botao('Gerando…').getAttribute('aria-busy')).toBe('true');
+  await act(async () => { exportar.click(); });
+  expect(xlsx.carregar).toHaveBeenCalledTimes(1);
+  await act(async () => { falhar(new Error('sem rede')); });
+  expect(showToast).toHaveBeenCalledWith('Não foi possível gerar o Excel. Tente de novo.', 'error');
+  expect(botao('Exportar Excel').disabled).toBe(false);
+});

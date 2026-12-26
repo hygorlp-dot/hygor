@@ -4,16 +4,18 @@ import { conectarOneDrive, criarEstruturaOneDrive, sincronizarEstruturasOneDrive
 import { useCompanyAssetUrl } from "../../../components/CompanyAsset.jsx";
 import { Button as StandardButton } from "../../../components/ui/button.jsx";
 import { Input as StandardInput } from "../../../components/ui/input.jsx";
+import { confirmar } from "../../../design-system/confirmacao.js";
 import { contar } from "../../../design-system/copy.js";
 import { RecordListPagination } from "../../../design-system/data/RecordListPagination.jsx";
 import { useRecordPage } from "../../../design-system/data/useRecordPage.js";
 import { ChoiceControl } from "../../../design-system/primitives/ChoiceControl.jsx";
+import { ColorSwatch } from "../../../design-system/primitives/ColorSwatch.jsx";
 import { RecordAction } from "../../../design-system/primitives/RecordAction.jsx";
 import { RecordMore } from "../../../design-system/primitives/RecordMore.jsx";
 import { SelectControl } from "../../../design-system/primitives/Select.jsx";
-import { useWorkspaceState } from "../../../features/workflow/workspace-session.jsx";
+import { useWorkspaceState } from "../../../navigation/workspace-session.jsx";
 import { useBreakpoint } from "../../../hooks/useBreakpoint.js";
-import { fmt, fmtCompact, fmtDate, today, uid } from "../../../legacy/format.js";
+import { fmt, fmtDate, today, uid } from "../../../legacy/format.js";
 import { C, FONT_DISPLAY, KB } from "../../../legacy/palette.js";
 import { Badge, Btn, Ic, Inp, Modal, PageHero, Sel } from "../../../legacy/ui.jsx";
 import { sessionContext } from "../../../lib/session-context.js";
@@ -43,6 +45,7 @@ const CORES_FASE = [
   "#D4AF37", "#0D47A1", "#1E6B31", "#B71C1C", "#4A148C",
   "#C2185B", "#BF360C", "#00796B", "#6B6459", "#3D3530",
 ];
+const NOMES_COR = ["dourada", "azul", "verde", "vermelha", "roxa", "rosa", "laranja", "turquesa", "cinza", "marrom"];
 
 const CONTRACT_TYPES = [
   { v: "fixed_labor",       l: `${CONTRACT_LABELS.fixed_labor} · entrada + parcelas fixas` },
@@ -188,8 +191,8 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
       const movidos=resultados.reduce((s,r)=>s+Number(r.migracao?.movidos||0),0);
       const conflitos=resultados.reduce((s,r)=>s+Number(r.migracao?.conflitos||0),0);
       const falhas=resultados.length-preparadas;
-      if(falhas||conflitos)showToast(`${contar(preparadas,"obra preparada","obras preparadas")}. ${movidos} item(ns) de licenciamento migrado(s). ${contar(falhas+conflitos,"pendência","pendências")} exigem nova tentativa.`,"error");
-      else showToast(`${contar(preparadas,"obra preparada","obras preparadas")} no OneDrive${movidos?` e ${movidos} item(ns) de licenciamento migrado(s)`:""}.`);
+      if(falhas||conflitos)showToast(`${contar(preparadas,"obra preparada","obras preparadas")}. ${contar(movidos,"item de licenciamento migrado","itens de licenciamento migrados")}. ${contar(falhas+conflitos,"pendência para tentar de novo","pendências para tentar de novo")}.`,"error");
+      else showToast(`${contar(preparadas,"obra preparada","obras preparadas")} no OneDrive${movidos?` e ${contar(movidos,"item de licenciamento migrado","itens de licenciamento migrados")}`:""}.`);
     }catch(e){setErroPastas(/** @type {Error} */ (e).message||"Não foi possível preparar as pastas das obras.");}
     finally{setSincronizandoPastas(false);}
   },[data,ehAdmin,oneDriveStatus,showToast,sincronizandoPastas,update]);
@@ -203,6 +206,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
   const [sobreFase,  setSobreFase]  = useState(/** @type {string|null} */ (null)); // id da coluna sob o cursor
   const [menuCard,   setMenuCard]   = useState(/** @type {string|null} */ (null)); // id da obra com menu aberto
   const [categoria,  setCategoria]  = useWorkspaceState("obras","category","todas");
+  const [ordem,      setOrdem]      = useWorkspaceState("obras","order","");
 
   const fases = useMemo(
     () => [...(data.fases || [])].sort((a, b) => a.ordem - b.ordem),
@@ -261,9 +265,9 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
     showToast(`Movimento de "${movimento.obraName}" desfeito.`);
   };
 
-  /** @param {WorkPhase[]} next */
+  /** @param {WorkPhase[]|((atuais:WorkPhase[])=>WorkPhase[])} next */
   const salvarFases=async next=>{
-    const result=await dispatchCommand({type:OPERATIONAL_COMMAND.PROJECT_PHASES_SAVED,idempotencyKey:`fases-obras-${uid()}`,expectedVersion:Number(data.fasesVersion||0),payload:{phases:next}});
+    const result=await dispatchCommand(atual=>({type:OPERATIONAL_COMMAND.PROJECT_PHASES_SAVED,idempotencyKey:`fases-obras-${uid()}`,expectedVersion:Number((typeof next==="function"?atual:data).fasesVersion||0),payload:{phases:typeof next==="function"?next(atual.fases||[]):next}}));
     if(!result?.ok){showToast(result?.reason||"Não foi possível salvar as fases.","error");return false;}
     return true;
   };
@@ -301,11 +305,8 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
     if (fases.length <= 1) { showToast("O quadro precisa de ao menos uma fase.", "error"); return; }
     const dentro = (porFase[fase.id] || []).length;
     const destino = /** @type {WorkPhase} */ (fases.find(f => f.id !== fase.id));
-    const aviso = dentro
-      ? `Excluir "${fase.nome}"?\n\nAs ${contar(dentro,"obra","obras")} desta coluna vão para "${destino.nome}". Nenhuma obra é apagada.`
-      : `Excluir a fase "${fase.nome}"?`;
-    if (!window.confirm(aviso)) return;
-    if(!await salvarFases(fases.filter(f => f.id !== fase.id)))return;
+    if (!await confirmar({title:`Excluir a fase "${fase.nome}"?`,description:dentro?`${dentro===1?"A obra desta coluna vai":`As ${dentro} obras desta coluna vão`} para "${destino.nome}". Nenhuma obra é apagada.`:"Não há obras nesta coluna.",confirmLabel:"Excluir fase",tone:"danger"})) return;
+    if(!await salvarFases(atuais => atuais.filter(f => f.id !== fase.id)))return;
     showToast("Fase removida.");
   };
 
@@ -428,11 +429,11 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
       return;
     }
     if (data.employees.some(e => e.obra === id || e.lastObra === id)) {
-      showToast("Não é possível apagar obra com histórico de funcionários.", "error");
+      showToast("Esta obra tem histórico de funcionários e não pode ser excluída. Para tirá-la da operação, edite a obra e mude o Status para Concluída.", "error");
       return;
     }
     const obra=(data.obras||[]).find(item=>item.id===id);
-    if (!window.confirm(`Remover definitivamente “${obra?.name||"esta obra"}”?\n\nA exclusão só será concluída se não existir histórico operacional ou financeiro vinculado.`)) return;
+    if (!await confirmar({title:`Excluir a obra ${obra?.name||""}?`,description:"A exclusão é definitiva e só é concluída se não houver histórico operacional ou financeiro vinculado.",confirmLabel:"Excluir obra",tone:"danger"})) return;
     if(!dispatchCommand){
       showToast("O comando transacional de obras não está disponível.","error");
       return;
@@ -495,11 +496,8 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
     || (categoria === "concluidas" && o.status === "done");
   const termoBusca=search.toLocaleLowerCase("pt-BR");
   const list = obrasComando.filter(o => correspondeCategoria(o) && [o.name,o.cliente,o.address,o.engineer,o._fase?.nome].some(v=>String(v||"").toLocaleLowerCase("pt-BR").includes(termoBusca)));
-  const worksPage=useRecordPage('obras',list,JSON.stringify([categoria,search]));
-  const resumoOperacional = contagensObras.atencao
-    // Aqui é cadastro (dados faltando), não a situação de custo e prazo do Dashboard: nome próprio para não parecer contradição.
-    ? `${contagensObras.atencao} ${contagensObras.atencao === 1 ? "obra com cadastro" : "obras com cadastro"} a completar`
-    : "Cadastros das obras completos";
+  if(ordem)list.sort((a,b)=>ordem==="nome"?a.name.localeCompare(b.name,"pt-BR"):ordem==="valor"?Number(b.contractValue||0)-Number(a.contractValue||0):String(a.contractEnd||"9999").localeCompare(String(b.contractEnd||"9999")));
+  const worksPage=useRecordPage('obras',list,JSON.stringify([categoria,search,ordem]));
 
   const buscaObras = (
     <label className="works-search" style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)"}}>
@@ -515,12 +513,11 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
         title="Central de obras"
         description="Encontre a obra certa, entenda o que exige atenção e siga para a próxima ação."
         statsDisclosure={!isDesktop}
-        alert={{tone:contagensObras.atencao?"warning":"success",text:resumoOperacional}}
         stats={[
           {label:"Obras ativas",value:obrasComando.filter(o=>o.status==="active").length,detail:"Em operação"},
           {label:"Cadastro com pendência",value:contagensObras.atencao,detail:"Dados da obra a completar",color:contagensObras.atencao?C.orange:undefined},
           {label:"Prazo ≤ 30 dias",value:contagensObras.prazo,detail:"Janela crítica",color:contagensObras.prazo?C.orange:undefined},
-          {label:"Carteira ativa",value:totalCarteira>0?fmt(totalCarteira):"Sem valor",detail:semValorContrato?contar(semValorContrato,"obra sem valor de contrato","obras sem valor de contrato"):"Valor contratado"},
+          {label:"Carteira em aberto",value:totalCarteira>0?fmt(totalCarteira):"Sem valor",detail:semValorContrato?contar(semValorContrato,"obra sem valor de contrato","obras sem valor de contrato"):`Contratos de ${contar(contagensObras.todas-contagensObras.concluidas,"obra não concluída","obras não concluídas")}`},
         ]}
         actions={<>
           {ehAdmin&&<details className="works-files"><summary>Arquivos e pastas</summary><div>
@@ -543,7 +540,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
             {[["lista","Painel"],["quadro","Fluxo"]].map(([v,l])=><StandardButton variant="secondary" type="button" aria-pressed={vista===v} data-active={vista===v} key={v} onClick={()=>setVista(v)}>{l}</StandardButton>)}
           </div>
         </div>
-        {isDesktop&&vista==="lista"&&buscaObras}
+        {isDesktop&&vista==="lista"&&<div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)"}}><div style={{flex:1,minWidth:0}}>{buscaObras}</div><SelectControl aria-label="Ordenar obras" value={ordem} onChange={event=>setOrdem(event.target.value)}><option value="">Ordem de cadastro</option><option value="prazo">Prazo mais próximo</option><option value="valor">Maior contrato</option><option value="nome">Nome</option></SelectControl></div>}
       </section>
 
       {undoMove&&<div className="works-undo" role="status"><div><strong>Obra movida</strong><span>“{undoMove.obraName}” mudou de fase e a alteração foi registrada.</span></div><Btn v="secondary" onClick={desfazerMovimento}>Desfazer</Btn></div>}
@@ -563,7 +560,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
           <div>
             <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",
                        fontFamily:"var(--arcd-font-sans)"}}>
-              {(data.obras||[]).length} obra{(data.obras||[]).length===1?"":"s"} no quadro
+              {contar((data.obras||[]).length,"obra","obras")} no quadro
             </p>
             <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
               {fases.filter(f => (porFase[f.id]||[]).length > 0)
@@ -662,10 +659,10 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
                             {CONTRACT_LABELS[o.contractType]||o.contractType}
                           </span>
                           {Number(o.areaM2)>0 && (
-                            <span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{o.areaM2} m2</span>
+                            <span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{Number(o.areaM2).toLocaleString("pt-BR")} m²</span>
                           )}
                           {count>0 && (
-                            <span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{count} func.</span>
+                            <span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{contar(count,"funcionário","funcionários")}</span>
                           )}
                         </div>
 
@@ -744,7 +741,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
       {vista === "lista" && <>
       {!isDesktop&&buscaObras}
 
-      <RecordListPagination pagination={worksPage} label="obras"/>
+      <RecordListPagination pagination={worksPage} label="obras" singular={/** @type {any} */ ("obra")}/>
       <div className="works-grid" style={{display:"grid",gridTemplateColumns:cols(1,2,3),gap:"var(--arcd-space-3)"}}>
         {worksPage.rows.map(o => {
           const st = statusMap[o.status] || statusMap.active;
@@ -770,14 +767,14 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
                 <div title={o.engineer||"Sem responsável"} style={{width:34,height:34,flexShrink:0,borderRadius:"var(--arcd-radius-pill)",display:"grid",placeItems:"center",background:o.engineer?"var(--arcd-text-primary)":"var(--arcd-surface-muted)",border:`var(--arcd-border-width) solid ${o.engineer?"var(--arcd-text-primary)":"var(--arcd-border-default)"}`,color:o.engineer?"var(--arcd-text-inverse)":"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{(o.engineer||"?").split(" ").slice(0,2).map(n=>n[0]).join("")}</div>
               </div>
 
-              <div className="works-card-metrics" style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:"var(--arcd-space-1)"}}>
-                {[["Contrato",Number(o.contractValue)>0?fmt(o.contractValue):"—"],["Área",Number(o.areaM2)>0?`${Number(o.areaM2).toLocaleString("pt-BR")} m²`:"—"],["Equipe",`${o._equipe.length}`]].map(([l,v])=><div key={l} style={{background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-surface-muted)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-2) var(--arcd-space-2) var(--arcd-space-1)",minWidth:0}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",color:"var(--arcd-text-secondary)"}}>{l}</p><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-half)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{v}</p></div>)}
+              <div className="works-card-metrics" style={{display:"grid",gridTemplateColumns:"minmax(0,1.6fr) repeat(2,minmax(0,1fr))",gap:"var(--arcd-space-1)"}}>
+                {[["Contrato",Number(o.contractValue)>0?fmt(o.contractValue):"—"],["Área",Number(o.areaM2)>0?`${Number(o.areaM2).toLocaleString("pt-BR")} m²`:"—"],["Equipe",`${o._equipe.length}`]].map(([l,v])=><div key={l} style={{background:"var(--arcd-surface-muted)",border:"var(--arcd-border-width) solid var(--arcd-surface-muted)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-2) var(--arcd-space-2) var(--arcd-space-1)",minWidth:0}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",color:"var(--arcd-text-secondary)"}}>{l}</p><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-half)"}}><span style={{whiteSpace:"nowrap"}}>{v}</span></p></div>)}
               </div>
 
-              <div className="works-card-health">
+              {risco&&<div className="works-card-health">
                 <div style={{display:"flex",justifyContent:"space-between",fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",marginBottom:"var(--arcd-space-1)"}}><span>Dados essenciais preenchidos</span><span>{o._completude}%</span></div>
                 <div style={{height:4,borderRadius:"var(--arcd-radius-pill)",background:"var(--arcd-surface-muted)",overflow:"hidden"}}><i style={{display:"block",height:"100%",width:`${o._completude}%`,borderRadius:"var(--arcd-radius-pill)",background:o._completude>=80?"var(--arcd-success-text)":o._completude>=55?"var(--arcd-action-primary)":"var(--arcd-danger-text)"}}/></div>
-              </div>
+              </div>}
 
               {risco?<div className="works-alerts"><StandardButton variant="secondary" type="button" aria-expanded={expandedAlerts.has(o.id)} onClick={()=>setExpandedAlerts(current=>{const next=new Set(current);next.has(o.id)?next.delete(o.id):next.add(o.id);return next;})}><Ic n="alert" s={14}/><span><strong>{contar(o._alertas.length,"pendência","pendências")}</strong><small>{expandedAlerts.has(o.id)?"Ocultar ações":"Ver como corrigir"}</small></span><Ic n="chevron" s={12}/></StandardButton>{expandedAlerts.has(o.id)&&<div className="works-alerts__list">{o._alertas.map(alert=>{const action=projectAlertAction(alert);return <div key={alert}><span>{alert}</span><StandardButton variant="secondary" type="button" onClick={()=>ehAdmin?abrirEditorObra(o):onAbrirObra?.(o.id)}>{ehAdmin?action.label:"Abrir obra"}</StandardButton></div>;})}</div>}</div>:<div className="works-regular"><Ic n="check" s={14}/><span>Cadastro operacional regular</span></div>}
 
@@ -787,7 +784,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
               </div>
 
               <div className="works-card-open" style={{display:"grid",gridTemplateColumns:ehAdmin&&o.oneDriveUrl?"1fr auto":"1fr",gap:"var(--arcd-space-1)",marginTop:"auto"}}>
-                {/* Botão cheio só no cartão que tem pendência; nos demais, secundário. Assim a tela tem um destaque, não três. */}<Btn v={risco?"dark":"secondary"} full onClick={()=>onAbrirObra?.(o.id)}>Abrir obra <span>→</span></Btn>
+                <Btn v="secondary" full onClick={()=>onAbrirObra?.(o.id)}>Abrir obra <span>→</span></Btn>
                 {ehAdmin&&o.oneDriveUrl&&<Btn v="secondary" iconOnly onClick={()=>abrirOneDrive(o.oneDriveUrl)} title="Abrir arquivos" ariaLabel="Abrir arquivos"><Ic n="folder" s={14}/></Btn>}
               </div>
               <div className="works-card-footer" style={{display:"flex",justifyContent:"space-between",alignItems:"center",paddingTop:"var(--arcd-space-2)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
@@ -799,52 +796,6 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
         })}
         {!list.length&&<div style={{gridColumn:"1/-1",textAlign:"center",padding:"var(--arcd-space-10)",background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) dashed var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)"}}><div style={{width:46,height:46,borderRadius:"var(--arcd-radius-pill)",display:"grid",placeItems:"center",margin:"var(--arcd-space-0) auto",background:"var(--arcd-surface-muted)",color:"var(--arcd-text-secondary)"}}><Ic n="building" s={22}/></div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-2)"}}>Nenhuma obra nesta categoria</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Altere o filtro ou a busca para ampliar os resultados.</p></div>}
       </div>
-
-      {/* A grade acima é a única representação da visão Painel. As duas
-          implementações antigas (tabela desktop e cartões móveis) foram
-          removidas para que semântica, permissões e estados não divirjam. */}
-      {false&&isDesktop&&<div hidden aria-hidden="true">
-        <div style={{display:"grid",gridTemplateColumns:"74px minmax(220px,1.5fr) minmax(160px,1fr) 110px 145px 125px minmax(150px,.8fr) 72px",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-3)",background:"var(--arcd-surface-overlay)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)",fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)"}}><span>Código</span><span>Obra</span><span>Cliente</span><span>Status</span><span>Fase</span><span>Início</span><span>Responsável</span><span style={{textAlign:"right"}}>Ações</span></div>
-        {list.map((o,index)=>{const st=statusMap[o.status]||statusMap.active;const fase=fases.find(f=>f.id===o.faseId);const equipe=(data.employees||[]).filter(e=>e.active!==false&&e.obra===o.id);const codigo=String(index+1).padStart(4,"0");return <div key={o.id} className="lift-card" onClick={()=>onAbrirObra?.(o.id)} style={{display:"grid",gridTemplateColumns:"74px minmax(220px,1.5fr) minmax(160px,1fr) 110px 145px 125px minmax(150px,.8fr) 72px",gap:"var(--arcd-space-2)",alignItems:"center",padding:"var(--arcd-space-3)",borderBottom:index<list.length-1?"var(--arcd-border-width) solid var(--arcd-border-default)":"none",cursor:"pointer",background:"var(--arcd-surface-card)"}}>
-          <span style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)"}}>#{codigo}</span>
-          <div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",minWidth:0}}><div style={{width:38,height:38,borderRadius:"var(--arcd-box-radius)",flexShrink:0,display:"grid",placeItems:"center",overflow:"hidden",background:o.capaUrl?`url("${o.capaUrl}") center/cover`:"linear-gradient(145deg,var(--arcd-text-primary),var(--arcd-action-primary))",color:"var(--arcd-text-inverse)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{!o.capaUrl&&(o.name||"O").charAt(0)}</div><div style={{minWidth:0}}><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{o.name}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{o.address||`${Number(o.areaM2||0).toLocaleString("pt-BR")} m²`}</p></div></div>
-          <span style={{fontSize:"var(--arcd-type-label)",color:o.cliente?"var(--arcd-text-primary)":"var(--arcd-text-secondary)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{o.cliente||"Não informado"}</span>
-          <span><Badge color={st.c}>{st.l}</Badge></span>
-          <span style={{display:"inline-flex",alignItems:"center",gap:"var(--arcd-space-1)",fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:fase?.cor||"var(--arcd-text-secondary)"}}><i style={{width:7,height:7,borderRadius:"var(--arcd-radius-pill)",background:fase?.cor||"var(--arcd-border-default)"}}/>{fase?.nome||"Sem fase"}</span>
-          <span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{fmtDate(o.contractStart||o.startDate)||"—"}</span>
-          <div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",minWidth:0}}><span style={{width:28,height:28,borderRadius:"var(--arcd-radius-pill)",display:"grid",placeItems:"center",background:"color-mix(in srgb, var(--arcd-action-primary) 8%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 20%, transparent)",color:"var(--arcd-action-primary)",fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{(o.engineer||"?").split(" ").slice(0,2).map(n=>n[0]).join("")}</span><span style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-primary)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{o.engineer||"Não definido"}{equipe.length>0&&<small style={{display:"block",color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-caption)"}}>{equipe.length} na equipe</small>}</span></div>
-          <div onClick={e=>e.stopPropagation()} style={{display:"flex",justifyContent:"flex-end",gap:"var(--arcd-space-half)"}}>{canEditProject(currentUser,o.id)&&<Btn v="secondary" size="sm" iconOnly onClick={()=>{setForm({...o,areaM2:String(o.areaM2||""),diaVenc1:String(o.diaVenc1||DIA_VENC_1_PADRAO),diaVenc2:String(o.diaVenc2||DIA_VENC_2_PADRAO)});setModal(true);}} title="Editar obra" ariaLabel="Editar obra"><Ic n="edit" s={13}/></Btn>}{ehAdmin&&<Btn v="destructive" size="sm" iconOnly onClick={()=>remove(o.id)} title="Excluir obra" ariaLabel="Excluir obra"><Ic n="trash" s={13}/></Btn>}</div>
-        </div>;})}
-        {!list.length&&<div style={{textAlign:"center",padding:"var(--arcd-space-8)",color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-body)"}}>Nenhuma obra encontrada.</div>}
-      </div>}
-
-      {false&&!isDesktop&&<div hidden aria-hidden="true">
-      {list.map(o => {
-        const count = data.employees.filter(e => e.active !== false && e.obra === o.id).length;
-        const st = statusMap[o.status] || statusMap.active;
-        const area = Number(o.areaM2 || 0);
-        const fase = fases.find(f=>f.id===o.faseId);
-        const prazo = prazoObra(o);
-        return (
-          <div key={o.id} className="lift-card" style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",overflow:"hidden",boxShadow:C.shCard,display:"flex",flexDirection:"column",minWidth:0}}>
-            <StandardButton variant="secondary" onClick={()=>onAbrirObra?.(o.id)} className="works-card-cover">
-              {!o.capaUrl&&<span style={{position:"absolute",right:16,top:5,fontFamily:"var(--arcd-font-sans)",fontSize:"var(--arcd-type-page-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"color-mix(in srgb, var(--arcd-text-inverse) 8%, transparent)",lineHeight:"var(--arcd-line-height-normal)"}}>{(o.name||"O").charAt(0)}</span>}
-              <div style={{position:"absolute",inset:0,padding:"var(--arcd-space-3)",display:"flex",flexDirection:"column",justifyContent:"space-between"}}>
-                <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-1)"}}><span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",letterSpacing:"var(--arcd-letter-spacing-body)",textTransform:"uppercase",background:"color-mix(in srgb, var(--arcd-text-inverse) 92%, transparent)",color:st.c,borderRadius:"var(--arcd-radius-pill)",padding:"var(--arcd-space-1) var(--arcd-space-2)"}}>{st.l}</span>{fase&&<span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"color-mix(in srgb, var(--arcd-text-inverse) 85%, transparent)"}}>{fase.nome}</span>}</div>
-                <div><h2 className="brk" style={{fontFamily:FONT_DISPLAY,fontSize:"var(--arcd-type-section-title)",fontWeight:"var(--arcd-font-weight-semibold)",lineHeight:"var(--arcd-line-height-normal)",color:"var(--arcd-text-inverse)"}}>{o.name}</h2>{o.cliente&&<p style={{fontSize:"var(--arcd-type-label)",color:"color-mix(in srgb, var(--arcd-text-inverse) 82%, transparent)",marginTop:"var(--arcd-space-half)"}}>{o.cliente}</p>}</div>
-              </div>
-            </StandardButton>
-            <div style={{padding:"var(--arcd-space-3)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)",flex:1}}>
-              <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:"var(--arcd-space-2)"}}>{[["Contrato",Number(o.contractValue)>0?fmtCompact(o.contractValue):"-"],["Área",area>0?`${area.toLocaleString("pt-BR")} m²`:"-"],["Equipe",`${count}`]].map(([l,v])=><div key={l} style={{background:"var(--arcd-surface-muted)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-1)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)"}}>{l}</p><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-half)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{v}</p></div>)}</div>
-              <div style={{minHeight:37}}>{o.address&&<p className="brk" style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)",lineHeight:"var(--arcd-line-height-normal)"}}>{o.address}</p>}{o.engineer&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Responsável · <b style={{color:"var(--arcd-text-primary)"}}>{o.engineer}</b></p>}{prazo&&<p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:prazo.cor,marginTop:"var(--arcd-space-half)"}}>{prazo.rotulo}</p>}</div>
-              <div style={{display:"grid",gridTemplateColumns:ehAdmin&&o.oneDriveUrl?"1fr 1fr":"1fr",gap:"var(--arcd-space-1)",marginTop:"auto"}}><Btn size="sm" onClick={()=>onAbrirObra?.(o.id)}>Abrir painel →</Btn>{ehAdmin&&o.oneDriveUrl&&<Btn size="sm" v="secondary" onClick={()=>abrirOneDrive(o.oneDriveUrl)}><Ic n="folder"/> Arquivos</Btn>}</div>
-              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)",paddingTop:"var(--arcd-space-2)"}}><span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{CONTRACT_LABELS[o.contractType]||"Contrato"}</span><div style={{display:"flex",gap:"var(--arcd-space-half)"}}>{canEditProject(currentUser,o.id)&&<Btn v="secondary" size="sm" iconOnly onClick={()=>{setForm({...o,areaM2:String(o.areaM2||""),diaVenc1:String(o.diaVenc1||DIA_VENC_1_PADRAO),diaVenc2:String(o.diaVenc2||DIA_VENC_2_PADRAO)});setModal(true);}} title="Editar obra" ariaLabel="Editar obra"><Ic n="edit" s={14}/></Btn>}{ehAdmin&&<Btn v="destructive" size="sm" iconOnly onClick={()=>remove(o.id)} title="Excluir obra" ariaLabel="Excluir obra"><Ic n="trash" s={14}/></Btn>}</div></div>
-            </div>
-          </div>
-        );
-      })}
-      {!list.length&&<div style={{gridColumn:"1/-1",textAlign:"center",padding:"var(--arcd-space-8)",border:"var(--arcd-border-width) dashed var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)"}}><Ic n="building" s={25} color={C.muted}/><p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-2)"}}>Nenhuma obra encontrada.</p></div>}
-      </div>}
       </>}
 
       {/* Modal: nova fase / editar fase */}
@@ -858,8 +809,8 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
             <div>
               <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginBottom:"var(--arcd-space-1)"}}>Cor</p>
               <div style={{display:"flex",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}>
-                {CORES_FASE.map(c=>(
-                  <StandardButton variant="secondary" type="button" key={c} aria-label={`Usar cor ${c}`} aria-pressed={faseCor===c} title={`Cor ${c}`} onClick={()=>setFaseCor(c)} size="icon"/>
+                {CORES_FASE.map((c,i)=>(
+                  <ColorSwatch key={c} color={c} label={NOMES_COR[i]} selected={faseCor===c} onClick={()=>setFaseCor(c)}/>
                 ))}
               </div>
             </div>

@@ -11,6 +11,7 @@ import {HelpButton} from "../../../features/help/HelpButton.jsx";
 import {costControlStages} from "../../financeiro/cost-control.js";
 import {amendmentWarnings} from "../contract-amendments.js";
 import { useState } from "react";
+import { pedirMotivo } from "../../../design-system/confirmacao.js";
 import { Btn, Inp, Modal } from "../../../legacy/ui.jsx";
 import { C } from "../../../legacy/palette.js";
 import { fmt, fmtDateFull, uid } from "../../../legacy/format.js";
@@ -64,8 +65,9 @@ export function AditivosContrato({ obra, data={}, currentUser, dispatchCommand, 
   };
 
   const cancelar = async item => {
-    const motivo = window.prompt("Motivo do cancelamento do aditivo:");
-    if (motivo === null) return;
+    const motivo = await pedirMotivo({ title:`Cancelar o aditivo ${item.numero}?`, confirmLabel:"Cancelar aditivo",
+      description:`${item.descricao} · ${fmt(item.valor)} · ${obra.name}. ${item.status === AMENDMENT_STATUS.APPROVED ? "O valor e o prazo dele saem do contrato vigente." : "O contrato vigente não muda."} O registro fica no histórico.` });
+    if (!motivo) return;
     await enviar({ type:OPERATIONAL_COMMAND.CONTRACT_AMENDMENT_CANCELLED, payload:{ obraId:obra.id, amendmentId:item.id, expectedVersion:item.version, reason:motivo } }, "Aditivo cancelado.");
   };
 
@@ -79,7 +81,7 @@ export function AditivosContrato({ obra, data={}, currentUser, dispatchCommand, 
       {podeRegistrar && <Btn v="secondary" size="sm" onClick={() => setForm({ id:uid(), descricao:"", justificativa:"", valor:"", prazoDias:"" })}>Nova mudança ou aditivo</Btn>}
     </div>
     {notice&&<p role="status">{notice}</p>}
-    <p style={{color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-label)"}}>Contrato e custo são valores diferentes. Informe apenas o custo que ainda falta incorrer. Se já estiver na previsão da etapa, escolha Já incluído. Pendências geram avisos e permitem continuar.</p>
+    <p style={{color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-label)"}}>O aditivo muda o valor do contrato; o custo entra à parte. Informe só o custo que ainda falta gastar.</p>
     <ForecastDuplicationWarnings warnings={duplicationWarnings}/>
     {aditivos.length === 0 && <p style={{ fontSize:"var(--arcd-type-label)", color:"var(--arcd-text-secondary)" }}>Nenhum aditivo registrado. Mudança de escopo, valor ou prazo pedida pelo cliente entra aqui.</p>}
     {aditivos.map(item => <div key={item.id} style={{ display:"flex", justifyContent:"space-between", gap:"var(--arcd-space-2)", flexWrap:"wrap", borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)", paddingTop:"var(--arcd-space-2)" }}>
@@ -92,7 +94,7 @@ export function AditivosContrato({ obra, data={}, currentUser, dispatchCommand, 
       <div style={{ display:"flex", gap:"var(--arcd-space-1)",flexWrap:"wrap" }}>
         {podeRegistrar && item.status!==AMENDMENT_STATUS.PROPOSED&&<Btn v="secondary" size="sm" onClick={()=>setForm({...item,operationalOnly:true})}>Atualizar acompanhamento</Btn>}
         {item.status === AMENDMENT_STATUS.PROPOSED && podeRegistrar && <Btn v="secondary" size="sm" onClick={() => setForm({ ...item, valor:String(item.valor), prazoDias:String(item.prazoDias || "") })}>Editar</Btn>}
-        {item.status === AMENDMENT_STATUS.PROPOSED && podeDecidir && <Btn size="sm" onClick={() => setDecisao({ item, decision:AMENDMENT_STATUS.APPROVED, evidencia:"" })}>Registrar decisão</Btn>}
+        {item.status === AMENDMENT_STATUS.PROPOSED && podeDecidir && <Btn v="secondary" size="sm" onClick={() => setDecisao({ item, decision:AMENDMENT_STATUS.APPROVED, evidencia:"" })}>Registrar decisão</Btn>}
         {item.status !== AMENDMENT_STATUS.CANCELLED && podeCancelar && <Btn v="secondary" size="sm" onClick={() => cancelar(item)}>Cancelar</Btn>}
       </div>
     </div>)}

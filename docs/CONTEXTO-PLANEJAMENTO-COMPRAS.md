@@ -10,7 +10,7 @@ Atalhos entre módulos levam a obra e, quando disponível, a competência de ori
 
 O estado de apresentação fica em memória, separado dos dados operacionais. Recarregar ou encerrar a sessão não promete recuperar esses filtros. A troca de usuário limpa o contexto. Formulários financeiros e comandos pendentes não são gravados por esse mecanismo.
 
-Implementação: `src/features/workflow/workspace-session.jsx`, contexto de workflow e navegação central em `src/LegacyApp.jsx`.
+Implementação: `src/navigation/workspace-session.jsx`, contexto de workflow e navegação central em `src/LegacyApp.jsx`.
 
 ## Próxima ação perto do registro
 

@@ -67,7 +67,7 @@ async function enter(page,{withoutBudget=false,withCommitments=false,withStock=f
 
 async function bankArea(page,app){
  await expect(page.getByRole('button',{name:'Ajuda',exact:true})).toBeVisible();
- if(!await page.getByRole('heading',{name:'Conciliação Bancária',exact:true}).isVisible())await app.open('Conciliação');
+ if(!await page.getByRole('heading',{name:'Conciliação bancária',exact:true}).isVisible())await app.open('Conciliação');
  const support=page.locator('.reconciliation-support');if(await support.getAttribute('open')===null)await support.locator('summary').click();
  if(page.viewportSize().width<768)await support.getByRole('combobox').selectOption('extratos');
  else await support.getByRole('button',{name:/^Extratos/}).click();

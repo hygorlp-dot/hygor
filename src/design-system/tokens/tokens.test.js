@@ -17,7 +17,6 @@ describe("tokens do design system ARCD", () => {
     expect(source).toContain('"../themes/marcell.css"');
     expect(source).toContain('"./print.css"');
     expect(source).toContain('"./touch.css"');
-    expect(source).toContain('"./safe-area.css"');
     expect(source).toContain('"./viewport.css"');
   });
 

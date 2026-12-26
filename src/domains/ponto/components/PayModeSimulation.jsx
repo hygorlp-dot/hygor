@@ -1,3 +1,5 @@
+import {UI_TEXT} from '../../../design-system/copy.js';
+import {confirmar} from '../../../design-system/confirmacao.js';
 import { contar } from "../../../design-system/copy.js";
 import {ChoiceControl} from '../../../design-system/primitives/ChoiceControl.jsx';
 import {useState} from "react";
@@ -28,9 +30,9 @@ export function PayModeSimulation({data,currentUser,dispatchCommand,showToast,ye
   const regimeRate=employerChargesRate({...regime,competence});
   const summary=summarizePayModeSimulation(rows);
   const dirtyIds=regimeEdit?employees.map(e=>e.id):Object.keys(edits);
-  const discard=()=>!dirtyIds.length||window.confirm("Descartar a simulação não salva?");
+  const discard=async()=>!dirtyIds.length||await confirmar(UI_TEXT.discardEdits);
   const change=(employee,key,value)=>{setEdits(all=>({...all,[employee.id]:{...(all[employee.id]||baseSim(employee)),[key]:value}}));setStatus("Simulação não salva");};
-  const changePeriod=value=>{if(!/^\d{4}-\d{2}$/.test(value)||!discard())return;setCompetence(value);setEdits({});setRegimeEdit(null);setSelected("");setStatus("");};
+  const changePeriod=async value=>{if(!/^\d{4}-\d{2}$/.test(value)||!await discard())return;setCompetence(value);setEdits({});setRegimeEdit(null);setSelected("");setStatus("");};
   const changeRegime=(key,value)=>{setRegimeEdit({...regime,[key]:value});setStatus("Simulação não salva");};
   const save=async()=>{setSaving(true);setStatus("Salvando…");let done=0;try{
     for(const id of dirtyIds){
@@ -44,7 +46,7 @@ export function PayModeSimulation({data,currentUser,dispatchCommand,showToast,ye
   const number=(key,label)=><Inp key={key} label={label} type="number" value={String(current.sim[key]??"")} onChange={v=>change(current.employee,key,v)}/>;
   const cell=scenario=>scenario.errors.length?<td colSpan={2}>Informar dados</td>:<><td>{fmt(scenario.net)}</td><td>{fmt(scenario.cost)}{scenario.costComplete===false&&<small>sem encargos patronais</small>}</td></>;
   return <section className="clt-payslips" aria-label="Simulação CLT ou diária"><header><h3>Simular o mês: CLT ou diária</h3><p>Escolha, para cada funcionário, como o mês seria pago e compare o líquido e o custo da empresa. É só uma simulação: não muda o cadastro, a folha, os holerites nem o DRE.</p></header>
-    <div className="clt-grid"><Inp label="Competência da simulação" type="month" value={competence} onChange={changePeriod}/><Sel label="Obra da simulação" value={obra} onChange={v=>{if(!discard())return;setObra(v);setEdits({});setRegimeEdit(null);setSelected("");}} options={[{v:"all",l:"Todas as obras"},...data.obras.map(o=>({v:o.id,l:o.name}))]}/></div>
+    <div className="clt-grid"><Inp label="Competência da simulação" type="month" value={competence} onChange={changePeriod}/><Sel label="Obra da simulação" value={obra} onChange={async v=>{if(!await discard())return;setObra(v);setEdits({});setRegimeEdit(null);setSelected("");}} options={[{v:"all",l:"Todas as obras"},...data.obras.map(o=>({v:o.id,l:o.name}))]}/></div>
     <fieldset disabled={!canEdit||saving}><legend>Regime tributário da empresa</legend>
       <div className="clt-grid"><Sel label="Regime tributário" value={regime.regime} onChange={v=>changeRegime("regime",v)} options={Object.entries(EMPLOYER_REGIMES).map(([v,r])=>({v,l:r.label}))}/>
         {EMPLOYER_REGIMES[regime.regime]?.rat&&<><Sel label="RAT da atividade (%)" value={String(regime.rat)} onChange={v=>changeRegime("rat",v)} options={[{v:"1",l:"1% · risco leve"},{v:"2",l:"2% · risco médio"},{v:"3",l:"3% · risco grave"}]}/><Inp label="FAP da empresa" type="number" value={String(regime.fap??"")} onChange={v=>changeRegime("fap",v)}/></>}
@@ -74,6 +76,6 @@ export function PayModeSimulation({data,currentUser,dispatchCommand,showToast,ye
       {[...current.result.daily.errors.map(e=>`Diária: ${e}`),...current.result.clt.errors.map(e=>`CLT: ${e}`)].length>0&&<div className="clt-issues" role="status">{[...current.result.daily.errors.map(e=>`Diária: ${e}`),...current.result.clt.errors.map(e=>`CLT: ${e}`)].map(error=><p key={error}>{error}</p>)}</div>}</>}
     <p>CLT considera mês integral sem faltas, horas extras ou adiantamentos, com provisões de 13º, férias + 1/3, FGTS dessas verbas e multa de 40% como no módulo de provisões. Para aplicar uma modalidade de verdade, altere o cadastro do funcionário com a data de vigência.</p>
     <p>A escolha por diária é uma forma de calcular a simulação e não afasta eventual vínculo ou obrigação trabalhista. Na CPRB de 2025 a 2027, a CPP reonerada é excluída da provisão de 13º; a contribuição sobre receita permanece fora deste comparativo.</p>
-    <div className="clt-actions"><span role="status">{status}</span><Btn v="secondary" disabled={!canEdit||saving||!dirtyIds.length} onClick={()=>{if(window.confirm("Descartar as alterações desta simulação?")){setEdits({});setRegimeEdit(null);setStatus("");}}}>Descartar</Btn><Btn disabled={!canEdit||saving||!dirtyIds.length} onClick={save}>{saving?"Salvando…":`Salvar simulação${dirtyIds.length?` (${dirtyIds.length})`:""}`}</Btn></div>
+    <div className="clt-actions"><span role="status">{status}</span><Btn v="secondary" disabled={!canEdit||saving||!dirtyIds.length} onClick={async()=>{if(await discard()){setEdits({});setRegimeEdit(null);setStatus("");}}}>Descartar</Btn><Btn disabled={!canEdit||saving||!dirtyIds.length} onClick={save}>{saving?"Salvando…":`Salvar simulação${dirtyIds.length?` (${dirtyIds.length})`:""}`}</Btn></div>
   </section>;
 }

@@ -82,7 +82,7 @@
     font-weight: var(--arcd-font-weight-regular);
   }
   [data-theme] .arcd-main .equipment-calendar thead .equipment-calendar__equipment { z-index: 3; }
-  .equipment-calendar__name { display: block; overflow: hidden; color: var(--arcd-text-primary); font-size: var(--arcd-type-label); font-weight: var(--arcd-font-weight-semibold); text-overflow: ellipsis; white-space: nowrap; }
+  .equipment-calendar__name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--arcd-text-primary); font-size: var(--arcd-type-label); font-weight: var(--arcd-font-weight-semibold); white-space: normal; }
   .equipment-calendar__owner { display: block; color: var(--arcd-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .equipment-calendar__owner [data-tone="danger"] { color: var(--arcd-danger-text); }
 

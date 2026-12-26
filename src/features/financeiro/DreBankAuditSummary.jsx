@@ -5,7 +5,7 @@ import { Input } from "../../design-system/primitives/Input.jsx";
 import { Textarea } from "../../design-system/primitives/Textarea.jsx";
 import { reabrirFechamentoFinanceiro } from "../../api.js";
 import { useWorkflow } from "../workflow/WorkflowNavigation.jsx";
-import { useWorkspaceState } from "../workflow/workspace-session.jsx";
+import { useWorkspaceState } from "../../navigation/workspace-session.jsx";
 
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const money = cents => currency.format(cents === 0 ? 0 : cents / 100);

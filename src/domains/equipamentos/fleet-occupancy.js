@@ -26,7 +26,7 @@ export function fleetAvailabilityBadge(equipment = {}, availability) {
   if (livre > 0) return { label: `Parcial: ${contar(livre, "livre", "livres")} de ${total}`, tone: "info", state: "partial" };
   const reason = availability?.locado ? "Locado" : availability?.reservado ? "Reservado"
     : availability?.manutencao ? "Em manutenção" : "Bloqueado";
-  return { label: total > 1 ? `${reason}: nenhuma livre` : reason, tone: reason === "Bloqueado" ? "danger" : reason === "Em manutenção" ? "warning" : "info", state: "busy" };
+  return { label: total > 1 ? `${reason}: nenhuma livre` : reason, tone: reason === "Bloqueado" ? "danger" : reason === "Em manutenção" ? "warning" : "neutral", state: "busy" };
 }
 
 /**

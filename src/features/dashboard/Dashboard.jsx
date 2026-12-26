@@ -3,6 +3,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { buscarResumoDiario } from "../../api";
 import { Button } from "../../components/ui/button";
 import { contar } from "../../design-system/copy.js";
+import { ErrorState } from "../../design-system/patterns/FeedbackState.jsx";
 import { FilterBar } from "../../design-system/patterns/FilterBar.jsx";
 import { PageHeader } from "../../design-system/patterns/PageHeader.jsx";
 import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
@@ -23,7 +24,7 @@ import { usePendenciasPainel, usePlacarObras } from "./painel-dados.js";
 import "./dashboard.css";
 import { useWorkflow } from "../workflow/WorkflowNavigation.jsx";
 import { setWorkContextObra } from "../workflow/work-context.js";
-import { useWorkspaceState } from "../workflow/workspace-session.jsx";
+import { useWorkspaceState } from "../../navigation/workspace-session.jsx";
 import { useBreakpoint } from "../../hooks/useBreakpoint";
 import { fmt, fullMonth, pct1, today } from "../../legacy/format.js";
 import { C, TYPO, semanticToneFromLegacyColor } from "../../legacy/palette.js";
@@ -79,7 +80,7 @@ function DashboardTechHero({currentUser,ultimaSync,onBuscar,onAtualizar,buscaObr
     description={<>{saudacao}, {nome}. <time dateTime={today()}>{agora.toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long"})}</time></>}
     secondaryActions={<>{buscaObras&&<Button type="button" variant="secondary" onClick={()=>document.getElementById(WORK_SCORE_SEARCH_ID)?.focus()}>Buscar obra no placar</Button>}
     {onBuscar&&<Button variant="outline" size="icon" aria-label="Buscar no sistema" onClick={onBuscar}><Search/></Button>}
-    {onAtualizar&&<Button variant="outline" size="icon" aria-label="Atualizar" onClick={onAtualizar}><RefreshCw/></Button>}</>}>
+    {onAtualizar&&<Button variant="outline" onClick={onAtualizar}><RefreshCw/> Atualizar</Button>}</>}>
     <div className="dashboard-context"><span role="status">{syncLabel}</span>
       {clima&&<span>Caruaru: {clima.temperatura} °C · vento {clima.vento} km/h</span>}
     </div>
@@ -200,15 +201,14 @@ export function Dashboard({ data, update, showToast, onTab, onAbrirObra, ultimaS
   // Resumo diário (clima + notícias do setor): carrega uma vez por sessão de
   // dashboard, cacheado 15min no servidor — não precisa refazer a cada render.
   const [resumoDiario,setResumoDiario]=useState({carregando:true,clima:null,noticias:[],noticiasCbicPe:[],cub:null});
+  const [buscasResumo,setBuscasResumo]=useState(0);
   useEffect(()=>{
     let ativo=true;
-    buscarResumoDiario().then(r=>{
-      if(!ativo)return;
-      if(r.ok)setResumoDiario({carregando:false,clima:r.clima||null,noticias:r.noticias||[],noticiasCbicPe:r.noticiasCbicPe||[],cub:r.cub||null});
-      else setResumoDiario({carregando:false,clima:null,noticias:[],noticiasCbicPe:[],cub:null});
+    buscarResumoDiario().catch(()=>null).then(r=>{
+      if(ativo)setResumoDiario({carregando:false,erro:!r?.ok,clima:r?.clima||null,noticias:r?.noticias||[],noticiasCbicPe:r?.noticiasCbicPe||[],cub:r?.cub||null});
     });
     return ()=>{ativo=false};
-  },[]);
+  },[buscasResumo]);
 
   const comercial=data.comercial||{};
   const leadsAtivos=(comercial.leads||[]).filter(l=>l.status!=="perdido"&&!['perdido','arquivado','transferido'].includes(l.etapa));
@@ -220,7 +220,7 @@ export function Dashboard({ data, update, showToast, onTab, onAbrirObra, ultimaS
   const superficie={background:C.card,border:`1px solid ${C.border}`,borderRadius:"var(--arcd-box-radius)",boxShadow:"none"};
 
   return <div className="anim dashboard-tech-motion dashboard-command-center" style={{position:"relative",display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)",paddingBottom:"var(--arcd-space-4)"}}>
-    <DashboardTechHero currentUser={currentUser} ultimaSync={ultimaSync} onBuscar={onBuscar} onAtualizar={onAtualizar} buscaObras={dashboardHasWorkSearch(data,currentUser,abasPermitidas)} clima={resumoDiario.clima} saveState={saveState}/>
+    <DashboardTechHero currentUser={currentUser} ultimaSync={ultimaSync} onBuscar={isDesktop?undefined:onBuscar /* no computador a busca já está no menu lateral */} onAtualizar={onAtualizar} buscaObras={dashboardHasWorkSearch(data,currentUser,abasPermitidas)} clima={resumoDiario.clima} saveState={saveState}/>
     <DashboardPendencias pendencias={pendencias} onOpen={item=>abrirPendenciaDashboard(onTab,item)} onOpenRecord={(item,registro)=>abrirPendenciaDashboard(onTab,item,registro)}/>
     <DashboardDailyOperation data={data} workId={currentUser?.obraId} diaryWorks={obrasDoDiarioNoDashboard(data,currentUser)} tabs={abasPermitidas} onTab={onTab}/>
     <DashboardWorkOverview data={data} currentUser={currentUser} hoje={hoje} onAbrirObra={onAbrirObra} tabs={abasPermitidas} placar={placar}/>
@@ -257,10 +257,11 @@ export function Dashboard({ data, update, showToast, onTab, onAbrirObra, ultimaS
     </section></details>
 
     <section style={{position:"relative",zIndex:1}}><Titulo>Ações rápidas</Titulo><div className="dashboard-quick-actions">{[
-      ["Nova compra","cart","cmp"],["Novo lead","user","com_leads"],["Lançar despesa","dollar","dre_emp"],["Abrir ponto","clock","ponto"],["Revisar medições","ruler","medicoes"],["Conferências","check","conferencia"],
+      ["Abrir Compras","cart","cmp"],["Abrir leads","user","com_leads"],["Abrir DRE empresa","dollar","dre_emp"],["Abrir ponto","clock","ponto"],["Revisar medições","ruler","medicoes"],["Abrir conferências","check","conferencia"],
     ].filter(([, ,tab])=>abasPermitidas.includes(tab)).map(([label,icon,tab])=><button key={label} onClick={()=>onTab(tab)} className="dashboard-quick-action" style={{minHeight:70,border:`var(--arcd-border-width) solid var(--arcd-border-default)`,background:"var(--arcd-surface-card)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3)",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"flex-start",justifyContent:"space-between",textAlign:"left",...TYPO.label}}><span style={{width:28,height:28,borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-surface-muted)",display:"grid",placeItems:"center",color:C.blue}}><Ic n={icon} s={13}/></span>{label}</button>)}</div></section>
     <CalendarioEmpresa data={data} update={update} showToast={showToast} currentUser={currentUser}/>
     <details className="workspace-disclosure"><summary>Mercado e índices da construção</summary>
+    {resumoDiario.erro&&<ErrorState headingLevel={3} title="Clima, notícias e índices não carregaram" description="O restante do painel não depende deles." action={<Button variant="secondary" onClick={()=>{setResumoDiario(r=>({...r,carregando:true,erro:false}));setBuscasResumo(n=>n+1);}}>Tentar de novo</Button>}/>}
     <section style={{position:"relative",zIndex:1,display:"grid",gridTemplateColumns:isDesktop?"1fr 1fr":"1fr",gap:"var(--arcd-space-3)"}}>
       <NoticiasSetor carregando={resumoDiario.carregando} noticias={resumoDiario.noticias}/>
       <NoticiasSetor carregando={resumoDiario.carregando} noticias={resumoDiario.noticiasCbicPe} titulo="CBIC Pernambuco" subtitulo="Sinduscon-PE e câmara regional"/>

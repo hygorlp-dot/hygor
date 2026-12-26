@@ -31,7 +31,7 @@ export default function BankAccountCleanup({scope,user,update,onClose,showToast}
       showToast('Conciliação e valores criados por ela apagados somente na cópia local.');onClose();
     }catch(e){setError(e.message);}finally{setBusy(false);}
   };
-  return <><Dialog open title="Apagar conciliação e valores" onOpenChange={open=>{if(!open)guard.requestClose();}}>
+  return <><Dialog open guardEdits={false} title="Apagar conciliação e valores" onOpenChange={open=>{if(!open)guard.requestClose();}}>
     <FormSection title={preview?.label||'Conferindo a conta'} description="Simulação local. A base publicada e os arquivos originais permanecem intactos.">
       {preview&&<>
         <p>{contar(preview.counts.statements,'extrato','extratos')}, {contar(preview.counts.transactions,'movimento','movimentos')} e {contar(preview.counts.generated,'valor criado','valores criados')} pela conciliação serão retirados desta cópia. O cadastro da conta permanece.</p>

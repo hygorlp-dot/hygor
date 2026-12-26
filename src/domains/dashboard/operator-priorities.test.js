@@ -72,7 +72,7 @@ describe("fila completa do administrador", () => {
     expect(byId.fiscal).toMatchObject({ quantidade: 1, severidade: 3 });
     expect(byId.medicoes).toMatchObject({ quantidade: 1, severidade: 3 });
     expect(byId["rh-ponto"]).toMatchObject({ quantidade: 1 });
-    expect(byId["rh-cadastro"]).toMatchObject({ quantidade: 1, detalhe: "1 sem PIX · 0 sem lotação" });
+    expect(byId["rh-cadastro"]).toMatchObject({ quantidade: 1, detalhe: "1 sem PIX · 1 sem diária" });
     expect(byId["comercial-atividades"]).toMatchObject({ quantidade: 1, severidade: 3 });
     expect(byId["comercial-leads"]).toMatchObject({ quantidade: 1, severidade: 2 });
   });

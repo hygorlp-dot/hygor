@@ -37,7 +37,7 @@ export function taskTransitionError(project, task, status, previousStatus = task
   if (previousStatus !== status) {
     const limit = Number(project.kanbanLimits?.[status] || 0);
     const count = (project.tasks || []).filter(item => item.id !== task.id && item.status === status).length;
-    if (limit && count >= limit) return `A coluna ${TASK_STATUSES[status]} atingiu o limite de ${limit} atividade(s).`;
+    if (limit && count >= limit) return `A coluna ${TASK_STATUSES[status]} atingiu o limite de ${limit} ${Number(limit) === 1 ? "atividade" : "atividades"}.`;
   }
   return "";
 }

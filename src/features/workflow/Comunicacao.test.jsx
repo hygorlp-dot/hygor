@@ -4,7 +4,10 @@ import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 
-vi.mock('../../api.js',async original=>({...(await original()),listarAjustesRanking:vi.fn(async()=>({ok:true,ajustes:[]}))}));
+vi.mock('../../api.js',async original=>({...(await original()),listarAjustesRanking:vi.fn(async()=>({ok:true,ajustes:[]})),adicionarAjusteRanking:vi.fn(),removerAjusteRanking:vi.fn(async()=>({ok:true}))}));
+const confirmar=vi.fn();
+vi.mock('../../design-system/confirmacao.js',async original=>({...await original(),confirmar:opcoes=>confirmar(opcoes)}));
+const api=await import('../../api.js');
 const {Comunicacao}=await import('./Comunicacao.jsx');
 const {WorkflowContext}=await import('./WorkflowNavigation.jsx');
 const {ABRIR_CHAT_EVENT}=await import('./chat-events.js');
@@ -34,4 +37,56 @@ it('abre na conversa, com as tarefas depois, um vazio só e o atalho para cadast
   expect(container.textContent).toContain('Nenhuma tarefa de conferência em aberto');
   await act(async()=>botao('Cadastrar engenheiro').click());
   expect(navigate).toHaveBeenCalledWith('admin_central',{},{action:'open-users'});
+});
+
+const engenheiro={id:'e1',nome:'Bia',role:'engenheiro'};
+const abrir=(data={},navigate=vi.fn())=>act(async()=>root.render(<WorkflowContext.Provider value={{navigate,intent:null,scopes:{},rememberScope:null,views:null,returnTo:null,goBack:null}}>
+  <Comunicacao data={{usuarios:[admin,engenheiro],obras:[],conferencias:[],...data}} currentUser={admin} showToast={vi.fn()}/></WorkflowContext.Provider>));
+
+it('engenheiro sem obra não aparece em dia, e a pendência leva à tela dela',async()=>{
+  const navigate=vi.fn();
+  await abrir({},navigate);
+  expect(container.textContent).toContain('Sem obra vinculada');
+  expect(container.textContent).not.toMatch(/Ponto em dia|Diário de obra em dia/);
+  await abrir({obras:[{id:'o1',name:'Obra',engineerId:'e1',status:'active'}]},navigate);
+  expect(container.textContent).not.toContain('Sem obra vinculada');
+  await act(async()=>botao('Diário de obra: abrir pendência').click());
+  expect(navigate).toHaveBeenCalledWith('rdo',{});
+});
+
+it('ranking avisa quando os ajustes não carregam e tenta de novo',async()=>{
+  api.listarAjustesRanking.mockResolvedValueOnce({ok:false});
+  await abrir();
+  await act(async()=>botao('Ranking').click());
+  expect(container.querySelector('[data-state="error"]').textContent).toContain('Os ajustes do ranking não carregaram');
+  await act(async()=>botao('Tentar de novo').click());
+  expect(container.querySelector('[data-state="error"]')).toBeNull();
+});
+
+it('remover ajuste diz pessoa, pontos e motivo, e só remove depois do sim',async()=>{
+  api.listarAjustesRanking.mockResolvedValue({ok:true,ajustes:[{id:'j1',userId:'e1',pontos:-5,motivo:'Atraso no diário'}]});
+  await abrir();
+  await act(async()=>botao('Ranking').click());
+  const remover=()=>act(async()=>container.querySelector('[aria-label="Remover ajuste de Bia"]').click());
+  confirmar.mockResolvedValueOnce(false);await remover();
+  expect(confirmar.mock.calls[0][0]).toMatchObject({title:'Remover o ajuste de Bia?',description:expect.stringContaining('-5 pontos · Atraso no diário')});
+  expect(api.removerAjusteRanking).not.toHaveBeenCalled();
+  confirmar.mockResolvedValueOnce(true);await remover();
+  expect(api.removerAjusteRanking).toHaveBeenCalledWith('j1');
+  api.listarAjustesRanking.mockResolvedValue({ok:true,ajustes:[]});
+});
+
+it('Salvar ajuste não grava duas vezes no clique duplo',async()=>{
+  let liberar;api.adicionarAjusteRanking.mockImplementation(()=>new Promise(resolve=>{liberar=resolve;}));
+  await abrir();
+  await act(async()=>botao('Ranking').click());
+  await act(async()=>[...container.querySelectorAll('button')].find(b=>b.textContent.includes('Ajustar')).click());
+  const dialogo=document.querySelector('[role="dialog"]');
+  const preencher=(campo,valor)=>act(async()=>{Object.getOwnPropertyDescriptor(Object.getPrototypeOf(campo),'value').set.call(campo,valor);campo.dispatchEvent(new Event('input',{bubbles:true}));});
+  await preencher(dialogo.querySelector('input'),'10');await preencher(dialogo.querySelector('textarea'),'Entregou no prazo');
+  const salvar=[...dialogo.querySelectorAll('button')].find(b=>b.textContent.includes('Salvar ajuste'));
+  await act(async()=>{salvar.click();salvar.click();});
+  expect(api.adicionarAjusteRanking).toHaveBeenCalledTimes(1);
+  expect(salvar.textContent).toContain('Salvando…');
+  await act(async()=>liberar({ok:true}));
 });

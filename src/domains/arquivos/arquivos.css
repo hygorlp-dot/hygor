@@ -29,7 +29,7 @@
 .work-files-layout { display:flex; align-items:flex-start; min-width:0; gap:var(--arcd-space-4); }
 .work-files-mobile-folder { display:none; }
 .work-files-sidebar { flex:0 0 230px; min-width:0; padding:var(--arcd-space-4); background:var(--arcd-surface-card); border:var(--arcd-border-width) solid var(--arcd-border-default); border-radius:var(--arcd-radius-md,8px); }
-.work-files-sidebar>button,.work-files-folder-branch>button { justify-content:flex-start; width:100%; height:auto; min-height:44px; white-space:normal; text-align:left; }
+.work-files .work-files-sidebar>button,.work-files .work-files-folder-branch>button { justify-content:flex-start; width:100%; height:auto; min-height:44px; white-space:normal; text-align:left; }
 .work-files-folder-branch { margin-left:var(--arcd-space-2); min-width:0; }
 .work-files-content { flex:1 1 0; min-width:0; }
 .work-files-breadcrumb { margin-bottom:var(--arcd-space-4); }

@@ -33,7 +33,7 @@ import {
 } from "../../data/brazilian-documents";
 import { enviarArquivoOneDrive } from "../../../api";
 import {LeadContracts} from '../contracts/LeadContracts.jsx';
-import {useWorkspaceState} from '../../../features/workflow/workspace-session.jsx';
+import {useWorkspaceState} from '../../../navigation/workspace-session.jsx';
 import {TaskDisclosure} from '../../../design-system/patterns/TaskDisclosure.jsx';
 import {ScopeNote} from '../../../design-system/patterns/ScopeNote.jsx';
 import {PipelineList} from './PipelineList.jsx';
@@ -42,10 +42,14 @@ import './commercial.css';
 import { TermoDica } from '../../../design-system/patterns/Termo.jsx';
 import {Select as FieldSelect} from '../../../design-system/primitives/Select.jsx';
 import {Input as FieldInput} from '../../../design-system/primitives/Input.jsx';
+import {RecordMore} from '../../../design-system/primitives/RecordMore.jsx';
+import {StatusBadge} from '../../../design-system/patterns/StatusBadge.jsx';
+import {confirmar} from '../../../design-system/confirmacao.js';
 import {FilterBar} from '../../../design-system/patterns/FilterBar.jsx';
 import {EmptyState} from '../../../design-system/patterns/FeedbackState.jsx';
 import {DEFINICOES,ETAPAS_FORA_DO_PAINEL,SEM_PROXIMA_ACAO,TEMPERATURAS,filtrarLeads,gruposDoPipeline,percentualComercial,periodosRelatorio,relatorioComercial,rotuloMes} from '../commercial-overview.js';
 
+const PROPOSTA_STATUS={rascunho:{label:"Rascunho",tone:"neutral"},enviada:{label:"Enviada",tone:"info"},visualizada:{label:"Visualizada",tone:"info"},negociacao:{label:"Em negociação",tone:"warning"},aceita:{label:"Aceita",tone:"success"},rejeitada:{label:"Rejeitada",tone:"danger"}};
 const ContractWorkspace=lazy(()=>import('../contracts/ContractWorkspace.jsx'));
 // Keep the header mounted while an editor opens, so its action can regain focus.
 // Dentro de Propostas e contratos e de Gestão comercial o título da página (h1)
@@ -91,17 +95,18 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
   const [negForm,setNegForm]=useState(null);const [contratoForm,setContratoForm]=useState(null);const [clienteForm,setClienteForm]=useState(null);const [parceiroForm,setParceiroForm]=useState(null);
   const [metaForm,setMetaForm]=useState(null);const [perdaForm,setPerdaForm]=useState(null);
   const [subindoDocumentoComercial,setSubindoDocumentoComercial]=useState(false);
-  const [ativandoContratoId,setAtivandoContratoId]=useState("");
   // Trava genérica contra duplo-clique para as gravações do módulo (mesmo
   // padrão de EquipamentosView.jsx: uma string identificando a ação em
   // andamento, checada nos botões via `salvandoComercial==="tag"` /
   // `disabled={!!salvandoComercial}`).
   const [salvandoComercial,setSalvandoComercial]=useState("");
-  // Modal de confirmação estilizado, substituindo window.confirm nativo
-  // (mesmo padrão de EquipamentosView.jsx: {titulo,mensagem,tom,confirmLabel,onConfirmar}).
-  const [confirmModal,setConfirmModal]=useState(null);
+  const [propFiltro,setPropFiltro]=useWorkspaceState('com_propostas','filtros',{busca:"",status:""});
+  const [leadErros,setLeadErros]=useState({});
   const [realEstateSection,setRealEstateSection]=useState("overview");
-  const setCom=(patch)=>update({...data,comercial:{...com,...patch}});
+  // Patch em função: recalcula sobre os dados vigentes, para gravar depois de uma pergunta na tela.
+  const setCom=patch=>update(typeof patch!=="function"?{...data,comercial:{...com,...patch}}:atual=>{
+    const vigente=migrateCommercial(atual.comercial||{});return {...atual,comercial:{...vigente,...patch(vigente)}};
+  });
   const persistirComercial=async(patch,{mensagem="",aoConfirmar}={})=>{
     const result=await setCom(patch);
     if(!result?.ok){
@@ -109,7 +114,8 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
       return false;
     }
     aoConfirmar?.();
-    if(mensagem)showToast(mensagem);
+    const texto=typeof mensagem==="function"?mensagem():mensagem;
+    if(texto)showToast(texto);
     return true;
   };
   const activeCommercialSection=view==="com_real_estate"?realEstateSection:(COM_ROUTE_SECTION[commercialView]||realEstateSection);
@@ -136,7 +142,7 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
   const vendasPorCliente=useMemo(()=>{const m=new Map();vendas.forEach(v=>{const l=m.get(v.clienteId);if(l)l.push(v);else m.set(v.clienteId,[v]);});return m;},[vendas]);
   const agora=Date.now();const mesAtual=today().slice(0,7);
   const alertas=useMemo(()=>{
-    const out=[];leadAtivos.forEach(l=>{if(!l.responsavelId||!l.proximaAtividadeEm)out.push({tipo:"lead",cor:C.red,texto:`${l.nome}: sem responsável ou próxima atividade`,leadId:l.id});if(comDias(l.etapaDesde)>=5)out.push({tipo:"parado",cor:C.orange,texto:`${l.nome}: ${comDias(l.etapaDesde)} dias em ${comEtapaLabel(l.etapa)}`,leadId:l.id});});
+    const out=[];leadAtivos.forEach(l=>{if(!l.responsavelId||!l.proximaAtividadeEm)out.push({tipo:"lead",cor:C.red,texto:`${l.nome}: ${l.responsavelId?"falta a próxima atividade":l.proximaAtividadeEm?"falta o responsável":"faltam responsável e próxima atividade"}`,leadId:l.id});if(comDias(l.etapaDesde)>=5)out.push({tipo:"parado",cor:C.orange,texto:`${l.nome}: ${comDias(l.etapaDesde)} dias em ${comEtapaLabel(l.etapa)}`,leadId:l.id});});
     atividades.filter(a=>a.status!=="concluida"&&a.dataHora&&new Date(a.dataHora).getTime()<agora).forEach(a=>out.push({tipo:"followup",cor:C.red,texto:`Follow-up vencido: ${a.titulo}`,leadId:a.leadId}));
     reunioes.filter(r=>r.status==="agendada"&&r.dataHora).forEach(r=>{const falta=new Date(r.dataHora).getTime()-agora;if(falta<0)out.push({tipo:"reuniao",cor:C.red,texto:`Reunião atrasada: ${leadBy(r.leadId)?.nome||"Lead"}`,leadId:r.leadId});else if(falta<=86400000)out.push({tipo:"reuniao",cor:C.blue,texto:`Reunião nas próximas 24h: ${leadBy(r.leadId)?.nome||"Lead"} · ${comDateTime(r.dataHora)}`,leadId:r.leadId});});
     propostas.filter(p=>["enviada","visualizada","negociacao"].includes(p.status)&&p.validade).forEach(p=>{const d=Math.ceil((new Date(`${p.validade}T23:59:00`).getTime()-agora)/86400000);if(d<=3)out.push({tipo:"proposta",cor:d<0?C.red:C.orange,texto:`Proposta ${p.numero} ${d<0?"vencida":`vence em ${contar(d,"dia","dias")}`}`,leadId:p.leadId});});
@@ -185,60 +191,45 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
   const executarSalvarLead=async f=>{
     const antigo=leads.find(l=>l.id===f.id),id=f.id||uid(),now=new Date().toISOString();const hist=[...(f.historico||[])];if(!antigo)hist.push({id:uid(),data:now,tipo:"criacao",texto:`Lead criado por ${currentUser?.nome||"usuário"}`});if(antigo&&antigo.etapa!==f.etapa)hist.push({id:uid(),data:now,tipo:"etapa",texto:`Etapa alterada de ${comEtapaLabel(antigo.etapa)} para ${comEtapaLabel(f.etapa)}`});
     const novo={...f,id,orcamentoEstimado:Number(f.orcamentoEstimado||0),probabilidade:Number(f.probabilidade||0),orcamentoDisponivel:Number(f.orcamentoDisponivel||0),areaTerreno:Number(f.areaTerreno||0),areaConstrucao:Number(f.areaConstrucao||0),pavimentos:Number(f.pavimentos||0),etapaDesde:antigo?.etapa===f.etapa?antigo.etapaDesde:now,createdAt:antigo?.createdAt||now,updatedAt:now,historico:hist,status:"ativo"};
-    let novasAt=atividades;if(!antigo)novasAt=[...atividades,{id:uid(),leadId:id,tipo:"primeiro_contato",titulo:f.proximaAtividade||"Primeiro contato",dataHora:f.proximaAtividadeEm,responsavelId:f.responsavelId,status:"pendente",observacoes:"Criada automaticamente",createdAt:now}];
+    const primeira={id:uid(),leadId:id,tipo:"primeiro_contato",titulo:f.proximaAtividade||"Primeiro contato",dataHora:f.proximaAtividadeEm,responsavelId:f.responsavelId,status:"pendente",observacoes:"Criada automaticamente",createdAt:now};
     setSalvandoComercial("lead");
     try{
-      await persistirComercial({leads:antigo?leads.map(l=>l.id===id?novo:l):[...leads,novo],atividades:novasAt},{mensagem:antigo?"Lead atualizado.":"Lead criado com tarefa de primeiro contato.",aoConfirmar:()=>setLeadForm(null)});
+      await persistirComercial(atual=>({leads:antigo?(atual.leads||[]).map(l=>l.id===id?novo:l):[...(atual.leads||[]),novo],...(antigo?{}:{atividades:[...(atual.atividades||[]),primeira]})}),{mensagem:antigo?"Lead atualizado.":"Lead criado com tarefa de primeiro contato.",aoConfirmar:()=>setLeadForm(null)});
     }finally{setSalvandoComercial("");}
   };
-  const salvarLead=()=>{
+  const salvarLead=async()=>{
     const f=leadForm;
-    if(!f?.nome.trim()){showToast("Informe o nome do lead.","error");return;}
-    if(!f.responsavelId||!f.proximaAtividadeEm){showToast("Todo lead ativo precisa de responsável e próxima atividade.","error");return;}
-    const duplicado=leads.find(l=>l.id!==f.id&&((f.email&&l.email?.toLowerCase()===f.email.toLowerCase())||(f.whatsapp&&l.whatsapp===f.whatsapp)));
-    if(duplicado){
-      setConfirmModal({
-        titulo:"Possível lead duplicado",
-        mensagem:`Já existe um lead parecido com estes dados de contato: "${duplicado.nome}". Deseja salvar mesmo assim?`,
-        confirmLabel:"Salvar mesmo assim",
-        onConfirmar:()=>executarSalvarLead(f),
-      });
+    const erros={nome:!f?.nome.trim()&&"Informe o nome do lead.",responsavelId:!f.responsavelId&&"Escolha quem acompanha o lead.",proximaAtividadeEm:!f.proximaAtividadeEm&&"Informe quando será a próxima atividade."};
+    setLeadErros(erros);
+    if(Object.values(erros).some(Boolean)){
+      setLeadAba("geral");
+      requestAnimationFrame(()=>document.querySelector('[role="dialog"] [aria-invalid="true"]')?.focus());
       return;
     }
-    executarSalvarLead(f);
+    const duplicado=leads.find(l=>l.id!==f.id&&((f.email&&l.email?.toLowerCase()===f.email.toLowerCase())||(f.whatsapp&&l.whatsapp===f.whatsapp)));
+    if(duplicado&&!await confirmar({title:`Salvar ${f.nome.trim()} mesmo assim?`,description:`O lead ${duplicado.nome} já usa o mesmo e-mail ou WhatsApp. Salvar cria outro registro para o mesmo contato.`,confirmLabel:"Salvar mesmo assim"}))return;
+    await executarSalvarLead(f);
   };
   const executarExcluirLead=async lead=>{
-    const result=archiveLeadForDeletion(com,{leadId:lead.id,actor:currentUser});
+    const excluir=base=>archiveLeadForDeletion(base,{leadId:lead.id,actor:currentUser});
+    const result=excluir(com);
     if(!result.ok){showToast(result.error||"Não foi possível excluir o lead.","error");return;}
-    const next=result.commercial;
     setSalvandoComercial(`lead-excluir-${lead.id}`);
     try{
-      await persistirComercial({
-        leads:next.leads,atividades:next.atividades,reunioes:next.reunioes,
-        opportunities:next.opportunities,stageEvents:next.stageEvents,
+      await persistirComercial(atual=>{
+        const {leads,atividades,reunioes,opportunities,stageEvents}=excluir(atual).commercial||atual;
+        return {leads,atividades,reunioes,opportunities,stageEvents};
       },{
         mensagem:"Lead excluído. O histórico e os vínculos foram preservados.",
         aoConfirmar:()=>setLeadForm(null),
       });
     }finally{setSalvandoComercial("");}
   };
-  const excluirLead=lead=>{
+  const excluirLead=async lead=>{
     if(!lead?.id)return;
-    const vinculados=[
-      propostas.filter(item=>item.leadId===lead.id).length,
-      contratos.filter(item=>item.leadId===lead.id).length,
-      reunioes.filter(item=>item.leadId===lead.id).length,
-    ].reduce((sum,value)=>sum+value,0);
-    const aviso=vinculados
-      ?` Existem ${contar(vinculados,"proposta","propostas")}, contrato(s) ou reunião(ões) vinculados; eles serão preservados para auditoria.`
-      :"";
-    setConfirmModal({
-      titulo:"Excluir lead?",
-      mensagem:`O lead "${lead.nome}" sairá das listas e do funil.${aviso}`,
-      tom:"danger",
-      confirmLabel:"Excluir lead",
-      onConfirmar:()=>executarExcluirLead(lead),
-    });
+    const vinculos=[[propostas,"proposta","propostas"],[contratos,"contrato","contratos"],[reunioes,"reunião","reuniões"]]
+      .map(([lista,um,varios])=>[lista.filter(item=>item.leadId===lead.id).length,um,varios]).filter(([n])=>n).map(v=>contar(...v));
+    if(await confirmar({title:`Excluir o lead ${lead.nome}?`,description:`Ele sai das listas e do Pipeline.${vinculos.length?` Continuam guardados no histórico: ${vinculos.join(", ")}.`:""}`,confirmLabel:"Excluir lead",tone:"danger"}))await executarExcluirLead(lead);
   };
   // Achado P2 da auditoria de 18/08/2026: gravava com setCom puro, sem checar
   // o resultado - arrastar um card no funil podia falhar em silêncio.
@@ -246,8 +237,10 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
   const moverLead=async(lead,etapa)=>{
     if(!lead||etapa===lead.etapa||salvandoComercial)return false;
     if(etapa==="perdido"){setPerdaForm({leadId:lead.id,motivo:"",concorrente:"",valorConcorrente:"",observacoes:"",reativacaoEm:""});return false;}
+    const aviso={arquivado:"Ele sai do quadro e da contagem de oportunidades ativas. O histórico fica guardado.",contratado:"O lead passa para a fase Cliente. Esta mudança não registra a venda, não cria a obra e não lança contas a receber."}[etapa];
+    if(aviso&&!await confirmar({title:etapa==="arquivado"?`Arquivar ${lead.nome}?`:`Marcar ${lead.nome} como contratado?`,description:aviso,confirmLabel:etapa==="arquivado"?"Arquivar":"Marcar como contratado"}))return false;
     const now=new Date().toISOString();
-    return persistirComercial({leads:leads.map(l=>l.id===lead.id?{...l,etapa,status:etapa==="arquivado"?"arquivado":etapa==="novo"?"ativo":l.status,etapaDesde:now,historico:[...(l.historico||[]),{id:uid(),data:now,tipo:"etapa",texto:`Movido para ${comEtapaLabel(etapa)} por ${currentUser?.nome||"usuário"}`}]}:l)});
+    return persistirComercial(atual=>({leads:(atual.leads||[]).map(l=>l.id===lead.id?{...l,etapa,status:etapa==="arquivado"?"arquivado":etapa==="novo"?"ativo":l.status,etapaDesde:now,historico:[...(l.historico||[]),{id:uid(),data:now,tipo:"etapa",texto:`Movido para ${comEtapaLabel(etapa)} por ${currentUser?.nome||"usuário"}`}]}:l)}));
   };
   const salvarPerda=async()=>{
     if(!perdaForm.motivo){showToast("Informe o motivo da perda.","error");return;}
@@ -309,7 +302,6 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
   };
 
   const propostaVazia=leadId=>{const l=leadBy(leadId);return{id:"",numero:`PROP-${String(propostas.length+1).padStart(4,"0")}`,versao:1,leadId:leadId||"",objeto:l?.servico||"",escopo:"",inclusos:"",exclusos:"",entregaveis:"",prazo:l?.prazoDesejado||"",valor:l?.orcamentoEstimado||"",formaPagamento:"",validade:"",responsabilidades:"",premissas:"",status:"rascunho",desconto:"",documentos:[],historico:[],negociacoes:[]};};
-  const contratoVazio=()=>({id:"",numero:`CONT-${String(contratos.length+1).padStart(4,"0")}`,leadId:"",propostaId:"",clienteId:"",contratante:"",objeto:"",escopo:"",valor:"",entrada:"",parcelas:"1",diaVencimento:"5",prazo:"",inicio:"",conclusao:"",responsabilidades:"",responsavelComercialId:currentUser?.id||"",responsavelTecnicoId:"",status:"elaboracao",assinaturaUrl:"",documentosRecebidos:false,entradaPaga:false,escopoValidado:false,documentos:[]});
   const salvarProposta=async f=>{
     if(!String(f.numero||"").trim()){showToast("Informe o número da proposta.","error");return;}
     if(f.status!=="rascunho"&&(!f.leadId||!f.objeto||!(Number(f.valor)>0))){showToast("Para avançar a proposta, informe lead, objeto e valor.","error");return;}
@@ -326,16 +318,24 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
   // já usado no resto do arquivo) para avisar o vendedor se a gravação falhar.
   const statusProposta=async(p,status)=>{
     if(["enviada","aceita"].includes(status)&&(!p.leadId||!p.objeto||!(Number(p.valor)>0))){showToast("Complete lead, objeto e valor antes de avançar a proposta.","error");return;}
-    const now=new Date().toISOString(),campo=status==="enviada"?"enviadoEm":status==="visualizada"?"visualizadoEm":status==="aceita"?"aceitoEm":status==="rejeitada"?"rejeitadoEm":"",l=leadBy(p.leadId),ja=contratos.find(k=>k.propostaId===p.id);
-    const contratoAuto=status==="aceita"&&!ja?{id:uid(),numero:`CONT-${String(contratos.length+1).padStart(4,"0")}`,leadId:p.leadId,propostaId:p.id,clienteId:"",contratante:l?.nome||"",contratada:data.config.companyName||"MARCELL OBRAS",objeto:p.objeto,escopo:p.escopo,valor:p.valor,entrada:0,parcelas:1,diaVencimento:5,prazo:p.prazo,inicio:"",conclusao:"",responsabilidades:p.responsabilidades,responsavelComercialId:l?.responsavelId||"",responsavelTecnicoId:"",status:"elaboracao",assinaturaUrl:"",documentosRecebidos:false,entradaPaga:false,escopoValidado:false,documentos:[],elaboradoEm:now}:null;
+    const semContrato=lista=>!(lista||[]).some(k=>k.propostaId===p.id);
+    if(status==="aceita"&&!await confirmar({title:`Aceitar a proposta ${p.numero}?`,confirmLabel:"Aceitar proposta",
+      description:`${leadBy(p.leadId)?.nome||"Cliente"} · ${fmt(p.valor)}. A proposta fica como aceita e o lead passa para Contrato em elaboração.${semContrato(contratos)?" Um contrato em elaboração é criado com estes dados.":""}`}))return;
+    const now=new Date().toISOString(),campo=status==="enviada"?"enviadoEm":status==="visualizada"?"visualizadoEm":status==="aceita"?"aceitoEm":status==="rejeitada"?"rejeitadoEm":"",l=leadBy(p.leadId);
+    const contratoAuto=status==="aceita"&&semContrato(contratos)?{id:uid(),leadId:p.leadId,propostaId:p.id,clienteId:"",contratante:l?.nome||"",contratada:data.config.companyName||"MARCELL OBRAS",objeto:p.objeto,escopo:p.escopo,valor:p.valor,entrada:0,parcelas:1,diaVencimento:5,prazo:p.prazo,inicio:"",conclusao:"",responsabilidades:p.responsabilidades,responsavelComercialId:l?.responsavelId||"",responsavelTecnicoId:"",status:"elaboracao",assinaturaUrl:"",documentosRecebidos:false,entradaPaga:false,escopoValidado:false,documentos:[],elaboradoEm:now}:null;
     setSalvandoComercial(`proposta-status-${p.id}`);
     try{
-      await persistirComercial({
-        propostas:propostas.map(x=>x.id===p.id?{...x,status,...(campo?{[campo]:now}:{}),historico:[...(x.historico||[]),{id:uid(),data:now,tipo:"status",texto:`Status: ${status}`}]}:x),
-        leads:leads.map(x=>x.id===p.leadId?{...x,etapa:status==="enviada"?"proposta_enviada":status==="aceita"?"contrato_elaboracao":status==="negociacao"?"negociacao":x.etapa,etapaDesde:now}:x),
-        ...(contratoAuto?{contratos:[...contratos,contratoAuto]}:{}),
-      },{
-        mensagem:contratoAuto?"Proposta aceita e contrato gerado automaticamente.":"",
+      let mudou=false;
+      await persistirComercial(atual=>{const vigente=(atual.propostas||[]).find(x=>x.id===p.id);
+        // O contrato nasce com o valor mostrado na pergunta; se ele mudou, a pessoa confere antes.
+        if(status==="aceita"&&(!vigente||vigente.valor!==p.valor||vigente.status!==p.status)){mudou=true;return {};}
+        return {
+        propostas:(atual.propostas||[]).map(x=>x.id===p.id?{...x,status,...(campo?{[campo]:now}:{}),historico:[...(x.historico||[]),{id:uid(),data:now,tipo:"status",texto:`Status: ${status}`}]}:x),
+        leads:(atual.leads||[]).map(x=>x.id===p.leadId?{...x,etapa:status==="enviada"?"proposta_enviada":status==="aceita"?"contrato_elaboracao":status==="negociacao"?"negociacao":x.etapa,etapaDesde:now}:x),
+        ...(contratoAuto&&semContrato(atual.contratos)?{contratos:[...(atual.contratos||[]),{...contratoAuto,numero:`CONT-${String((atual.contratos||[]).length+1).padStart(4,"0")}`}]}:{}),
+      };},{
+        aoConfirmar:()=>{if(mudou)showToast("A proposta mudou enquanto você confirmava. Confira os dados e aceite de novo.","error");},
+        mensagem:()=>mudou?"":contratoAuto?"Proposta aceita. O contrato em elaboração está em Contratos.":`Proposta ${p.numero}: ${PROPOSTA_STATUS[status].label.toLowerCase()}.`,
       });
     }finally{setSalvandoComercial("");}
   };
@@ -350,23 +350,12 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
       await persistirComercial({propostas:propostas.map(x=>x.id===p.id?{...x,status:"negociacao",negociacoes:[...(x.negociacoes||[]),n],valor:n.valorNegociado||x.valor}:x),leads:leads.map(l=>l.id===p.leadId?{...l,etapa:"negociacao",etapaDesde:new Date().toISOString()}:l)},{mensagem:"Negociação salva.",aoConfirmar:()=>setNegForm(null)});
     }finally{setSalvandoComercial("");}
   };
-  const criarContrato=p=>{
+  const criarContrato=async p=>{
     const existente=contratos.find(k=>k.propostaId===p.id);
     if(existente){setContratoForm({...existente});return;}
-    const abrirFormularioContrato=()=>{
-      const l=leadBy(p.leadId);
-      setContratoForm({id:"",numero:`CONT-${String(contratos.length+1).padStart(4,"0")}`,leadId:p.leadId,propostaId:p.id,clienteId:"",contratante:l?.nome||"",objeto:p.objeto,escopo:p.escopo,valor:p.valor,entrada:"",parcelas:"1",diaVencimento:"5",prazo:p.prazo,inicio:"",conclusao:"",responsabilidades:p.responsabilidades,responsavelComercialId:l?.responsavelId||"",responsavelTecnicoId:"",status:"elaboracao",assinaturaUrl:"",documentosRecebidos:false,entradaPaga:false,escopoValidado:false,documentos:[]});
-    };
-    if(p.status!=="aceita"){
-      setConfirmModal({
-        titulo:"Proposta ainda não aceita",
-        mensagem:"A proposta ainda não está aceita. Criar contrato mesmo assim?",
-        confirmLabel:"Criar contrato mesmo assim",
-        onConfirmar:abrirFormularioContrato,
-      });
-      return;
-    }
-    abrirFormularioContrato();
+    if(p.status!=="aceita"&&!await confirmar({title:`Criar contrato da proposta ${p.numero}?`,description:"A proposta ainda não foi aceita.",confirmLabel:"Criar contrato"}))return;
+    const l=leadBy(p.leadId);
+    setContratoForm({id:"",numero:`CONT-${String(contratos.length+1).padStart(4,"0")}`,leadId:p.leadId,propostaId:p.id,clienteId:"",contratante:l?.nome||"",objeto:p.objeto,escopo:p.escopo,valor:p.valor,entrada:"",parcelas:"1",diaVencimento:"5",prazo:p.prazo,inicio:"",conclusao:"",responsabilidades:p.responsabilidades,responsavelComercialId:l?.responsavelId||"",responsavelTecnicoId:"",status:"elaboracao",assinaturaUrl:"",documentosRecebidos:false,entradaPaga:false,escopoValidado:false,documentos:[]});
   };
   const salvarContrato=async f=>{
     if(!String(f.numero||"").trim()){showToast("Informe o número do contrato.","error");return;}
@@ -375,65 +364,6 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
     try{
       await persistirComercial({contratos:f.id?contratos.map(x=>x.id===f.id?k:x):[...contratos,k],leads:leads.map(l=>l.id===k.leadId?{...l,etapa:k.status==="enviado"?"contrato_enviado":"contrato_elaboracao",etapaDesde:new Date().toISOString()}:l)},{mensagem:"Contrato salvo como rascunho.",aoConfirmar:()=>setContratoForm(null)});
     }finally{setSalvandoComercial("");}
-  };
-  // Achado P1 da auditoria de 18/08/2026: os botões "ENVIAR" e "REGISTRAR
-  // ASSINATURA" do card de contrato gravavam com setCom puro, sem checar o
-  // resultado. Extraídas para funções nomeadas usando persistirComercial
-  // (mesmo padrão do resto do arquivo) + trava contra duplo-clique.
-  const enviarContrato=async k=>{
-    if(!k.leadId||!k.contratante||!(Number(k.valor)>0)){showToast("Complete lead, contratante e valor antes de enviar.","error");return;}
-    setSalvandoComercial(`contrato-enviar-${k.id}`);
-    try{
-      await persistirComercial({contratos:contratos.map(x=>x.id===k.id?{...x,status:"enviado",enviadoEm:new Date().toISOString()}:x)},{mensagem:"Contrato enviado."});
-    }finally{setSalvandoComercial("");}
-  };
-  const registrarAssinaturaContrato=async k=>{
-    setSalvandoComercial(`contrato-assinatura-${k.id}`);
-    try{
-      await persistirComercial({
-        contratos:contratos.map(x=>x.id===k.id?{...x,status:"assinado",assinadoEm:new Date().toISOString()}:x),
-        leads:leads.map(x=>x.id===k.leadId?{...x,etapa:"contrato_assinado"}:x),
-      },{mensagem:"Assinatura registrada."});
-    }finally{setSalvandoComercial("");}
-  };
-  const finalizarContrato=async k=>{
-    if(!dispatchCommand){
-      showToast("O comando de ativação comercial não está disponível.","error");
-      return;
-    }
-    const installmentCount=Math.max(1,Number(k.parcelas||1));
-    const obraId=k.obraId||uid();
-    setAtivandoContratoId(k.id);
-    try{
-      const result=await dispatchCommand(()=>({
-        type:OPERATIONAL_COMMAND.COMMERCIAL_CONTRACT_ACTIVATED,
-        idempotencyKey:`commercial-contract-activate-${k.id}-${uid()}`,
-        actorId:currentUser?.id||"",
-        actorName:currentUser?.nome||"",
-        payload:{
-          contractId:k.id,
-          obraId,
-          ids:{
-            clientId:uid(),
-            obraId,
-            saleId:uid(),
-            commissionId:uid(),
-            kickoffId:uid(),
-            postSaleId:uid(),
-            entryMeasurementId:uid(),
-            entryReceiptId:uid(),
-            installmentMeasurementIds:Array.from({length:installmentCount},()=>uid()),
-          },
-        },
-      }));
-      if(!result?.ok){
-        showToast(result?.reason||"Não foi possível confirmar e transferir a venda.","error");
-        return;
-      }
-      showToast("Venda confirmada: cliente, obra, contas, comissão, kickoff e pós-venda criados.");
-    }finally{
-      setAtivandoContratoId("");
-    }
   };
 
   const clienteVazio=()=>({id:"",leadId:"",nome:"",tipoPessoa:"PF",documento:"",rg:"",orgaoExpedidor:"",dataNascimento:"",nacionalidade:"Brasileira",estadoCivil:"",regimeBens:"",profissao:"",conjugeNome:"",conjugeCpf:"",telefone:"",whatsapp:"",email:"",cep:"",endereco:"",numero:"",complemento:"",bairro:"",cidade:"",uf:"PE",razaoSocial:"",nomeFantasia:"",inscricaoEstadual:"",inscricaoMunicipal:"",representanteNome:"",representanteCpf:"",representanteRg:"",representanteOrgaoExpedidor:"",representanteCargo:"",representanteNacionalidade:"Brasileira",representanteEstadoCivil:"",representanteProfissao:"",observacoes:""});
@@ -688,11 +618,13 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
     </div>
   );
   const KpiCard = ({ label, value, sub, icon, tab, definicao }) => {
-    const action=<Button type="button" variant="quiet" className="mrc-kpi__action" onClick={() => onTab(tab)}>
+    const conteudoKpi=<>
         <span className="commercial-kpi-label"><span className="mrc-kpi__label">{label}</span><Ic n={icon} s={13} /></span>
         <strong className="mrc-kpi__value">{value}</strong>
         {sub && <small className="mrc-kpi__detail">{sub}</small>}
-      </Button>;
+      </>;
+    // Indicador sem tela de destino é só leitura: não vira botão.
+    const action=tab?<Button type="button" variant="quiet" className="mrc-kpi__action" onClick={() => onTab(tab)}>{conteudoKpi}</Button>:conteudoKpi;
     // A definição fica num botão próprio, fora do que navega: no toque, abrir a dica não troca de tela.
     return <div className="mrc-kpi-strip__item commercial-kpi-item">{action}{definicao&&<span className="commercial-kpi-hint"><TermoDica termo={definicao.termo} dica={definicao.texto}/></span>}</div>;
   };
@@ -748,20 +680,12 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
             label="Indicações por obra entregue"
             value={tx.porObraEntregue.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
             sub={`${contar(tx.indicacoes, "indicação", "indicações")} · ${contar(tx.obrasEntregues, "obra", "obras")}`}
-            color={
-              tx.porObraEntregue >= 1.5
-                ? C.green
-                : tx.porObraEntregue >= 0.8
-                  ? C.orange
-                  : C.red
-            }
             icon="users"
           />
           <KpiCard
             label="Carteira que indicou"
             value={`${tx.pctClientesAtivos.toFixed(0)}%`}
             sub={`${tx.clientesQueIndicaram} de ${tx.totalClientes} clientes`}
-            color={tx.pctClientesAtivos >= 40 ? C.green : C.orange}
             icon="users"
           />
           <KpiCard
@@ -771,15 +695,6 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
               nps.total
                 ? `${nps.promotores} promotores · ${nps.detratores} detratores`
                 : "sem pesquisa"
-            }
-            color={
-              nps.nps == null
-                ? C.muted
-                : nps.nps >= 50
-                  ? C.green
-                  : nps.nps >= 0
-                    ? C.orange
-                    : C.red
             }
             icon="chart"
           />
@@ -791,7 +706,6 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
                 ? `mediana ${ciclo.mediana}d · ${ciclo.n} vendas`
                 : "sem venda fechada"
             }
-            color={C.blue}
             icon="clock"
           />
         </div>
@@ -1229,6 +1143,7 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
           <div><span>Meta de {mesRotulo}</span><b>{meta?fmtCompact(meta):"Não definida"}</b></div>
           {meta>0&&<div aria-hidden="true" className="commercial-goal-track"><i style={{transform:`scaleX(${progressoMeta/100})`}}/></div>}
           <small>{meta?`${Math.round(progressoMeta)}% da meta · ${fmtCompact(Math.max(0,meta-receitaMes))} restante`:"Cadastre uma meta para acompanhar as vendas."}</small>
+          {!meta&&podeAcessarAba(currentUser,"com_metas")&&<Btn size="sm" v="secondary" onClick={()=>onTab("com_metas")}>Cadastrar meta</Btn>}
         </div>
       </section>
 
@@ -1273,9 +1188,9 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
           {!topOrigens.length?vazio("Nenhuma origem registrada."):<div className="commercial-ranking">{topOrigens.slice(0,5).map((o,i)=><div key={o.origem}><span className="commercial-rank">{i+1}</span><span><b>{o.origem}</b><small>{contar(o.leads,"lead","leads")} · {contar(o.vendas,"venda","vendas")}</small></span><strong>{fmtCompact(o.receita)}</strong></div>)}</div>}
         </section>
         <section className="commercial-panel">
-          <div className="commercial-panel-head"><div><h3>Pendências da operação</h3></div></div>
+          <div className="commercial-panel-head"><div><h3>Situação da operação</h3></div></div>
           <div className="commercial-health-grid">
-            <button onClick={()=>onTab("com_leads")}><b style={{color:semAt?"var(--arcd-danger-text)":"var(--arcd-text-primary)"}}>{semAt}</b><span>Sem atendimento</span></button>
+            <button onClick={()=>onTab("com_leads")}><b style={{color:semAt?"var(--arcd-danger-text)":"var(--arcd-text-primary)"}}>{semAt}</b><span>Sem próxima ação</span></button>
             <button onClick={()=>onTab("com_reunioes")}><b>{reu}</b><span>Reuniões agendadas</span></button>
             <button onClick={()=>onTab("com_propostas")}><b>{prop}</b><span>Propostas enviadas</span></button>
             <button onClick={()=>onTab("com_contratos")}><b style={{color:cont?"var(--arcd-danger-text)":"var(--arcd-text-primary)"}}>{cont}</b><span>Sem assinatura</span></button>
@@ -1291,7 +1206,7 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
     const novoLead=()=>{setLeadForm(leadVazio());setLeadAba("geral");};
     conteudo=<><Titulo titulo="Relacionamentos" sub={`Leads e contatos comerciais · ${contar(visiveis.length,"cadastrado","cadastrados")}`} acao={<Btn onClick={novoLead}><Ic n="plus"/> Novo lead</Btn>}/>
       <FilterBar label="Busca e filtros dos leads" layout="grid">
-        <FieldInput label="Pesquisar leads" value={busca} onChange={e=>setBusca(e.target.value)} placeholder="Nome, telefone, cidade, serviço ou origem"/>
+        <FieldInput label="Pesquisar leads" value={busca} onChange={e=>setBusca(e.target.value)} placeholder="Nome, telefone ou cidade"/>
         <FieldSelect label="Etapa" value={leadFiltros.etapa} onChange={e=>setLeadFiltros({...leadFiltros,etapa:e.target.value})} options={[{value:"",label:"Todas as etapas"},...COM_ETAPAS.map(([value,label])=>({value,label}))]}/>
         <FieldSelect label="Responsável" value={leadFiltros.responsavelId} onChange={e=>setLeadFiltros({...leadFiltros,responsavelId:e.target.value})} options={[{value:"",label:"Todos os responsáveis"},{value:"sem",label:"Sem responsável"},...usuarios.map(u=>({value:u.id,label:u.nome}))]}/>
         <FieldSelect label="Temperatura" value={leadFiltros.temperatura} onChange={e=>setLeadFiltros({...leadFiltros,temperatura:e.target.value})} options={[{value:"",label:"Todas as temperaturas"},...TEMPERATURAS]}/>
@@ -1299,8 +1214,9 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
       <p className="commercial-result-count" role="status">{filtrosAtivos?`${contar(lista.length,"lead encontrado","leads encontrados")} de ${visiveis.length}`:contar(lista.length,"lead","leads")}</p>
       <ul className="commercial-lead-list">{lista.map(l=><li key={l.id}><button type="button" className="commercial-lead-row" onClick={()=>{setLeadForm({...l});setLeadAba("geral");}}>
         <span className="commercial-lead-row__main"><b>{l.nome}</b>
-          <span>Serviço: {l.servico||"não informado"} · Cidade: {l.cidade||"não informada"} · Origem: {l.origem||"não informada"}</span>
-          <span>Etapa: {comEtapaLabel(l.etapa)} · Responsável: {l.responsavelId?nomeUsuario(l.responsavelId):"não definido"} · Próxima ação: {l.proximaAtividade?`${l.proximaAtividade}${l.proximaAtividadeEm?` · ${comDateTime(l.proximaAtividadeEm)}`:""}`:SEM_PROXIMA_ACAO}</span>
+          <span>{[l.servico,l.cidade,l.origem&&`Origem: ${l.origem}`].filter(Boolean).join(" · ")||"Serviço e cidade não informados"}</span>
+          <span>Etapa: {comEtapaLabel(l.etapa)} · Responsável: {l.responsavelId?nomeUsuario(l.responsavelId):"não definido"}</span>
+          <span data-tone={Date.parse(l.proximaAtividadeEm)<agora?"danger":undefined}>{Date.parse(l.proximaAtividadeEm)<agora?"Atrasada":"Próxima ação"}: {l.proximaAtividade?`${l.proximaAtividade}${l.proximaAtividadeEm?` · ${comDateTime(l.proximaAtividadeEm)}`:""}`:SEM_PROXIMA_ACAO}</span>
         </span>
         <span className="commercial-lead-row__side"><b>{fmt(l.orcamentoEstimado)}</b><span>Probabilidade {Number(l.probabilidade)||0}%</span><span>Temperatura: {TEMPERATURAS.find(t=>t.value===l.temperatura)?.label||"não informada"}</span></span>
       </button></li>)}</ul>
@@ -1438,7 +1354,40 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
     </div>}
     <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)"}}>{filtrados.map(x=>{const venc=x.dataHora&&new Date(x.dataHora).getTime()<agora&&!["concluida","realizada","cancelada"].includes(x.status);return <div key={`${x._tipo}-${x.id}`} style={{display:"grid",gridTemplateColumns:"145px minmax(0,1fr) auto",gap:"var(--arcd-space-2)",alignItems:"center",background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid ${venc?C.red:C.border}`,borderLeft:`var(--arcd-border-width) solid ${x.status==="realizada"?C.green:venc?C.red:C.blue}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-2)"}}><div><b style={{fontSize:"var(--arcd-type-label)",color:x.status==="realizada"?C.green:venc?C.red:C.blue}}>{comDateTime(x.dataHora)}</b><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{x._tipo.toUpperCase()} · {x.status}</p></div><div><p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-text-primary)"}}>{x.titulo||`Reunião · ${leadBy(x.leadId)?.nome||"Lead"}`}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{leadBy(x.leadId)?.nome||"-"} · {x.local||x.observacoes||""}</p>{x._tipo==="reuniao"&&x.status==="realizada"&&x.resumo&&<p style={{fontSize:"var(--arcd-type-caption)",color:C.green,marginTop:"var(--arcd-space-half)"}}>Executada · {x.resumo}</p>}</div><div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap",justifyContent:"flex-end"}}>{x._tipo==="atividade"&&x.status!=="concluida"&&<Btn size="sm" v="primary" onClick={()=>setCom({atividades:atividades.map(a=>a.id===x.id?{...a,status:"concluida"}:a)})}>OK</Btn>}{x._tipo==="reuniao"&&x.status!=="realizada"&&x.status!=="cancelada"&&<Btn size="sm" v="primary" onClick={()=>setReuniaoForm({...x,status:"realizada"})}><Ic n="check"/> Confirmar execução</Btn>}<Btn size="sm" v="secondary" onClick={()=>x._tipo==="atividade"?setAtividadeForm({...x}):setReuniaoForm({...x})}>{x._tipo==="reuniao"?"Abrir":"Editar"}</Btn></div></div>;})}{!filtrados.length&&vazio("Nenhum compromisso cadastrado.")}</div></>;
   } else if(["com_propostas","com_negociacoes"].includes(commercialView)){
-    const lista=commercialView==="com_negociacoes"?propostas.filter(p=>(p.negociacoes||[]).length||p.status==="negociacao"):propostas;conteudo=<><Titulo titulo={commercialView==="com_propostas"?"Propostas":"Negociações"} sub="Versões, envio, visualização, descontos, aceite e rejeição" acao={<Btn onClick={()=>setPropostaForm(propostaVazia(leadAtivos[0]?.id||""))}><Ic n="plus"/> Nova proposta</Btn>}/><div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>{lista.map(p=>{const l=leadBy(p.leadId);return <div key={p.id} style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}><div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)"}}><div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:600,color:"var(--arcd-text-primary)"}}>{p.numero} · V{p.versao} · {l?.nome}</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{p.objeto} · validade {fmtDate(p.validade)}</p></div><div style={{textAlign:"right"}}><b style={{color:"var(--arcd-text-primary)"}}>{fmt(p.valor)}</b><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{p.status}</p></div></div>{(p.negociacoes||[]).slice(-1).map(n=><p key={n.id} style={{fontSize:"var(--arcd-type-caption)",color:C.orange,marginTop:"var(--arcd-space-1)"}}>Negociado: {fmt(n.valorInicial)} → {fmt(n.valorNegociado)} · desconto {n.desconto}%</p>)}<div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap",marginTop:"var(--arcd-space-2)"}}><Btn size="sm" v="secondary" onClick={()=>setPropostaForm({...p,versao:p.versao+1})}><Ic n="edit"/></Btn><Btn size="sm" v="secondary" onClick={()=>pdfProposta(p)}>PDF</Btn><Btn size="sm" v="primary" onClick={()=>compartilharProposta(p)}>WHATSAPP</Btn><a href={`mailto:${encodeURIComponent(l?.email||"")}?subject=${encodeURIComponent(`Proposta ${p.numero}`)}&body=${encodeURIComponent(`Olá ${l?.nome||""}, segue nossa proposta ${p.numero}, versão ${p.versao}, no valor de ${fmt(p.valor)}.`)}`} style={{textDecoration:"none"}}><Btn size="sm" v="secondary">E-MAIL</Btn></a>{p.status==="rascunho"&&<Btn size="sm" disabled={!!salvandoComercial} onClick={()=>statusProposta(p,"enviada")}>{salvandoComercial===`proposta-status-${p.id}`?"ENVIANDO...":"ENVIAR"}</Btn>}{p.status==="enviada"&&<Btn size="sm" v="secondary" disabled={!!salvandoComercial} onClick={()=>statusProposta(p,"visualizada")}>VISUALIZADA</Btn>}<Btn size="sm" v="secondary" onClick={()=>setNegForm({propostaId:p.id,valorInicial:p.valor,valorNegociado:p.valor,desconto:"",formaPagamento:p.formaPagamento,parcelas:"",alteracaoEscopo:"",objecoes:"",respostas:"",aprovadorId:""})}>NEGOCIAR</Btn>{!["aceita","rejeitada"].includes(p.status)&&<Btn size="sm" v="primary" disabled={!!salvandoComercial} onClick={()=>statusProposta(p,"aceita")}>{salvandoComercial===`proposta-status-${p.id}`?"CONFIRMANDO...":"ACEITAR"}</Btn>}{p.status==="aceita"&&<Btn size="sm" onClick={()=>criarContrato(p)}>Abrir cadastro do contrato</Btn>}</div></div>;})}{!lista.length&&<EmptyState title={commercialView==="com_propostas"?"Nenhuma proposta cadastrada":"Nenhuma negociação registrada"} description={commercialView==="com_propostas"?(leadAtivos.length?"Monte a proposta a partir de um lead ativo: escolha o lead, o objeto, o valor e a validade.":"Cadastre um lead em Relacionamentos antes de montar a primeira proposta."):"Use Negociar em uma proposta enviada para registrar desconto, forma de pagamento e objeções."} action={commercialView==="com_propostas"?(leadAtivos.length?<Btn v="secondary" onClick={()=>setPropostaForm(propostaVazia(leadAtivos[0]?.id||""))}><Ic n="plus"/> Nova proposta</Btn>:(podeAcessarAba(currentUser,"com_relationships")?<Btn v="secondary" onClick={()=>onTab("com_relationships")}>Abrir Relacionamentos</Btn>:undefined)):<Btn v="secondary" onClick={()=>onTab("com_propostas")}>Ver propostas</Btn>}/>}</div></>;
+    const base=commercialView==="com_negociacoes"?propostas.filter(p=>(p.negociacoes||[]).length||p.status==="negociacao"):propostas;
+    const termo=propFiltro.busca.trim().toLowerCase();
+    const lista=base.filter(p=>(!propFiltro.status||(p.status||"rascunho")===propFiltro.status)&&[p.numero,p.objeto,leadBy(p.leadId)?.nome].join(" ").toLowerCase().includes(termo));
+    const cartao=p=>{
+      const l=leadBy(p.leadId),status=p.status||"rascunho",gravando=salvandoComercial===`proposta-status-${p.id}`;
+      const aceitar=!["aceita","rejeitada"].includes(status)&&<Btn size="sm" v={status==="rascunho"?"secondary":"primary"} disabled={!!salvandoComercial} loading={gravando} onClick={()=>statusProposta(p,"aceita")}>Aceitar</Btn>;
+      return <div key={p.id} className="commercial-proposal">
+        <div className="commercial-proposal__head">
+          <div><b>{p.numero} · Versão {p.versao} · {l?.nome||"Sem lead vinculado"}</b><p>{p.objeto||"Objeto não informado"} · {p.validade?`validade ${fmtDate(p.validade)}`:"sem validade"}</p></div>
+          <div><b>{fmt(p.valor)}</b><StatusBadge status={status} catalog={PROPOSTA_STATUS}/></div>
+        </div>
+        {(p.negociacoes||[]).slice(-1).map(n=><p key={n.id}>Negociado: {fmt(n.valorInicial)} → {fmt(n.valorNegociado)} · desconto {Number(n.desconto||0).toLocaleString("pt-BR")}%</p>)}
+        <div className="commercial-proposal__actions">
+          {status==="rascunho"?<Btn size="sm" disabled={!!salvandoComercial} loading={gravando} onClick={()=>statusProposta(p,"enviada")}>Enviar</Btn>:aceitar}
+          {status==="aceita"&&<Btn size="sm" onClick={()=>criarContrato(p)}>Abrir cadastro do contrato</Btn>}
+          <RecordMore label={`Mais ações da proposta ${p.numero}`}>
+            {status==="rascunho"&&aceitar}
+            <Btn size="sm" v="secondary" onClick={()=>setPropostaForm({...p,versao:p.versao+1})}>Nova versão</Btn>
+            {status==="enviada"&&<Btn size="sm" v="secondary" disabled={!!salvandoComercial} onClick={()=>statusProposta(p,"visualizada")}>Marcar visualizada</Btn>}
+            <Btn size="sm" v="secondary" onClick={()=>setNegForm({propostaId:p.id,valorInicial:p.valor,valorNegociado:p.valor,desconto:"",formaPagamento:p.formaPagamento,parcelas:"",alteracaoEscopo:"",objecoes:"",respostas:"",aprovadorId:""})}>Negociar</Btn>
+            <Btn size="sm" v="secondary" onClick={()=>pdfProposta(p)}>Gerar PDF</Btn>
+            <Btn size="sm" v="secondary" onClick={()=>compartilharProposta(p)}>Copiar mensagem</Btn>
+            <Button asChild size="sm" variant="secondary"><a href={`mailto:${encodeURIComponent(l?.email||"")}?subject=${encodeURIComponent(`Proposta ${p.numero}`)}&body=${encodeURIComponent(`Olá ${l?.nome||""}, segue nossa proposta ${p.numero}, versão ${p.versao}, no valor de ${fmt(p.valor)}.`)}`}>Abrir e-mail</a></Button>
+          </RecordMore>
+        </div>
+      </div>;
+    };
+    conteudo=<><Titulo titulo={commercialView==="com_propostas"?"Propostas":"Negociações"} sub={commercialView==="com_propostas"?"Monte, envie e acompanhe cada proposta até o aceite.":"Propostas com desconto ou condição em discussão."} acao={<Btn disabled={!leadAtivos.length} disabledReason="Cadastre um lead em Relacionamentos antes de montar a proposta." onClick={()=>setPropostaForm(propostaVazia(leadAtivos[0]?.id||""))}><Ic n="plus"/> Nova proposta</Btn>}/>
+      {base.length>0&&<FilterBar label="Busca e situação das propostas" layout="grid">
+        <FieldInput label="Pesquisar propostas" value={propFiltro.busca} onChange={e=>setPropFiltro({...propFiltro,busca:e.target.value})} placeholder="Número, cliente ou objeto"/>
+        <FieldSelect label="Situação" value={propFiltro.status} onChange={e=>setPropFiltro({...propFiltro,status:e.target.value})} options={[{value:"",label:"Todas as situações"},...Object.entries(PROPOSTA_STATUS).map(([value,{label}])=>({value,label}))]}/>
+      </FilterBar>}
+      <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>{lista.map(cartao)}
+      {base.length>0&&!lista.length?<EmptyState title="Nenhuma proposta neste filtro" description="Limpe a busca ou escolha outra situação." action={<Btn v="secondary" onClick={()=>setPropFiltro({busca:"",status:""})}>Limpar filtros</Btn>}/>:!lista.length&&<EmptyState title={commercialView==="com_propostas"?"Nenhuma proposta cadastrada":"Nenhuma negociação registrada"} description={commercialView==="com_propostas"?(leadAtivos.length?"Monte a proposta a partir de um lead ativo: escolha o lead, o objeto, o valor e a validade.":"Cadastre um lead em Relacionamentos antes de montar a primeira proposta."):"Use Negociar em uma proposta enviada para registrar desconto, forma de pagamento e objeções."} action={commercialView==="com_propostas"?(leadAtivos.length?<Btn v="secondary" onClick={()=>setPropostaForm(propostaVazia(leadAtivos[0]?.id||""))}><Ic n="plus"/> Nova proposta</Btn>:(podeAcessarAba(currentUser,"com_relationships")?<Btn v="secondary" onClick={()=>onTab("com_relationships")}>Abrir Relacionamentos</Btn>:undefined)):<Btn v="secondary" onClick={()=>onTab("com_propostas")}>Ver propostas</Btn>}/>}</div></>;
   } else if(commercialView==="com_contratos"){
     conteudo=<Suspense fallback={<LoadingState label="contratos"/>}><TituloNivel.Consumer>{nivel=><ContractWorkspace section={nivel>1} data={data} currentUser={currentUser} dispatchCommand={dispatchCommand} showToast={showToast} pageId={view} leadContext={contractLead} onClearLead={()=>setContractLead(null)} onReturnLead={leadReturn?returnLead:null} legacyContracts={contratos} onLegacyOpen={row=>setContratoForm({...row})} onFiles={obraId=>onTab("arquivos",obraId)}/>}</TituloNivel.Consumer></Suspense>;
   } else if(commercialView==="com_clientes"){
@@ -1454,7 +1403,7 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
     const conversaoAcima=rel.vendedores.some(v=>v.conversao>100);
     const linhaMovel=(titulo,itens)=><dl className="commercial-report-card" aria-label={titulo}>{itens.map(([rotulo,valor])=><div key={rotulo}><dt>{rotulo}</dt><dd>{valor}</dd></div>)}</dl>;
     conteudo=<>
-      <Titulo titulo="Relatórios comerciais" sub={`Desempenho por vendedor, origem e fase do funil · ${rel.rotulo}`} acao={<Btn v="secondary" onClick={()=>exportarRelatorio(rel)}>Exportar Excel</Btn>}/>
+      <Titulo titulo="Relatórios comerciais" sub={`Desempenho por vendedor, origem e fase do funil · ${rel.rotulo}`} acao={<Btn v="secondary" disabled={!rel.vendedores.length} disabledReason="Não há leads nem vendas no período escolhido." onClick={()=>exportarRelatorio(rel)}>Exportar Excel</Btn>}/>
       <FilterBar label="Período dos relatórios" layout="grid">
         <FieldSelect label="Período" description="Leads pela data de cadastro; vendas pela data de fechamento." value={periodoRelatorio} onChange={e=>setPeriodoRelatorio(e.target.value)} options={periodosRelatorio(today())}/>
       </FilterBar>
@@ -1495,7 +1444,7 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
           <tbody>{rel.fases.map(f=><tr key={f.id}><th scope="row">{f.label}</th><td data-align="end">{f.qtd}</td><td data-align="end">{fmt(f.valor)}</td></tr>)}</tbody>
         </table></div>}
       </section>
-      {podeAcessarAba(currentUser,"com_real_estate")&&<p className="commercial-result-count">Inventário, VGV e vendas por empreendimento ficam em <Btn size="sm" v="link" onClick={()=>onTab("com_real_estate")}>Venda de imóveis › Relatórios dos imóveis</Btn>.</p>}
+      {podeAcessarAba(currentUser,"com_real_estate")&&<p className="commercial-result-count">Inventário, VGV e vendas por empreendimento ficam em <Btn size="sm" v="link" onClick={()=>onTab("com_real_estate")}>Venda de imóveis › Relatórios dos imóveis</Btn></p>}
     </>;
   }
 
@@ -1523,7 +1472,7 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
     {showRealEstateHub&&<><PageHeader className="workspace-header" title="Venda de imóveis" description="Disponibilidade, reservas e vendas do portfólio."/><WorkspaceNavigation label="Áreas dos imóveis" active={activeCommercialSection} onChange={id=>openCommercialSection(COM_IMOBILIARIO_SECTIONS.find(section=>section.id===id))} items={COM_IMOBILIARIO_SECTIONS.filter(section=>!COM_IMOBILIARIO_TOOLS.includes(section.id))} tools={COM_IMOBILIARIO_SECTIONS.filter(section=>COM_IMOBILIARIO_TOOLS.includes(section.id))} toolsLabel="Cadastros e relatórios"/></>}
     {activeSubNav&&<PageHeader className="workspace-header" title={activeSubNav===dealsSections?"Propostas e contratos":"Gestão comercial"} description={activeSubNav===dealsSections?"Propostas, negociações, contratos, clientes e parceiros que indicam obras.":"Relatórios, metas, comissões e motivos de perda da equipe comercial."}/>}
     {activeSubNav&&<WorkspaceNavigation label="Áreas do comercial" active={commercialView} onChange={onTab} items={activeSubNav.map(section=>({id:section.id,label:section.l}))}/>}
-    {showRealEstateHub?<Suspense fallback={<LoadingState label="gestão imobiliária"/>}><LazyRealEstateCommercial section={activeCommercialSection} commercial={com} appData={data} currentUser={currentUser} allowedTabs={allowedTabs} showToast={showToast} onSave={(next,message)=>persistirComercial(next,{mensagem:message})} onUploadFile={anexarArquivoImobiliario} onLegacyNavigate={onTab} onSection={setRealEstateSection}/></Suspense>:conteudo}
+    {showRealEstateHub?<Suspense fallback={<LoadingState label="gestão imobiliária"/>}><LazyRealEstateCommercial section={activeCommercialSection} commercial={com} appData={data} currentUser={currentUser} allowedTabs={allowedTabs} onSave={(next,message)=>persistirComercial(next,{mensagem:message})} onUploadFile={anexarArquivoImobiliario} onLegacyNavigate={onTab} onSection={setRealEstateSection}/></Suspense>:conteudo}
     {npsForm&&<Modal title="Pesquisa de satisfação na entrega" onClose={()=>setNpsForm(null)}>
       <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
         <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",lineHeight:1.5}}>
@@ -1607,7 +1556,7 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
     </Modal>}
 
     {leadForm&&<Modal title={leadForm.id?`Lead · ${leadForm.nome}`:"Novo lead"} onClose={()=>setLeadForm(null)} wide><div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}><WorkspaceNavigation label="Áreas do lead" active={leadAba} onChange={setLeadAba} items={[["geral","Visão geral"],["cadastro","Dados cadastrais"],["projeto","Projeto/serviço"],["qualificacao","Qualificação"],["atividades","Atividades"],["reunioes","Reuniões"],["propostas","Propostas"],["negociacoes","Negociações"],["contratos","Contratos"],["documentos","Documentos"],["financeiro","Financeiro"],["historico","Histórico"]].map(([id,label])=>({id,label}))}/>
-      {leadAba==="geral"&&<div style={{display:"grid",gridTemplateColumns:formGrid(3),gap:"var(--arcd-space-2)"}}><Inp label="Nome *" value={leadForm.nome} onChange={v=>setLeadForm(f=>({...f,nome:v}))}/><SelBtn label="Etapa" value={leadForm.etapa} onChange={v=>setLeadForm(f=>({...f,etapa:v}))} options={COM_ETAPAS.map(([v,l])=>({v,l}))}/><Sel label="Responsável *" value={leadForm.responsavelId} onChange={v=>setLeadForm(f=>({...f,responsavelId:v}))} options={[{v:"",l:"Selecione"},...usuarios.map(u=>({v:u.id,l:u.nome}))]}/><Inp label="Serviço de interesse" value={leadForm.servico} onChange={v=>setLeadForm(f=>({...f,servico:v}))}/><Inp label="Orçamento estimado" type="number" value={leadForm.orcamentoEstimado} onChange={v=>setLeadForm(f=>({...f,orcamentoEstimado:v}))}/><Inp label="Fechamento previsto" type="date" value={leadForm.fechamentoPrevisto} onChange={v=>setLeadForm(f=>({...f,fechamentoPrevisto:v}))}/><Inp label="Probabilidade %" type="number" value={leadForm.probabilidade} onChange={v=>setLeadForm(f=>({...f,probabilidade:v,temperatura:Number(v)>=70?"quente":Number(v)>=35?"morno":"frio"}))}/><Sel label="Temperatura" value={leadForm.temperatura} onChange={v=>setLeadForm(f=>({...f,temperatura:v}))} options={[{v:"frio",l:"Frio"},{v:"morno",l:"Morno"},{v:"quente",l:"Quente"}]}/><Inp label="Prazo desejado" value={leadForm.prazoDesejado} onChange={v=>setLeadForm(f=>({...f,prazoDesejado:v}))}/><Inp label="Próxima atividade *" value={leadForm.proximaAtividade} onChange={v=>setLeadForm(f=>({...f,proximaAtividade:v}))}/><Inp label="Data da próxima atividade *" type="datetime-local" value={leadForm.proximaAtividadeEm} onChange={v=>setLeadForm(f=>({...f,proximaAtividadeEm:v}))}/><Sel label="Origem" value={leadForm.origem} onChange={v=>setLeadForm(f=>({...f,origem:v}))} options={[{v:"",l:"Selecione"},...['Indicação','Site','Instagram','WhatsApp','Parceiro','Tráfego pago','Prospecção','Outro'].map(v=>({v,l:v}))]}/>
+      {leadAba==="geral"&&<div style={{display:"grid",gridTemplateColumns:formGrid(3),gap:"var(--arcd-space-2)"}}><Inp label="Nome *" error={!leadForm.nome.trim()&&leadErros.nome||""} value={leadForm.nome} onChange={v=>setLeadForm(f=>({...f,nome:v}))}/><SelBtn label="Etapa" value={leadForm.etapa} onChange={v=>setLeadForm(f=>({...f,etapa:v}))} options={COM_ETAPAS.map(([v,l])=>({v,l}))}/><Sel label="Responsável *" error={!leadForm.responsavelId&&leadErros.responsavelId||""} value={leadForm.responsavelId} onChange={v=>setLeadForm(f=>({...f,responsavelId:v}))} options={[{v:"",l:"Selecione"},...usuarios.map(u=>({v:u.id,l:u.nome}))]}/><Inp label="Serviço de interesse" value={leadForm.servico} onChange={v=>setLeadForm(f=>({...f,servico:v}))}/><Inp label="Orçamento estimado" type="number" value={leadForm.orcamentoEstimado} onChange={v=>setLeadForm(f=>({...f,orcamentoEstimado:v}))}/><Inp label="Fechamento previsto" type="date" value={leadForm.fechamentoPrevisto} onChange={v=>setLeadForm(f=>({...f,fechamentoPrevisto:v}))}/><Inp label="Probabilidade %" type="number" value={leadForm.probabilidade} onChange={v=>setLeadForm(f=>({...f,probabilidade:v,temperatura:Number(v)>=70?"quente":Number(v)>=35?"morno":"frio"}))}/><Sel label="Temperatura" value={leadForm.temperatura} onChange={v=>setLeadForm(f=>({...f,temperatura:v}))} options={[{v:"frio",l:"Frio"},{v:"morno",l:"Morno"},{v:"quente",l:"Quente"}]}/><Inp label="Prazo desejado" value={leadForm.prazoDesejado} onChange={v=>setLeadForm(f=>({...f,prazoDesejado:v}))}/><Inp label="Próxima atividade *" value={leadForm.proximaAtividade} onChange={v=>setLeadForm(f=>({...f,proximaAtividade:v}))}/><Inp label="Data da próxima atividade *" error={!leadForm.proximaAtividadeEm&&leadErros.proximaAtividadeEm||""} type="datetime-local" value={leadForm.proximaAtividadeEm} onChange={v=>setLeadForm(f=>({...f,proximaAtividadeEm:v}))}/><Sel label="Origem" value={leadForm.origem} onChange={v=>setLeadForm(f=>({...f,origem:v}))} options={[{v:"",l:"Selecione"},...['Indicação','Site','Instagram','WhatsApp','Parceiro','Tráfego pago','Prospecção','Outro'].map(v=>({v,l:v}))]}/>
       {/* QUEM INDICOU: so aparece quando a origem e indicacao. E o dado que
           alimenta o ranking de indicadores - sem ele o motor fica cego. */}
       {leadForm.origem==="Indicação" && (<>
@@ -1712,20 +1661,5 @@ const [docForm,setDocForm]=useState({nome:"",url:""});
     {parceiroForm&&<Modal title="Parceiro / indicação" onClose={()=>setParceiroForm(null)}><div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}><Inp label="Nome *" value={parceiroForm.nome} onChange={v=>setParceiroForm(f=>({...f,nome:v}))}/><Sel label="Tipo" value={parceiroForm.tipo} onChange={v=>setParceiroForm(f=>({...f,tipo:v}))} options={[{v:"indicador",l:"Indicador"},{v:"arquiteto",l:"Arquiteto"},{v:"corretor",l:"Corretor"},{v:"outro",l:"Outro"}]}/><Inp label="Telefone" value={parceiroForm.telefone} onChange={v=>setParceiroForm(f=>({...f,telefone:v}))}/><Inp label="E-mail" value={parceiroForm.email} onChange={v=>setParceiroForm(f=>({...f,email:v}))}/><Inp label="Comissão %" type="number" value={parceiroForm.comissaoPct} onChange={v=>setParceiroForm(f=>({...f,comissaoPct:v}))}/><Inp label="Observações" value={parceiroForm.observacoes} onChange={v=>setParceiroForm(f=>({...f,observacoes:v}))} multiline/><Btn disabled={!!salvandoComercial} onClick={()=>salvarParceiro(parceiroForm)}>{salvandoComercial==="parceiro"?"Salvando...":"SALVAR"}</Btn></div></Modal>}
     {metaForm&&<Modal title="Meta comercial" onClose={()=>setMetaForm(null)}><div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}><Inp label="Período" type="month" value={metaForm.periodo} onChange={v=>setMetaForm(f=>({...f,periodo:v}))}/><Sel label="Vendedor" value={metaForm.responsavelId} onChange={v=>setMetaForm(f=>({...f,responsavelId:v}))} options={[{v:"",l:"Equipe"},...usuarios.map(u=>({v:u.id,l:u.nome}))]}/><Inp label="Equipe" value={metaForm.equipe} onChange={v=>setMetaForm(f=>({...f,equipe:v}))}/><Inp label="Meta de receita" type="number" value={metaForm.receita} onChange={v=>setMetaForm(f=>({...f,receita:v}))}/><Inp label="Contratos" type="number" value={metaForm.contratos} onChange={v=>setMetaForm(f=>({...f,contratos:v}))}/><Inp label="Ticket médio" type="number" value={metaForm.ticketMedio} onChange={v=>setMetaForm(f=>({...f,ticketMedio:v}))}/><Inp label="Conversão %" type="number" value={metaForm.conversao} onChange={v=>setMetaForm(f=>({...f,conversao:v}))}/><Btn disabled={!!salvandoComercial} onClick={()=>salvarMeta(metaForm)}>{salvandoComercial==="meta"?"Salvando...":"SALVAR META"}</Btn></div></Modal>}
     {perdaForm&&<Modal title="Registrar perda obrigatória" onClose={()=>setPerdaForm(null)}><div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}><Sel label="Motivo *" value={perdaForm.motivo} onChange={v=>setPerdaForm(f=>({...f,motivo:v}))} options={[{v:"",l:"Selecione"},...COM_PERDAS.map(v=>({v,l:v}))]}/><Inp label="Concorrente" value={perdaForm.concorrente} onChange={v=>setPerdaForm(f=>({...f,concorrente:v}))}/><Inp label="Valor do concorrente" type="number" value={perdaForm.valorConcorrente} onChange={v=>setPerdaForm(f=>({...f,valorConcorrente:v}))}/><Inp label="Possível reativação" type="date" value={perdaForm.reativacaoEm} onChange={v=>setPerdaForm(f=>({...f,reativacaoEm:v}))}/><Inp label="Observações" value={perdaForm.observacoes} onChange={v=>setPerdaForm(f=>({...f,observacoes:v}))} multiline/><Btn v="destructive" disabled={!!salvandoComercial} onClick={salvarPerda}>{salvandoComercial==="perda"?"Salvando...":"CONFIRMAR PERDA"}</Btn></div></Modal>}
-
-    {confirmModal && (
-      <Modal title={confirmModal.titulo} onClose={()=>setConfirmModal(null)}>
-        <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
-          <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)",lineHeight:1.5,whiteSpace:"pre-line"}}>{confirmModal.mensagem}</p>
-          <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
-            <Btn v="secondary" onClick={()=>setConfirmModal(null)} style={{flex:1}}>Cancelar</Btn>
-            <Btn v={confirmModal.tom==="danger"?"danger":undefined} style={{flex:1}}
-              onClick={()=>{const acao=confirmModal.onConfirmar;setConfirmModal(null);acao();}}>
-              {confirmModal.confirmLabel||"Confirmar"}
-            </Btn>
-          </div>
-        </div>
-      </Modal>
-    )}
   </div></TituloNivel.Provider>;
 }

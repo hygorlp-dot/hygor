@@ -1,7 +1,8 @@
-import {afterEach,beforeEach,expect,it} from 'vitest';
+import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import Estoque from './EstoqueView.jsx';
+import {ConfirmacaoHost} from '../../../design-system/patterns/ConfirmacaoHost.jsx';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 let container,root;
@@ -72,4 +73,66 @@ it('Movimentos com busca sem resultado dizem a busca e oferecem Limpar busca',as
   expect(estado.textContent).not.toContain('nesta obra');
   await act(async()=>[...estado.querySelectorAll('button')].find(b=>b.textContent==='Limpar busca').click());
   expect(container.querySelector('.arcd-feedback-state[data-state="empty"]')).toBeNull();
+});
+
+const abrir=async(data,dispatchCommand,area)=>{
+  await act(async()=>root.render(<><Estoque data={data} update={()=>{}} showToast={()=>{}} currentUser={admin} dispatchCommand={dispatchCommand}/><ConfirmacaoHost/></>));
+  if(area)await act(async()=>botoes().find(b=>b.textContent.trim()===area).click());
+};
+const naPagina=(raiz,texto)=>[...raiz.querySelectorAll('button')].find(b=>b.textContent.trim()===texto);
+const digitar=async(campo,valor)=>{const setter=Object.getOwnPropertyDescriptor(campo.constructor.prototype,'value').set;
+  await act(async()=>{setter.call(campo,valor);campo.dispatchEvent(new Event(campo.tagName==='SELECT'?'change':'input',{bubbles:true}));});};
+
+it('estorno nomeia material, quantidade e obra, e só grava com motivo',async()=>{
+  const dispatch=vi.fn(async()=>({ok:true}));
+  await abrir(comSaldo,dispatch,'Movimentos');
+  await act(async()=>naPagina(container,'Estornar movimento').click());
+  const dialogo=document.querySelector('[role="dialog"]');
+  expect(dialogo.textContent).toContain('Estornar o movimento de Areia?');
+  expect(dialogo.textContent).toContain('1.234,5 m3 em Obra Alfa');
+  await act(async()=>naPagina(dialogo,'Cancelar').click());
+  expect(dispatch).not.toHaveBeenCalled();
+  await act(async()=>naPagina(container,'Estornar movimento').click());
+  await digitar(document.querySelector('[role="dialog"] textarea'),'Lançado na obra errada');
+  await act(async()=>naPagina(document.querySelector('[role="dialog"]'),'Estornar movimento').click());
+  expect(dispatch).toHaveBeenCalledOnce();
+  expect(dispatch.mock.calls[0][0].payload).toEqual({movementId:'mv2',reason:'Lançado na obra errada'});
+});
+
+it('dois cliques em Registrar gravam um movimento só',async()=>{
+  let responder;const dispatch=vi.fn(()=>new Promise(r=>{responder=r;}));
+  await abrir(comSaldo,dispatch);
+  await act(async()=>naPagina(container,'Registrar movimento').click());
+  const dialogo=document.querySelector('[role="dialog"]');
+  await digitar([...dialogo.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='m1')),'m1');
+  await digitar(dialogo.querySelector('input[type="number"]'),'3');
+  await act(async()=>{const b=naPagina(dialogo,'Registrar');b.click();b.click();});
+  expect(dispatch).toHaveBeenCalledOnce();
+  await act(async()=>responder({ok:true}));
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+it('campo obrigatório vazio mostra o erro no próprio campo e não grava',async()=>{
+  const dispatch=vi.fn(async()=>({ok:true}));
+  await abrir(comSaldo,dispatch);
+  await act(async()=>naPagina(container,'Registrar movimento').click());
+  const dialogo=document.querySelector('[role="dialog"]');
+  await act(async()=>naPagina(dialogo,'Registrar').click());
+  expect(dispatch).not.toHaveBeenCalled();
+  expect(dialogo.textContent).toContain('Selecione o material.');
+  expect(dialogo.querySelectorAll('[aria-invalid="true"]').length).toBe(2);
+});
+
+it('insumo é achado pelo código e abre por botão; composição tem Editar e exclusão nomeada',async()=>{
+  const dispatch=vi.fn(async()=>({ok:true}));
+  const data={...comSaldo,materiais:comSaldo.materiais.map(m=>({...m,codigo:m.id==='m1'?'MAT-7':'MAT-8'})),composicoes:[{id:'c1',codigo:'C-1',nome:'Alvenaria',unidade:'m2',itens:[{materialId:'m1',coef:2}]}]};
+  await abrir(data,dispatch,'Insumos');
+  await buscar('mat-7');
+  expect(container.querySelector('button[aria-label="Editar insumo Cimento"]')).not.toBeNull();
+  expect(container.querySelector('button[aria-label="Editar insumo Areia"]')).toBeNull();
+  await act(async()=>botoes().find(b=>b.textContent.trim()==='Composições').click());
+  expect(container.querySelector('button[aria-label="Editar composição Alvenaria"]').textContent).toBe('Editar');
+  await act(async()=>naPagina(container,'Excluir composição').click());
+  expect(document.querySelector('[role="dialog"]').textContent).toContain('Excluir a composição Alvenaria?');
+  expect(dispatch).not.toHaveBeenCalled();
 });

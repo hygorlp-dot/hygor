@@ -2,6 +2,9 @@ import {useHelpTopic} from '../../../features/help/HelpContext.jsx';
 import { contar } from "../../../design-system/copy.js";
 import {TaskDisclosure} from '../../../design-system/patterns/TaskDisclosure.jsx';
 import {ScopeNote} from '../../../design-system/patterns/ScopeNote.jsx';
+import {EmptyState} from '../../../design-system/patterns/FeedbackState.jsx';
+import {confirmar,pedirMotivo} from '../../../design-system/confirmacao.js';
+import {RecordAction} from '../../../design-system/primitives/RecordAction.jsx';
 import {useMeasurementDraft} from './useMeasurementDraft.js';
 import {Alert,AlertDescription} from '../../../components/ui/alert.jsx';
 import TechnicalRetentions from '../../../features/financeiro/TechnicalRetentions.jsx';
@@ -112,6 +115,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
   const [medicaoPedida,setMedicaoPedida]=useState(contratoInicial?.novaMedicao ? contratoInicial.contratoId : ""); // veio de "Nova medição" na aba Medição da obra
   const [arrastando,  setArrastando]  = useState(null);   // id do card em drag
   const [colunaAlvo,  setColunaAlvo]  = useState(null);   // coluna sob o card
+  const [movendo,     setMovendo]     = useState("");     // contrato aguardando a confirmação da nova etapa
   const [docForm,     setDocForm]     = useState({ tipo:"CND", numero:"", validade:"" });
   const [etapaForm,   setEtapaForm]   = useState({ id:"", nome:"", valor:"" });
   const [medModal,    setMedModal]    = useState(false);
@@ -503,20 +507,27 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
     return mapa;
   }, [data.rdos]);
 
-  // Move um contrato de coluna. Concluir sem ter medido tudo e permitido (o
-  // usuario manda), mas fica avisado - contrato entregue costuma estar 100%.
-  const moverSituacao = (t, novaSituacao) => {
-    if (t.situacao === novaSituacao) return;
-    const patch = { situacao: novaSituacao, active: novaSituacao !== "concluido" && novaSituacao !== "pausado" ? true : t.active };
-    if (novaSituacao === "concluido") {
-      patch.active = false;
-      if (!t.endDate) patch.endDate = today();
-      const av = avancoContrato(t);
-      if (av < 99.5) showToast(`${t.name} concluído com ${av.toFixed(0)}% medido. Confira as medições em aberto.`, "warn");
+  // Move um contrato de coluna. Concluir e paralisar tiram o contrato dos ativos,
+  // por isso confirmam antes. Concluir sem ter medido tudo e permitido (o usuario
+  // manda), mas a pergunta mostra o avanço - contrato entregue costuma estar 100%.
+  const moverSituacao = async (t, novaSituacao) => {
+    if (movendo || t.situacao === novaSituacao) return;
+    const concluir = novaSituacao === "concluido", inativa = concluir || novaSituacao === "pausado";
+    if (inativa) {
+      const verbo = concluir ? "Concluir" : "Paralisar", av = avancoContrato(t);
+      if (!await confirmar({ title: `${verbo} o contrato de ${t.name}?`, confirmLabel: `${verbo} contrato`,
+        description: `${obraName(t.obraId)} · ${fmt(t.contractValue)} · ${av.toFixed(0)}% medido. O contrato sai dos ativos${
+          concluir ? `${t.endDate ? "" : " e recebe a data final de hoje"}.${av < 99.5 ? " Confira as medições em aberto." : ""}` : " até voltar para Em andamento."}` })) return;
     }
-    if (novaSituacao === "andamento" || novaSituacao === "contratado") patch.endDate = "";
-    if (novaSituacao === "pausado") patch.active = false;
-    update({ ...data, terceirizados: allTerc.map(x => x.id === t.id ? { ...x, ...patch } : x) });
+    setMovendo(t.id);
+    try {
+      const result = await update(atual => ({ ...atual, terceirizados: (atual.terceirizados || []).map(x => x.id === t.id
+        ? { ...x, situacao: novaSituacao, active: !inativa, ...(concluir ? (x.endDate ? {} : { endDate: today() }) : inativa ? {} : { endDate: "" }) } : x) }));
+      if (result?.ok === false) throw new Error(result.reason);
+      showToast(`${t.name} movido para ${colKanban(novaSituacao).l}.`);
+    } catch (error) {
+      showToast(error.message || "O servidor não confirmou a mudança de etapa. Tente novamente.", "error");
+    } finally { setMovendo(""); }
   };
 
   const soltarNaColuna = col => {
@@ -671,8 +682,9 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
   // ponto de partida: os valores sao editaveis um a um logo abaixo.
   const sugerirEtapas = async () => {
     if (!tercAtual) return;
-    if (etapasTerc.length && !window.confirm("Isso substitui as etapas atuais deste contrato. Continuar?")) return;
     if (medicoesTercAtual.length) { showToast("Este contrato já tem medições. Ajuste as etapas manualmente.", "error"); return; }
+    if (etapasTerc.length && !await confirmar({ title: `Substituir as etapas de ${tercAtual.name}?`, tone: "danger", confirmLabel: "Substituir etapas",
+      description: `${contar(etapasTerc.length, "etapa cadastrada sai", "etapas cadastradas saem")} do contrato e as etapas sugeridas entram no lugar.` })) return;
     const nomes = ETAPAS_SUGERIDAS[tercAtual.specialty] || ETAPAS_SUGERIDAS.outros;
     const fatia = Number(tercAtual.contractValue || 0) / nomes.length;
     const etapas=nomes.map((nome, i) => ({ id: uid(), nome, valor: Math.round(fatia * 100) / 100, ordem: i }));
@@ -808,9 +820,10 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
       showToast("Só a última medição pode ser removida - as seguintes partem dela.", "error"); return;
     }
     if (m.pagamentoId) { showToast("Esta medição já virou pagamento. Remova o pagamento primeiro.", "error"); return; }
-    const motivo=window.prompt(`Motivo do cancelamento da medição ${m.numero}:`);
-    if(!String(motivo||"").trim())return;
     if(!dispatchCommand||thirdPartyCommandPending)return;
+    const motivo=await pedirMotivo({title:`Cancelar a medição ${m.numero}?`,confirmLabel:"Cancelar medição",cancelLabel:"Manter medição",
+      description:`${tercAtual?.name||"Contrato"} · ${fmt(m.total)}. A medição sai do avanço do contrato e fica guardada para auditoria.`});
+    if(!motivo)return;
     setThirdPartyCommandPending(true);
     try {
       const result=await dispatchCommand(atual=>{
@@ -1017,9 +1030,9 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
     ...(podeGerenciarPagamentos ? [["pagamentos","Pagamentos",pendingCount]] : []),
   ];
   const resumoTerceiros = [
-    ["Ativos", activeTerc.length, "Contratos em execução"],
-    totalWeekly > 0 ? ["Custo semanal", fmt(totalWeekly), "Previsão recorrente"] : ["Custo semanal", "Não se aplica", "Nenhum contrato pago por semana"],
-    ["Contratado", fmt(totalContracts), `${contar(kanbanTerc.length,"contrato","contratos")}`],
+    ["Ativos", activeTerc.length, "Sem concluídos e paralisados"],
+    totalWeekly > 0 ? ["Custo semanal", fmt(totalWeekly), "Previsão recorrente"] : ["Custo semanal", "Não se aplica", "Só contratos semanais ou por diária"],
+    ["Contratado", fmt(totalContracts), `${contar(kanbanTerc.length,"contrato","contratos")}, com os encerrados`],
     semPagamentos
       ? ["Documentos críticos", documentosPendentes.length, "Vencidos ou a vencer"]
       : ["Pago", fmt(totalPaidAll), "Histórico acumulado"],
@@ -1058,7 +1071,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
       </section>
 
       {podeGerenciarPagamentos && medicoesAPagar.length > 0 && (
-        <StandardButton variant="secondary" className="terceiros-pending" type="button" onClick={() => setView("medicoes")}>
+        <RecordAction className="terceiros-pending" onClick={() => setView("medicoes")}>
           <span><Ic n="alert" s={15}/></span>
           <span className="terceiros-pending__copy">
             <b>{contar(medicoesAPagar.length,"medição","medições")} aguardando pagamento</b>
@@ -1066,7 +1079,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
           </span>
           <strong>{fmt(totalAPagarMed)}</strong>
           <Ic n="chevR" s={15}/>
-        </StandardButton>
+        </RecordAction>
       )}
 
       {/* Sub-nav */}
@@ -1090,7 +1103,12 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
             : <Sel label="Obra do cadastro" value={filterObra} onChange={setFilterObra} options={[{v:"all",l:"Todas as obras"},...data.obras.map(o=>({v:o.id,l:o.name}))]}/>}
           </div>
         </section>
-</>}
+        {!filteredTerc.length&&(kanbanTerc.length
+          ? <EmptyState title="Nenhum contrato com estes filtros" description="Confira a obra, a especialidade e a busca."
+              action={<Btn v="secondary" onClick={()=>{setSearchTerc("");setFilterSpec("all");if(!obraIdFixo)setFilterObra("all");}}>Limpar filtros</Btn>}/>
+          : <EmptyState title="Nenhum contrato de terceiro cadastrado" description="Cadastre o prestador e o contrato para acompanhar etapas, medições e pagamentos."
+              action={podeGerenciarContratos&&<Btn v="secondary" onClick={()=>{setForm(contractDraft||novoContratoVazio());setModal(true);}}>Cadastrar contrato</Btn>}/>)}
+      </>}
       {/*  VIEW: KANBAN  */}
       {view === "kanban" && (<>
         {kanbansPorObra.length>0&&<p className="terceiros-kanban-help">
@@ -1113,7 +1131,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                     <b>{doc.tercName}</b> · {docTercInfo(doc.tipo).l}
                   </span>
                   <strong data-critical={doc.dias <= 7}>
-                    {doc.dias < 0 ? `vencido há ${Math.abs(doc.dias)}d` : doc.dias === 0 ? "vence hoje" : `${doc.dias}d`}
+                    {doc.dias < 0 ? `vencido há ${contar(-doc.dias,"dia","dias")}` : doc.dias === 0 ? "vence hoje" : `vence em ${contar(doc.dias,"dia","dias")}`}
                   </strong>
                 </div>
               ))}
@@ -1122,14 +1140,6 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
         )}
 
         {/* Colunas. Rolagem horizontal no celular; cada card arrasta entre colunas. */}
-        {kanbansPorObra.length === 0 && (
-          <section className="terceiros-empty">
-            <span className="terceiros-empty__icon"><Ic n="users" s={22}/></span>
-            <h3>{kanbanTerc.length ? "Nenhum contrato com estes filtros" : "Nenhum contrato de terceiro cadastrado"}</h3>
-            <p>{kanbanTerc.length ? "Confira a obra, a especialidade e a busca." : "Os contratos cadastrados aparecem aqui."}</p>
-          </section>
-        )}
-
         {/* Um quadro por obra. Só obras COM terceirizados aparecem. Ordem: mais
             terceiros primeiro; no empate, a obra mais no início da execução. */}
         {kanbansPorObra.map(bloco => {
@@ -1159,7 +1169,6 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                   const ativa = colunaAlvo === alvoKey;
                   return (
                     <section key={col.v} className="terceiros-kanban__column" data-dragover={ativa}
-                      style={{"--terceiros-status-color":col.cor}}
                       onDragOver={e => { e.preventDefault(); setColunaAlvo(alvoKey); }}
                       onDragLeave={() => setColunaAlvo(c => c === alvoKey ? null : c)}
                       onDrop={() => soltarNaColuna(col.v)}>
@@ -1183,17 +1192,16 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                         const docWarn = (t.documentos || []).some(d => { const dd = diasAte(d.validade); return dd !== null && dd > 0 && dd <= 30; });
                         const docInvalido = t.documento && !validarDocumento(t.documento, t.tipoPessoa);
                         return (
-                          <article key={t.id} draggable role="button" tabIndex={0}
-                            aria-label={`Abrir contrato de ${t.name}`}
+                          <article key={t.id} draggable
                             onDragStart={() => setArrastando(t.id)}
                             onDragEnd={() => { setArrastando(null); setColunaAlvo(null); }}
                             onClick={() => abrirContrato(t)}
-                            onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();abrirContrato(t);}}}
                             className="terceiros-kanban-card"
                             style={{opacity:arrastando === t.id ? 0.4 : 1}}>
                             <div className="terceiros-kanban-card__header">
                               <div>
-                                <h5>{t.name}</h5>
+                                {/* Só o nome é botão; o clique sobe para o cartão, que abre o contrato. */}
+                                <h5><RecordAction aria-label={`Abrir contrato de ${t.name}`}>{t.name}</RecordAction></h5>
                                 <p>{info.l}</p>
                               </div>
                               {t.contractValue > 0 && (
@@ -1230,12 +1238,12 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                             {/* Mover em telas sem drag (toque): setas discretas */}
                             <div className="terceiros-kanban-card__actions" onClick={e => e.stopPropagation()}>
                               {COLS_KANBAN.map(c => c.v).indexOf(t.situacao) > 0 && (
-                                <StandardButton variant="secondary" type="button"
+                                <StandardButton variant="secondary" type="button" disabled={Boolean(movendo)}
                                   onClick={() => { const i = COLS_KANBAN.findIndex(c => c.v === t.situacao); moverSituacao(t, COLS_KANBAN[i-1].v); }}>
                                   ← <span>Mover para {COLS_KANBAN[COLS_KANBAN.findIndex(c=>c.v===t.situacao)-1].l}</span></StandardButton>
                               )}
                               {COLS_KANBAN.map(c => c.v).indexOf(t.situacao) < COLS_KANBAN.length - 1 && (
-                                <StandardButton variant="secondary" type="button"
+                                <StandardButton variant="secondary" type="button" disabled={Boolean(movendo)}
                                   onClick={() => { const i = COLS_KANBAN.findIndex(c => c.v === t.situacao); moverSituacao(t, COLS_KANBAN[i+1].v); }}>
                                   <span>Mover para {COLS_KANBAN[COLS_KANBAN.findIndex(c=>c.v===t.situacao)+1].l}</span> →</StandardButton>
                               )}
@@ -1261,16 +1269,6 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
 
       {/*  VIEW: CADASTRO  */}
       {view === "cadastro" && (<>
-
-
-        {filteredTerc.length === 0 && (
-          <section className="terceiros-empty">
-            <span className="terceiros-empty__icon"><Ic n="users" s={22}/></span>
-            <h3>Nenhum contrato neste filtro</h3>
-            <p>Altere os filtros ou cadastre um prestador para vinculá-lo a uma obra.</p>
-            <Btn v="secondary" onClick={()=>{setSearchTerc("");setFilterSpec("all");if(!obraIdFixo)setFilterObra("all");}}>Limpar filtros</Btn>
-          </section>
-        )}
 
         {/* Agrupado por obra */}
         {data.obras
@@ -1301,7 +1299,8 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                   const exp = expanded === t.id;
                   return (
                     <article className="terceiros-registry-contract" data-inactive={t.active===false} key={t.id}>
-                      <StandardButton variant="secondary" type="button" className="terceiros-registry-contract__summary"
+                      <RecordAction layout="row" className="terceiros-registry-contract__summary"
+                        style={{"--record-columns":isMobile?"minmax(0,1fr) auto":"minmax(0,1fr) auto 20px"}}
                         aria-expanded={exp} aria-controls={`terceiros-detalhes-${t.id}`}
                         onClick={() => setExpanded(exp ? null : t.id)}>
                         <div className="terceiros-registry-contract__identity">
@@ -1330,7 +1329,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                             <span style={{width:`${pct}%`}} data-critical={pct>90}/>
                           </div>
                         )}
-                      </StandardButton>
+                      </RecordAction>
 
                       {exp && (
                         <div className="terceiros-registry-contract__details" id={`terceiros-detalhes-${t.id}`}>
@@ -1604,7 +1603,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                   </div>
                   <div className="terceiros-stage__value">
                     <strong>{fmt(e.valor)}</strong>
-                    <span data-complete={acum>=100}>{acum.toFixed(1)}% medido</span>
+                    <span data-complete={acum>=100}>{formatProgress(acum)}% medido</span>
                   </div>
                   <div className="terceiros-stage__actions">
                     <StandardButton variant="secondary" onClick={()=>setEtapaForm({ id:e.id, nome:e.nome, valor:String(e.valor) })}
@@ -1893,7 +1892,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
           </div>
         );
         return (
-        <Modal title={form.id?"Editar contrato de terceirizado":"Novo contrato de terceirizado"} onClose={closeContractModal} wide panelClass="terceiros-form-modal">
+        <Modal title={form.id?"Editar contrato de terceirizado":"Novo contrato de terceirizado"} guardEdits={Boolean(form.id)} onClose={closeContractModal} wide panelClass="terceiros-form-modal">
           <div className="terceiros-form-grid" style={{gridTemplateColumns:formGrid(2)}}>
 
             {!form.id && prestadoresUnicos.length > 0 && (
@@ -2059,7 +2058,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
 
       {/* Modal: registrar pagamento */}
       {medModal && tercAtual && (
-        <Modal title={medEditId?`Corrigir medição - ${tercAtual.name}`:`Medição ${medicoesTercAtual.length + 1} - ${tercAtual.name}`}
+        <Modal guardEdits={false} title={medEditId?`Corrigir medição - ${tercAtual.name}`:`Medição ${medicoesTercAtual.length + 1} - ${tercAtual.name}`}
           onClose={fecharMedicao} wide panelClass="measurement-entry-modal"
           footer={<div className="measurement-entry-actions">
             <Btn v="secondary" full onClick={fecharMedicao} disabled={subindoFotosMed||thirdPartyCommandPending}>Cancelar</Btn>
@@ -2073,7 +2072,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
             </AlertDescription></Alert>
             {measurementDraft.session?.attempt&&<Alert variant="warning"><AlertDescription>A confirmação anterior está pendente. Os campos ficam protegidos. Use Repetir confirmação para reenviar a mesma tentativa. Se ela já foi aceita, o servidor retorna a confirmação sem duplicar a medição. Não há reenvio automático ao recarregar.</AlertDescription></Alert>}
             {measurementDraft.outdated&&!measurementDraft.session?.attempt&&<Alert variant="warning"><AlertDescription>A base da medição mudou. O rascunho foi mantido; confira os percentuais e o contrato. Para começar pela base atual, use Descartar rascunho e abra Nova medição novamente.</AlertDescription></Alert>}
-            {!measurementDraft.session?.attempt&&<StandardButton variant="secondary" disabled={subindoFotosMed||thirdPartyCommandPending} onClick={()=>{if(window.confirm('Descartar percentuais, observação e referências das fotos deste rascunho? As fotos já enviadas ao OneDrive não serão excluídas.')&&measurementDraft.discard()){setMedModal(false);setMedEditId('');}}}>Descartar rascunho</StandardButton>}
+            {!measurementDraft.session?.attempt&&<StandardButton variant="secondary" disabled={subindoFotosMed||thirdPartyCommandPending} onClick={async()=>{if(await confirmar({title:'Descartar o rascunho desta medição?',description:'Percentuais, observação e referências das fotos são apagados. As fotos já enviadas ao OneDrive não serão excluídas.',confirmLabel:'Descartar rascunho',cancelLabel:'Continuar medindo',tone:'danger'})&&measurementDraft.discard()){setMedModal(false);setMedEditId('');}}}>Descartar rascunho</StandardButton>}
 
             <p style={{ fontSize:"var(--arcd-type-label)", color:"var(--arcd-text-secondary)", lineHeight:"var(--arcd-line-height-normal)" }}>
               Informe o percentual <b>acumulado</b> de cada etapa - o total executado até hoje, não o avanço da semana.

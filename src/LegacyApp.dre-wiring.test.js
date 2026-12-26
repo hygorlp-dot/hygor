@@ -21,7 +21,6 @@ const comprasSource=readFileSync(resolve(process.cwd(), "src/domains/compras/com
 // Comercial foi extraída de LegacyApp.jsx para seu próprio arquivo em
 // 2026-08-16 (ver docs/PLANO_REDUCAO_LEGACYAPP_SUPABASE.md, item #7) - o
 // contrato de comando dela agora mora aqui, não em `source`.
-const comercialSource=readFileSync(resolve(process.cwd(), "src/domains/comercial/components/ComercialView.jsx"), "utf8");
 // Medições foi extraída de LegacyApp.jsx para seu próprio arquivo em
 // 2026-08-16 (ver docs/PLANO_REDUCAO_LEGACYAPP_SUPABASE.md, item #8) - o
 // contrato de comando dela agora mora aqui, não em `source`.
@@ -95,7 +94,6 @@ describe("contrato de autoria do DRE", () => {
     expect(financialMount).toContain("currentUser={currentUser}");
     expect(financialMount).toContain("dispatchCommand={dispatchOperationalCommand}");
     expect(medicoesSource).toContain("type:OPERATIONAL_COMMAND.CLIENT_MEASUREMENT_RECEIPTS_CHANGED");
-    expect(comercialSource).toContain("type:OPERATIONAL_COMMAND.COMMERCIAL_CONTRACT_ACTIVATED");
     expect(source).not.toContain("medicoes:[...(data.medicoes||[]),...contas]");
     expect(medicoesSource).toContain('origem:"revisao_vencidas"');
     expect(source).not.toContain('origem: "revisao_vencidas", actor:currentUser');

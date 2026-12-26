@@ -2,7 +2,7 @@ import {contar} from '../../../design-system/copy.js';
 import {WorkspaceCommandBar} from '../../../design-system/patterns/WorkspaceCommandBar.jsx';
 import {isFinancialDate} from '../../financeiro/dates.js';
 import {RecordPanel} from '../../../features/workflow/RecordPanel.jsx';
-import {useWorkspaceState,useQueuePosition} from '../../../features/workflow/workspace-session.jsx';
+import {useWorkspaceState,useQueuePosition} from '../../../navigation/workspace-session.jsx';
 import {WorkQueueBoard} from '../../../design-system/patterns/WorkQueueBoard.jsx';
 import {RecordAction} from '../../../design-system/primitives/RecordAction.jsx';
 import { ArrowRight, ClipboardList } from "lucide-react";
@@ -73,7 +73,7 @@ export function PurchaseWorkspace({ model, area, filters, onFiltersChange, onOpe
   const renderRow = row => <tr key={`${row.type}-${row.id}`} data-record={`${row.type}:${row.id}`}>
           <td data-label="Registro / obra"><RecordAction aria-label={`Consultar ${row.code}`} onClick={()=>inspect(row)}>{row.code}</RecordAction><span>{row.obra}</span><small>{stageLabels[row.stage]}</small></td>
           <td data-label="Material e situação"><strong className="purchase-row-title">{row.title}</strong><span>{row.detail}</span>{row.total != null && <small className="purchase-money">{money(row.total)}</small>}</td>
-          <td data-label="Prazo"><span className="purchase-deadline" data-tone={row.deadline.tone}>{row.deadline.label}</span><small>{dateLabel(row.date)}</small></td>
+          <td data-label="Prazo"><span className="purchase-deadline" data-tone={row.deadline.tone}>{row.deadline.label}</span>{row.deadline.label!=="Sem prazo"&&<small>{dateLabel(row.date)}</small>}</td>
           <td data-label="Contato / solicitante"><span>{row.responsible}</span></td>
           <td data-label="Próxima ação">{canAct(row)?<Button variant="secondary" size="sm" onClick={() => onOpen(row)} aria-label={`${row.action} · ${row.code}`}>{row.action}<ArrowRight size={14} aria-hidden="true"/></Button>:<p>Seu perfil permite somente consultar esta etapa.</p>}</td>
         </tr>;
@@ -98,7 +98,7 @@ export function PurchaseWorkspace({ model, area, filters, onFiltersChange, onOpe
     {area === "fila" && <div className="purchase-queue-metrics" aria-label="Prioridades da fila">
       <RecordAction type="button" aria-pressed={!filters.risk && !filters.stage} onClick={() => patch({risk:"",stage:""})}><span>Em andamento</span><strong>{source.length}</strong><small>{moneyHint(totals.valor).replace(" · ","")}</small></RecordAction>
       <RecordAction type="button" data-tone={model.overdue>0?"danger":undefined} aria-pressed={filters.risk === "overdue"} onClick={() => patch({risk:"overdue",stage:""})}><span>Prazo vencido</span><strong>{model.overdue}</strong><small>{moneyHint(totals.valorAtrasado).replace(" · ","")}</small></RecordAction>
-      <RecordAction type="button" title="Vence hoje ou nos próximos 3 dias" data-tone={model.attention>0?"warning":undefined} aria-pressed={filters.risk === "soon"} onClick={() => patch({risk:"soon",stage:""})}><span>Atenção ao prazo</span><strong>{model.attention}</strong><small>{moneyHint(source.filter(row => row.deadline.tone === "warning").reduce((sum, row) => sum + Number(row.total || 0), 0)).replace(" · ","")}</small></RecordAction>
+      <RecordAction type="button" title="Vence hoje ou nos próximos 3 dias" data-tone={model.attention>0?"warning":undefined} aria-pressed={filters.risk === "soon"} onClick={() => patch({risk:"soon",stage:""})}><span>Vence em até 3 dias</span><strong>{model.attention}</strong><small>{moneyHint(source.filter(row => row.deadline.tone === "warning").reduce((sum, row) => sum + Number(row.total || 0), 0)).replace(" · ","")}</small></RecordAction>
       <RecordAction type="button" aria-pressed={filters.stage === "aprovacoes"} onClick={() => patch({stage:"aprovacoes",risk:""})}><span>Em aprovação</span><strong>{model.counts.aprovacoes}</strong></RecordAction>
     </div>}
     <div className="purchase-queue-panel">
@@ -114,7 +114,7 @@ export function PurchaseWorkspace({ model, area, filters, onFiltersChange, onOpe
         <p className="mrc-queue-note">Arrastar prepara uma revisão. Use a ação do cartão para continuar.</p>
         <WorkQueueBoard label="Fila de compras por etapa" groups={Object.entries(stageLabels).filter(([id])=>area==='fila'? !filters.stage||id===filters.stage:id===area).map(([id,label])=>({id,label,items:rows.filter(row=>row.stage===id)}))} itemKey={row=>`${row.type}:${row.id}`} onMove={onMove} renderItem={row=><>
           <RecordAction aria-label={`Consultar ${row.code}`} onClick={()=>inspect(row)}>{row.code} · {row.obra}</RecordAction><strong className="purchase-row-title">{row.title}</strong><p>{row.detail}</p>
-          <span className="purchase-deadline" data-tone={row.deadline.tone}>{row.deadline.label}</span><small>{dateLabel(row.date)}</small><p>{row.responsible}</p>
+          <span className="purchase-deadline" data-tone={row.deadline.tone}>{row.deadline.label}</span>{row.deadline.label!=="Sem prazo"&&<small>{dateLabel(row.date)}</small>}<p>{row.responsible}</p>
           {row.total!=null&&<strong>{money(row.total)}</strong>}{canAct(row)?<Button variant="secondary" size="sm" onClick={()=>onOpen(row)} aria-label={`${row.action} · ${row.code}`}>{row.action}<ArrowRight size={14} aria-hidden="true"/></Button>:<p>Seu perfil permite somente consultar esta etapa.</p>}
         </>}/>
       </>:<div className="purchase-table-scroll" tabIndex={0} role="region" aria-label="Registros da fila de compras"><table className="arcd-data-table__table purchase-queue-table">

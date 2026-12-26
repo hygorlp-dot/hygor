@@ -8,10 +8,10 @@ import { PROJECT_STAGES, PROJECT_DISCIPLINES, PROJECT_STATUSES } from "./model.j
 import { TASK_STATUSES, TASK_PRIORITIES } from "./kanban-model.js";
 
 const options = values => values.map(value => ({ value, label: value }));
-export function ProjectForm({ project, data, currentUser, busy, onSave, onCancel }) {
+export function ProjectForm({ project, data, currentUser, busy, onSave, onCancel, onEdited }) {
   const [form, setForm] = useState(() => project || { name: "", client: "", obraId: currentUser.obraId || "", responsibleId: currentUser.id, discipline: "Arquitetura", stage: "Levantamento", deadline: "", plannedHours: "", description: "", status: "ativo", kanbanLimits: { em_andamento: 3, em_revisao: 2 }, requireApprovedDeliveries: false });
   const field = name => ({ value: form[name] ?? "", onChange: event => setForm(previous => ({ ...previous, [name]: event.target.value, ...(name === "stage" && event.target.value === "Concluído" ? { status: "concluido" } : name === "status" && event.target.value === "ativo" && previous.stage === "Concluído" ? { stage: "Executivo" } : {}) })) });
-  return <form className="engineering-form" onSubmit={event => { event.preventDefault(); onSave(form); }} aria-label={project ? "Editar projeto" : "Novo projeto"}>
+  return <form className="engineering-form" onChange={onEdited} onSubmit={event => { event.preventDefault(); onSave(form); }} aria-label={project ? "Editar projeto" : "Novo projeto"}>
     <h2>{project ? "Editar projeto" : "Novo projeto"}</h2>
     <fieldset disabled={busy} className="engineering-fields">
       <Input label="Nome do projeto" required autoFocus maxLength={200} {...field("name")} />
@@ -35,7 +35,7 @@ export function ProjectForm({ project, data, currentUser, busy, onSave, onCancel
   </form>;
 }
 
-export function RecordForm({ kind, project, record, data, currentUser, busy, onSave, onCancel }) {
+export function RecordForm({ kind, project, record, data, currentUser, busy, onSave, onCancel, onEdited }) {
   const formRef = useRef(null);
   useEffect(() => {
     formRef.current?.scrollIntoView({ block: "nearest" });
@@ -50,7 +50,7 @@ export function RecordForm({ kind, project, record, data, currentUser, busy, onS
   });
   const field = name => ({ value: form[name] ?? "", onChange: event => setForm(previous => ({ ...previous, [name]: event.target.value })) });
   const title = { task: record ? "Editar atividade" : "Nova atividade", link: "Adicionar link", revision: "Enviar revisão", review: "Registrar parecer", adjust: "Ajustar horas" }[kind];
-  return <form ref={formRef} className="engineering-form" aria-label={title} onSubmit={event => { event.preventDefault(); onSave(form); }}>
+  return <form ref={formRef} className="engineering-form" onChange={onEdited} aria-label={title} onSubmit={event => { event.preventDefault(); onSave(form); }}>
     <h3>{title}</h3>
     <fieldset disabled={busy} className="engineering-fields">
       {["task", "link"].includes(kind) && <Input label="Título" required maxLength={200} {...field("title")} />}

@@ -1,12 +1,16 @@
 import { useMemo, useState } from "react";
 import { Button } from "../../design-system/primitives/Button.jsx";
-import { Btn, Ic, Inp, MiniKpi, Modal, PageHero, Sel, TabRow } from "../../legacy/ui.jsx";
-import { C } from "../../legacy/palette.js";
+import { Btn, Ic, Inp, Modal, PageHero, Sel } from "../../legacy/ui.jsx";
+import { Badge } from "../../design-system/primitives/Badge.jsx";
+import { StatusBadge } from "../../design-system/patterns/StatusBadge.jsx";
+import { FilterBar } from "../../design-system/patterns/FilterBar.jsx";
+import { WorkspaceNavigation } from "../../design-system/patterns/WorkspaceNavigation.jsx";
+import { useEnvioUnico } from "../../hooks/useEnvioUnico.js";
+import { useWorkspaceState } from "../../navigation/workspace-session.jsx";
 import { fmt, fmtCompact, fmtDate, today, uid } from "../../legacy/format.js";
 import { contar } from "../../design-system/copy.js";
 import { EmptyState } from "../../design-system/patterns/FeedbackState.jsx";
 import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
-import { useBreakpoint } from "../../hooks/useBreakpoint";
 import { ModalCotacaoWhatsApp } from "../../domains/compras/LegacySupport.jsx";
 import { getPlanningBudget } from "../../domains/orcamentos/calculations.js";
 import { orcamentoDaObra, somaDias } from "../../domains/planejamento/legacy-engine.js";
@@ -138,11 +142,11 @@ const calcCurvaMateriais = (data, hojeIso) => {
 // motor de marcos/curva ABC em src/domains/suprimentos - três coisas
 // diferentes que disputavam o mesmo nome (raio-X de 25/08/2026).
 export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }) {
-  const { formGrid } = useBreakpoint();
   const {navigate}=useWorkflow();
-  const [aba, setAba] = useState("curva");   // curva | precos | alertas
-  const [busca, setBusca] = useState("");
-  const [filtroClasse, setFiltroClasse] = useState("todas");
+  const [aba, setAba] = useWorkspaceState("supr","area","curva");   // curva | precos | alertas
+  const [busca, setBusca] = useWorkspaceState("supr","busca","");
+  const [filtroClasse, setFiltroClasse] = useWorkspaceState("supr","classe","todas");
+  const [enviando, enviar] = useEnvioUnico();
   const [cotModal, setCotModal] = useState(null);   // {codigo, descricao, unidade}
 
   const curva = useMemo(() => calcCurvaMateriais(data, today()),
@@ -152,17 +156,19 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
   const fornName = id => fornecedores.find(f=>f.id===id)?.nome || "";
 
   const STAT = {
-    atrasado:{l:"Atrasado", c:C.red},
-    urgente: {l:"Urgente",  c:C.orange},
-    proximo: {l:"Próximo",  c:C.yellowD},
-    ok:      {l:"No prazo", c:C.green},
-    sem_data:{l:"Sem data", c:C.muted},
+    atrasado:{label:"Atrasado", tone:"danger"},
+    urgente: {label:"Urgente",  tone:"warning"},
+    proximo: {label:"Próximo",  tone:"neutral"},
+    ok:      {label:"No prazo", tone:"neutral"},
+    sem_data:{label:"Sem data", tone:"neutral"},
   };
-  const CLASSE_COR = { A:C.red, B:C.orange, C:C.blue };
+  const novaCotacao = l => setCotModal({ codigo:l.codigo, descricao:l.descricao, unidade:l.unidade, fornecedorId:"", fornecedorNome:"", preco:"", data:today(), obs:"" });
 
   const linhasFiltradas = curva.linhas
     .filter(l => filtroClasse==="todas" || l.classe===filtroClasse)
-    .filter(l => [l.codigo,l.descricao].join(" ").toLowerCase().includes(busca.toLowerCase()));
+    .filter(l => [l.codigo,l.descricao].join(" ").toLowerCase().includes(busca.trim().toLowerCase()));
+  const pesquisasVencidas = linhasFiltradas.filter(l => l.pesquisaVencida);
+  const filtrado = Boolean(busca.trim()) || filtroClasse!=="todas";
 
   // Ordena a curva por urgência de compra (atrasado > urgente > ...), depois classe.
   const ordemStatus = { atrasado:0, urgente:1, proximo:2, ok:3, sem_data:4 };
@@ -171,15 +177,16 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
     (a.classe.localeCompare(b.classe)));
 
   // Salvar uma cotação de fornecedor.
-  const salvarCotacao = (f) => {
-    if(!f.fornecedorId && !f.fornecedorNome){ showToast("Escolha o fornecedor.","error"); return; }
-    if(!(Number(f.preco)>0)){ showToast("Informe o preço.","error"); return; }
+  const salvarCotacao = async f => {
+    const erros = { fornecedor:!f.fornecedorId && !f.fornecedorNome.trim() && "Escolha ou digite o fornecedor.", preco:!(Number(f.preco)>0) && "Informe um preço maior que zero." };
+    if(erros.fornecedor||erros.preco){ setCotModal({...f,erros}); return; }
     const nova = {
       id: uid(), codigo: f.codigo, descricao: f.descricao, unidade: f.unidade||"UN",
       fornecedorId: f.fornecedorId||"", fornecedorNome: f.fornecedorId ? fornName(f.fornecedorId) : (f.fornecedorNome||""),
       preco: Number(f.preco), data: f.data||today(), obs: f.obs||"",
     };
-    update({ ...data, cotacoesMaterial: [...(data.cotacoesMaterial||[]), nova] });
+    const result = await update(atual => ({ ...atual, cotacoesMaterial: [...(atual.cotacoesMaterial||[]), nova] }));
+    if(!result?.ok){ showToast("O servidor não confirmou a cotação. Os dados continuam abertos para uma nova tentativa.","error"); return; }
     setCotModal(null);
     showToast("Cotação registrada.");
   };
@@ -212,9 +219,8 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
   return (
     <div className="anim" style={{ display:"flex", flexDirection:"column", gap:"var(--arcd-space-3)" }}>
       <PageHero
-        eyebrow="Compras"
-        title="Curva de compra e preços"
-        description={`${contar(curva.linhas.length,"material","materiais")} na carteira de obras · ${curva.alertasPesquisa.length} a pesquisar`}
+        title="Curva e preços"
+        description={`Quando comprar cada material e quanto ele custa · ${contar(curva.linhas.length,"material","materiais")} nas obras`}
         actions={itensUrgentes.length>0&&<Btn size="sm" v="secondary" onClick={()=>setCotWppS(true)}><Ic n="cart"/> Cotar urgentes ({itensUrgentes.length})</Btn>}
       />
       {cotWppS&&<ModalCotacaoWhatsApp titulo={`Cotação · ${contar(itensUrgentes.length,"item urgente","itens urgentes")} da carteira`}
@@ -227,7 +233,7 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
           :curva.pendencias.length?`${contar(new Set(curva.pendencias.map(p=>p.obra.id)).size,"obra precisa","obras precisam")} de orçamento ou planejamento. Veja abaixo o que falta em cada uma.`
           :"Cadastre uma obra com orçamento e planejamento para montar a curva."}
         action={unicaPendencia&&acoesPendencia(unicaPendencia)}/>}
-      {curva.pendencias.length>0&&!unicaPendencia&&<TaskDisclosure summary="Vínculos do orçamento e planejamento por obra" defaultOpen={curva.linhas.length===0}>
+      {curva.pendencias.length>0&&!unicaPendencia&&<TaskDisclosure summary="O que falta em cada obra" defaultOpen={curva.linhas.length===0}>
         <ul className="grid gap-3">{curva.pendencias.map(pendencia=><li key={`${pendencia.obra.id}-${pendencia.planejamento}`}>
           <strong>{pendencia.obra.name||pendencia.obra.id}</strong>
           <p>{causaPendencia(pendencia)}</p>
@@ -237,36 +243,23 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
 
       {curva.linhas.length>0&&<>
       {/* KPIs rápidos */}
-      <div style={{ display:"grid", gridTemplateColumns:formGrid(2), gap:"var(--arcd-space-2)" }}>
-        <MiniKpi label="Comprar já (atrasado)" value={totalAtrasado} cor={totalAtrasado?C.red:C.muted}/>
-        <MiniKpi label="Comprar em breve" value={totalUrgente} cor={totalUrgente?C.orange:C.muted}/>
-        <MiniKpi label="A pesquisar preço" value={curva.alertasPesquisa.length} cor={curva.alertasPesquisa.length?C.orange:C.muted}/>
-        <MiniKpi label="Economia potencial" value={fmtCompact(economiaPotencial)} cor={C.green}/>
-      </div>
+      <dl className="mrc-kpi-strip mrc-kpi-strip--summary" aria-label="Resumo da curva">{[["Compra atrasada",totalAtrasado,totalAtrasado>0],["Comprar em até 7 dias",totalUrgente],["Preço a pesquisar",curva.alertasPesquisa.length],["Economia possível",fmtCompact(economiaPotencial)]]
+        .map(([rotulo,valor,desvio])=><div key={rotulo} className="mrc-kpi-strip__item" data-tone={desvio?"danger":undefined}><dt className="mrc-kpi__label">{rotulo}</dt><dd className="mrc-kpi__value">{valor}</dd></div>)}</dl>
 
       {/* Abas */}
-      <TabRow tabs={[["curva","Curva de necessidade"],["precos","Comparação de preços"],["alertas","Pesquisa de preço"]]} active={aba} onChange={setAba}/>
+      <WorkspaceNavigation label="Áreas de Curva e preços" active={aba} onChange={setAba} items={[{id:"curva",label:"Curva de necessidade"},{id:"precos",label:"Comparação de preços"},{id:"alertas",label:"Pesquisa de preço"}]}/>
 
       {/* filtros comuns */}
-      <div style={{ display:"flex", gap:"var(--arcd-space-2)", flexWrap:"wrap", alignItems:"center" }}>
-        <div style={{ flex:1, minWidth:160 }}><Inp label="" value={busca} onChange={setBusca} placeholder="Buscar material ou código..."/></div>
-        <div style={{ display:"flex", gap:"var(--arcd-space-1)" }}>
-          {["todas","A","B","C"].map(cl=>(
-            <button key={cl} onClick={()=>setFiltroClasse(cl)} style={{
-              border:`var(--arcd-border-width) solid ${filtroClasse===cl?(CLASSE_COR[cl]||C.text):C.border}`,
-              background: filtroClasse===cl?`${CLASSE_COR[cl]||C.text}12`:"transparent",
-              color: filtroClasse===cl?(CLASSE_COR[cl]||C.text):"var(--arcd-text-secondary)",
-              borderRadius:"var(--arcd-radius-control)", padding:"var(--arcd-space-1) var(--arcd-space-3)", fontSize:"var(--arcd-type-control)", fontWeight:600, cursor:"pointer" }}>
-              {cl==="todas"?"Todas":`Classe ${cl}`}
-            </button>
-          ))}
-        </div>
-      </div>
+      <FilterBar label="Filtros dos materiais" layout="grid">
+        <Inp label="Buscar material" value={busca} onChange={setBusca} placeholder="Nome ou código"/>
+        <Sel label="Classe" value={filtroClasse} onChange={setFiltroClasse} options={[{v:"todas",l:"Todas as classes"},{v:"A",l:"Classe A"},{v:"B",l:"Classe B"},{v:"C",l:"Classe C"}]}/>
+      </FilterBar>
+      {filtrado&&!linhasFiltradas.length&&aba!=="alertas"&&<EmptyState title="Nenhum material neste filtro" description="Procure por outro nome ou código, ou escolha outra classe." action={<Button variant="secondary" onClick={()=>{setBusca("");setFiltroClasse("todas");}}>Limpar filtros</Button>}/>}
 
       </>}
 
       {/* ---------- CURVA DE NECESSIDADE ---------- */}
-      {aba==="curva" && curva.linhas.length>0 && (
+      {aba==="curva" && linhasCurva.length>0 && (
         <div style={{ overflow:"auto", border:`var(--arcd-border-width) solid var(--arcd-border-default)`, borderRadius:"var(--arcd-box-radius)", background:"var(--arcd-surface-card)" }}>
           <table className="arcd-data-table__table" style={{ width:"100%", borderCollapse:"collapse", minWidth:680 }}>
             <thead><tr style={{ borderBottom:`var(--arcd-border-width) solid var(--arcd-border-default)` }}>
@@ -276,7 +269,6 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
             </tr></thead>
             <tbody>
               {linhasCurva.map(l=>{
-                const st = STAT[l.statusCompra];
                 return (
                   <tr key={l.codigo} style={{ borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)` }}>
                     <td style={{ padding:"var(--arcd-space-2) var(--arcd-space-2)" }}>
@@ -284,15 +276,15 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
                       <div style={{ fontSize:"var(--arcd-type-caption)", color:"var(--arcd-text-secondary)" }}>{l.fonte} {l.codigo}</div>
                     </td>
                     <td style={{ padding:"var(--arcd-space-2) var(--arcd-space-2)" }}>
-                      <span style={{ fontSize:"var(--arcd-type-caption)", fontWeight:600, color:CLASSE_COR[l.classe], background:`${CLASSE_COR[l.classe]}14`, padding:"var(--arcd-space-half) var(--arcd-space-2)", borderRadius:"var(--arcd-radius-pill)" }}>{l.classe}</span>
+                      <Badge>{l.classe}</Badge>
                     </td>
                     <td style={{ padding:"var(--arcd-space-2) var(--arcd-space-2)", textAlign:"right", color:"var(--arcd-text-primary)", whiteSpace:"nowrap" }}>{l.quantidade.toLocaleString("pt-BR")} {l.unidade}</td>
                     <td style={{ padding:"var(--arcd-space-2) var(--arcd-space-2)", whiteSpace:"nowrap" }}>
-                      {l.dataCompra ? <span style={{ color:st.c, fontWeight:600 }}>{fmtDate(l.dataCompra)}</span> : <span style={{ color:"var(--arcd-text-secondary)" }}>—</span>}
-                      {l.diasAteComprar!==null && <div style={{ fontSize:"var(--arcd-type-caption)", color:"var(--arcd-text-secondary)" }}>{l.diasAteComprar<0?`${-l.diasAteComprar}d atrás`:`em ${l.diasAteComprar}d`}</div>}
+                      {l.dataCompra ? <span style={{ fontWeight:600 }}>{fmtDate(l.dataCompra)}</span> : <span style={{ color:"var(--arcd-text-secondary)" }}>—</span>}
+                      {l.diasAteComprar!==null && <div style={{ fontSize:"var(--arcd-type-caption)", color:"var(--arcd-text-secondary)" }}>{l.diasAteComprar<0?`há ${contar(-l.diasAteComprar,"dia","dias")}`:l.diasAteComprar?`em ${contar(l.diasAteComprar,"dia","dias")}`:"hoje"}</div>}
                     </td>
                     <td style={{ padding:"var(--arcd-space-2) var(--arcd-space-2)" }}>
-                      <span style={{ fontSize:"var(--arcd-type-caption)", fontWeight:600, color:st.c }}>{st.l}</span>
+                      <StatusBadge status={l.statusCompra} catalog={STAT}/>
                     </td>
                     <td style={{ padding:"var(--arcd-space-2) var(--arcd-space-2)", fontSize:"var(--arcd-type-table)", color:"var(--arcd-text-secondary)", maxWidth:130, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{l.obras.join(", ")}</td>
                   </tr>
@@ -313,12 +305,12 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
               <div key={l.codigo} style={{ background:"var(--arcd-surface-card)", border:`var(--arcd-border-width) solid var(--arcd-border-default)`, borderRadius:"var(--arcd-box-radius)", padding:"var(--arcd-space-3) var(--arcd-space-3)" }}>
                 <div style={{ display:"flex", justifyContent:"space-between", gap:"var(--arcd-space-2)", marginBottom:"var(--arcd-space-2)", flexWrap:"wrap" }}>
                   <div style={{ minWidth:0 }}>
-                    <span style={{ fontSize:"var(--arcd-type-caption)", fontWeight:600, color:CLASSE_COR[l.classe], background:`${CLASSE_COR[l.classe]}14`, padding:"1px var(--arcd-space-1)", borderRadius:"var(--arcd-radius-pill)", marginRight:"var(--arcd-space-1)" }}>{l.classe}</span>
+                    <Badge>Classe {l.classe}</Badge>{" "}
                     <b style={{ fontSize:"var(--arcd-type-body)", color:"var(--arcd-text-primary)" }}>{l.descricao}</b>
                     <div style={{ fontSize:"var(--arcd-type-caption)", color:"var(--arcd-text-secondary)", marginTop:1 }}>{l.fonte} {l.codigo} · {l.unidade}</div>
                   </div>
-                  <Btn size="sm" v="secondary" onClick={()=>setCotModal({ codigo:l.codigo, descricao:l.descricao, unidade:l.unidade, fornecedorId:"", fornecedorNome:"", preco:"", data:today(), obs:"" })}>
-                    <Ic n="plus"/> Cotação
+                  <Btn size="sm" v="secondary" ariaLabel={`Registrar cotação de ${l.descricao}`} onClick={()=>novaCotacao(l)}>
+                    <Ic n="plus"/> Registrar cotação
                   </Btn>
                 </div>
                 <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:"var(--arcd-space-2)" }}>
@@ -329,14 +321,14 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
                   <div>
                     <p style={{ fontSize:"var(--arcd-type-caption)", color:"var(--arcd-text-secondary)", textTransform:"uppercase", letterSpacing:.4 }}>Melhor fornecedor</p>
                     {temCot
-                      ? <><p style={{ fontSize:"var(--arcd-type-body)", fontWeight:600, color:maisBarato?C.green:C.red }}>{fmt(l.melhorCotacao.preco)}</p>
+                      ? <><p style={{ fontSize:"var(--arcd-type-body)", fontWeight:600, color:maisBarato?"var(--arcd-text-primary)":"var(--arcd-danger-text)" }}>{fmt(l.melhorCotacao.preco)}</p>
                           <p style={{ fontSize:"var(--arcd-type-caption)", color:"var(--arcd-text-secondary)" }}>{l.melhorCotacao.fornecedorNome} · {fmtDate(l.melhorCotacao.data)}</p></>
                       : <p style={{ fontSize:"var(--arcd-type-body)", color:"var(--arcd-text-secondary)", marginTop:"var(--arcd-space-half)" }}>Sem cotação</p>}
                   </div>
                   <div>
                     <p style={{ fontSize:"var(--arcd-type-caption)", color:"var(--arcd-text-secondary)", textTransform:"uppercase", letterSpacing:.4 }}>Diferença</p>
                     {temCot
-                      ? <p style={{ fontSize:"var(--arcd-type-body)", fontWeight:600, color:maisBarato?C.green:C.red }}>
+                      ? <p style={{ fontSize:"var(--arcd-type-body)", fontWeight:600, color:maisBarato?"var(--arcd-text-primary)":"var(--arcd-danger-text)" }}>
                           {maisBarato?"−":"+"}{fmt(Math.abs(l.economiaVsBase))}
                           <span style={{ fontSize:"var(--arcd-type-caption)", fontWeight:600 }}> ({Math.round(Math.abs(l.economiaPct))}%)</span>
                         </p>
@@ -346,10 +338,10 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
                 {/* Sugestão de fornecedor */}
                 {temCot && (
                   <div style={{ marginTop:"var(--arcd-space-2)", paddingTop:"var(--arcd-space-2)", borderTop:`var(--arcd-border-width) solid var(--arcd-border-subtle)`, display:"flex", alignItems:"center", gap:"var(--arcd-space-2)" }}>
-                    <Ic n="check" s={13} color={C.green}/>
+                    <Ic n="check" s={13}/>
                     <span style={{ fontSize:"var(--arcd-type-label)", color:"var(--arcd-text-primary)" }}>
                       Sugestão: <b>{l.melhorCotacao.fornecedorNome}</b> a {fmt(l.melhorCotacao.preco)}/{l.unidade}
-                      {maisBarato && <span style={{ color:C.green }}> — economia de {fmt(l.economiaVsBase*l.quantidade)} no total</span>}
+                      {maisBarato && `, economia de ${fmt(l.economiaVsBase*l.quantidade)} no total`}
                     </span>
                   </div>
                 )}
@@ -362,27 +354,27 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
       {/* ---------- PESQUISA DE PREÇO (ALERTAS ABC) ---------- */}
       {aba==="alertas" && curva.linhas.length>0 && (
         <div style={{ display:"flex", flexDirection:"column", gap:"var(--arcd-space-2)" }}>
-          <div style={{ background:`${C.blue}0C`, border:`var(--arcd-border-width) solid ${C.blue}33`, borderRadius:"var(--arcd-box-radius)", padding:"var(--arcd-space-2) var(--arcd-space-3)", fontSize:"var(--arcd-type-label)", color:"var(--arcd-text-muted)", lineHeight:1.5 }}>
-            Regra de pesquisa por curva ABC: <b style={{color:CLASSE_COR.A}}>classe A</b> a cada 1 mês, <b style={{color:CLASSE_COR.B}}>classe B</b> a cada 2 meses, <b style={{color:CLASSE_COR.C}}>classe C</b> a cada 3 meses. Itens abaixo estão com pesquisa vencida.
-          </div>
-          {curva.alertasPesquisa.filter(l=>filtroClasse==="todas"||l.classe===filtroClasse).length===0
-            ? <div style={{ padding:"var(--arcd-space-5)", textAlign:"center", color:C.green, fontSize:"var(--arcd-type-body)" }}><Ic n="check" s={14} color={C.green}/> Nenhuma pesquisa vencida. Preços em dia.</div>
-            : curva.alertasPesquisa.filter(l=>filtroClasse==="todas"||l.classe===filtroClasse).map(l=>(
-              <div key={l.codigo} style={{ background:"var(--arcd-surface-card)", border:`var(--arcd-border-width) solid var(--arcd-border-default)`, borderLeft:`var(--arcd-border-width) solid ${CLASSE_COR[l.classe]}`, borderRadius:"var(--arcd-box-radius)", padding:"var(--arcd-space-2) var(--arcd-space-3)", display:"flex", justifyContent:"space-between", gap:"var(--arcd-space-2)", alignItems:"center", flexWrap:"wrap" }}>
+          <p style={{ fontSize:"var(--arcd-type-label)", color:"var(--arcd-text-secondary)" }}>
+            Refaça a pesquisa da classe A a cada 30 dias, da B a cada 60 e da C a cada 90. Estes materiais passaram do prazo.
+          </p>
+          {!pesquisasVencidas.length
+            ? <EmptyState title="Nenhuma pesquisa vencida" description={filtrado?"Nenhum material deste filtro passou do prazo de pesquisa.":"Todos os materiais têm cotação dentro do prazo."}/>
+            : pesquisasVencidas.map(l=>(
+              <div key={l.codigo} style={{ background:"var(--arcd-surface-card)", border:`var(--arcd-border-width) solid var(--arcd-border-default)`, borderRadius:"var(--arcd-box-radius)", padding:"var(--arcd-space-2) var(--arcd-space-3)", display:"flex", justifyContent:"space-between", gap:"var(--arcd-space-2)", alignItems:"center", flexWrap:"wrap" }}>
                 <div style={{ minWidth:0 }}>
                   <div style={{ display:"flex", alignItems:"center", gap:"var(--arcd-space-1)" }}>
-                    <span style={{ fontSize:"var(--arcd-type-caption)", fontWeight:600, color:CLASSE_COR[l.classe], background:`${CLASSE_COR[l.classe]}14`, padding:"1px var(--arcd-space-1)", borderRadius:"var(--arcd-radius-pill)" }}>{l.classe}</span>
+                    <Badge>Classe {l.classe}</Badge>
                     <b style={{ fontSize:"var(--arcd-type-body)", color:"var(--arcd-text-primary)" }}>{l.descricao}</b>
                   </div>
                   <p style={{ fontSize:"var(--arcd-type-caption)", color:"var(--arcd-text-secondary)", marginTop:"var(--arcd-space-half)" }}>
                     {l.ultimaPesquisa
-                      ? `Última pesquisa há ${l.diasDesdePesquisa} dias (limite ${l.periodoPesquisa}d)`
+                      ? `Última pesquisa há ${contar(l.diasDesdePesquisa,"dia","dias")}, prazo de ${l.periodoPesquisa} dias`
                       : "Nunca pesquisado"}
                     {" · "}{l.fonte} {l.codigo}
                   </p>
                 </div>
-                <Btn size="sm" onClick={()=>setCotModal({ codigo:l.codigo, descricao:l.descricao, unidade:l.unidade, fornecedorId:"", fornecedorNome:"", preco:"", data:today(), obs:"" })}>
-                  Pesquisar preço
+                <Btn size="sm" v="secondary" ariaLabel={`Registrar cotação de ${l.descricao}`} onClick={()=>novaCotacao(l)}>
+                  Registrar cotação
                 </Btn>
               </div>
             ))}
@@ -397,17 +389,17 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
               <p style={{ fontSize:"var(--arcd-type-body)", fontWeight:600, color:"var(--arcd-text-primary)" }}>{cotModal.descricao}</p>
               <p style={{ fontSize:"var(--arcd-type-caption)", color:"var(--arcd-text-secondary)" }}>{cotModal.codigo} · {cotModal.unidade}</p>
             </div>
-            <Sel label="Fornecedor" value={cotModal.fornecedorId} onChange={v=>setCotModal(f=>({...f,fornecedorId:v}))}
-              options={[{v:"",l:"— escolher / digitar abaixo —"}, ...fornecedores.map(f=>({v:f.id,l:f.nome}))]}/>
+            <Sel label="Fornecedor *" error={!cotModal.fornecedorId&&!cotModal.fornecedorNome.trim()&&cotModal.erros?.fornecedor||""} value={cotModal.fornecedorId} onChange={v=>setCotModal(f=>({...f,fornecedorId:v}))}
+              options={[{v:"",l:"Escolher ou digitar abaixo"}, ...fornecedores.map(f=>({v:f.id,l:f.nome}))]}/>
             {!cotModal.fornecedorId && (
               <Inp label="Ou nome do fornecedor" value={cotModal.fornecedorNome} onChange={v=>setCotModal(f=>({...f,fornecedorNome:v}))} placeholder="Depósito X"/>
             )}
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"var(--arcd-space-2)" }}>
-              <Inp label="Preço unitário (R$) *" type="number" value={cotModal.preco} onChange={v=>setCotModal(f=>({...f,preco:v}))}/>
+              <Inp label="Preço unitário (R$) *" error={!(Number(cotModal.preco)>0)&&cotModal.erros?.preco||""} type="number" value={cotModal.preco} onChange={v=>setCotModal(f=>({...f,preco:v}))}/>
               <Inp label="Data" type="date" value={cotModal.data} onChange={v=>setCotModal(f=>({...f,data:v}))}/>
             </div>
             <Inp label="Observação" value={cotModal.obs} onChange={v=>setCotModal(f=>({...f,obs:v}))} placeholder="Prazo de entrega, condição..."/>
-            <Btn full onClick={()=>salvarCotacao(cotModal)}><Ic n="check"/> Salvar cotação</Btn>
+            <Btn full loading={!!enviando&&"Salvando…"} onClick={()=>enviar("cotacao",()=>salvarCotacao(cotModal))}><Ic n="check"/> Salvar cotação</Btn>
           </div>
         </Modal>
       )}

@@ -1,6 +1,6 @@
 import type { OPERATIONAL_COMMAND } from "../../sync/operational-commands.js";
 
-type Work = {
+export type Work = {
   id: string;
   name: string;
   status?: string;
@@ -9,7 +9,7 @@ type Work = {
   contractValue?: number;
 };
 
-type Employee = {
+export type Employee = {
   id: string;
   name: string;
   role?: string;
@@ -39,11 +39,12 @@ type ReactivateEmployeeCommand = {
   };
 };
 
+type SaveResult = Promise<{ ok: boolean; reason?: string } | null | undefined>;
+
 export type ArchivedRecordsProps = {
   data: ArchivedSnapshot;
-  update: (data: ArchivedSnapshot) => void;
+  update: (build: (current: ArchivedSnapshot) => ArchivedSnapshot) => SaveResult;
   showToast?: (message: string, tone?: "error") => void;
-  onTab?: (tabId: "obras" | "equipe") => void;
-  dispatchCommand: (build: (current: ArchivedSnapshot) => ReactivateEmployeeCommand) =>
-    Promise<{ ok: boolean; reason?: string } | null | undefined>;
+  onTab?: (tabId: "obras" | "equipe", workId?: string) => void;
+  dispatchCommand: (build: (current: ArchivedSnapshot) => ReactivateEmployeeCommand) => SaveResult;
 };

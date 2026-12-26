@@ -51,11 +51,11 @@ it('sem resposta do servidor, o aviso pede para conferir a internet e não inven
   expect(erro.textContent).toContain('Nenhuma leitura deste mês deu certo nesta sessão.');
 });
 
-it('resposta válida sem demonstrativo aponta lançamentos e Conciliação como o que conferir',async()=>{
+it('mês sem demonstrativo é um vazio, não um erro, e aponta o que conferir',async()=>{
   api.consultarDreEmpresaCanonico.mockResolvedValueOnce({status:200,source:'sincronizacao_pendente'});
   await render(vi.fn());
-  const erro=container.querySelector('[role="alert"][data-state="error"]');
-  expect(erro.textContent).toContain('não há demonstrativo para este mês');
-  expect(erro.textContent).toContain('Conciliação está em dia');
-  expect(erro.textContent).not.toContain('respondeu com erro');
+  expect(container.querySelector('[data-state="error"]')).toBeNull();
+  expect(container.textContent).toMatch(/Sem demonstrativo em \S+ \d{4}/);
+  expect(container.textContent).toContain('Conciliação está em dia');
+  expect(botao('Conferir de novo')).toBeTruthy();
 });

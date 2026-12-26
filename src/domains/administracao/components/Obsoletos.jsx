@@ -1,114 +1,143 @@
 // @ts-check
 import { useState } from "react";
 import { PageHeader } from "../../../design-system/patterns/PageHeader.jsx";
+import { EmptyState } from "../../../design-system/patterns/FeedbackState.jsx";
+import { Badge } from "../../../design-system/primitives/Badge.jsx";
+import { confirmar } from "../../../design-system/confirmacao.js";
 import { Tabs as UiTabs, TabsList as UiTabsList, TabsTrigger as UiTabsTrigger } from "../../../components/ui/tabs.jsx";
 // Componentes de abas sem tipos declarados: mesma base usada no resto da Administração.
 const Tabs = /** @type {any} */ (UiTabs), TabsList = /** @type {any} */ (UiTabsList), TabsTrigger = /** @type {any} */ (UiTabsTrigger);
 import { useBreakpoint } from "../../../hooks/useBreakpoint.js";
 import { fmt, fmtDate, uid } from "../../../legacy/format.js";
-import { C } from "../../../legacy/palette.js";
-import { Badge, Btn, Ic } from "../../../legacy/ui.jsx";
+import { Btn, Ic, Inp } from "../../../legacy/ui.jsx";
 import { sessionContext } from "../../../lib/session-context.js";
 import { OPERATIONAL_COMMAND } from "../../sync/operational-commands.js";
 
 /** @typedef {import("./archived-records-contract").ArchivedRecordsProps} ArchivedRecordsProps */
+/** @typedef {import("./archived-records-contract").Work} Work */
+/** @typedef {import("./archived-records-contract").Employee} Employee */
+
+/** @param {unknown} valor */
+const normal = valor => String(valor || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** @param {Work} obra */
+const situacaoObra = obra => obra.status === "paused" ? "Pausada" : "Concluída";
 
 /** @param {ArchivedRecordsProps} props */
 export function Obsoletos({ data, update, showToast, onTab, dispatchCommand }) {
   const { cols } = useBreakpoint();
   const [visao, setVisao] = useState(/** @type {"obras" | "equipe"} */ ("obras"));   // obras | equipe
+  const [busca, setBusca] = useState("");
+  const [ocupado, setOcupado] = useState("");
 
   const obrasInativas = (data.obras || []).filter(o => o.status === "done" || o.status === "paused");
   const equipeInativa = (data.employees || []).filter(e => e.active === false);
+  /** @param {unknown[]} campos */
+  const encontra = campos => normal(campos.join(" ")).includes(normal(busca.trim()));
+  const obras = obrasInativas.filter(o => encontra([o.name, o.address, o.engineer, situacaoObra(o)]));
+  const pessoas = equipeInativa.filter(e => encontra([e.name, e.role, e.terminationReason]));
 
-  // Reativar: obra volta a ativa; funcionario volta a active.
-  /** @param {string} id */
-  const reativarObra = (id) => {
-    update({ ...data, obras: (data.obras || []).map(o => o.id === id ? { ...o, status: "active" } : o) });
-    showToast?.("Obra reativada");
+  // Só anuncia o que o servidor confirmou.
+  /** @param {string} id @param {() => ReturnType<ArchivedRecordsProps["update"]>} gravar @param {string} sucesso @param {string} falha */
+  const executar = async (id, gravar, sucesso, falha) => {
+    setOcupado(id);
+    try {
+      const result = await gravar();
+      if (result?.ok) showToast?.(sucesso);
+      else showToast?.(result?.reason || falha, "error");
+    } catch {
+      showToast?.(falha, "error");
+    } finally {
+      setOcupado("");
+    }
   };
-  /** @param {string} id */
-  const reativarEmp = async id => {
-    const employee=(data.employees||[]).find(item=>item.id===id);
-    const result=await dispatchCommand(atual=>{
-      const vigente=(atual.employees||[]).find(item=>item.id===id);
+
+  /** @param {Work} obra */
+  const reativarObra = async obra => {
+    if (!await confirmar({
+      title: `Reativar a obra ${obra.name}?`,
+      description: "Ela volta à lista de obras ativas e às telas de operação.",
+      confirmLabel: "Reativar obra",
+    })) return;
+    await executar(obra.id,
+      () => update(atual => ({ ...atual, obras: (atual.obras || []).map(o => o.id === obra.id ? { ...o, status: "active" } : o) })),
+      `Obra ${obra.name} reativada.`, "A obra não foi reativada. Tente de novo.");
+  };
+  /** @param {Employee} pessoa */
+  const readmitir = async pessoa => {
+    if (!await confirmar({
+      title: `Readmitir ${pessoa.name}?`,
+      description: "A pessoa volta à equipe ativa. A data e o motivo do desligamento serão apagados do cadastro.",
+      confirmLabel: "Readmitir",
+      tone: "danger",
+    })) return;
+    await executar(pessoa.id, () => dispatchCommand(atual => {
+      const vigente = (atual.employees || []).find(item => item.id === pessoa.id);
       return {
-        type:OPERATIONAL_COMMAND.EMPLOYEE_SAVED,
-        idempotencyKey:`funcionario-reativar-${id}-${uid()}`,
-        expectedVersion:Number(employee?.version||0),
-        payload:{employee:{...vigente,active:true,endDate:"",terminationReason:"",status:"ativo"}},
+        type: OPERATIONAL_COMMAND.EMPLOYEE_SAVED,
+        idempotencyKey: `funcionario-reativar-${pessoa.id}-${uid()}`,
+        expectedVersion: Number(pessoa.version || 0),
+        payload: { employee: { ...vigente, active: true, endDate: "", terminationReason: "", status: "ativo" } },
       };
-    });
-    if(!result?.ok){showToast?.(result?.reason||"O funcionário não foi reativado.","error");return;}
-    showToast?.("Funcionário reativado");
+    }), `${pessoa.name} voltou à equipe ativa.`, "O funcionário não foi readmitido. Tente de novo.");
   };
 
-  const STATUS_OBRA = {
-    done:   { l: "Concluída", c: C.muted },
-    paused: { l: "Pausada",   c: C.orange },
-  };
+  const total = visao === "obras" ? obrasInativas.length : equipeInativa.length;
+  const achados = visao === "obras" ? obras.length : pessoas.length;
 
   return (
     <div className="anim" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
       <PageHeader className="workspace-header" title="Arquivo de obras e pessoas" description="Obras concluídas ou pausadas e funcionários desligados, para consulta e reativação. Nada aqui foi apagado: ponto, DRE e contratos continuam preservados."/>
-      <Tabs value={visao} onValueChange={/** @param {string} id */ id => setVisao(id === "equipe" ? "equipe" : "obras")}>
+      <Tabs value={visao} onValueChange={/** @param {string} id */ id => { setVisao(id === "equipe" ? "equipe" : "obras"); setBusca(""); }}>
         <TabsList className="mrc-submenu" aria-label="Itens do arquivo">
           <TabsTrigger value="obras">Obras · {obrasInativas.length}</TabsTrigger>
           <TabsTrigger value="equipe">Pessoas · {equipeInativa.length}</TabsTrigger>
         </TabsList>
       </Tabs>
 
+      {total > 0 && <Inp label="Pesquisar" value={busca} onChange={setBusca} placeholder={visao === "obras" ? "Nome, endereço, engenheiro ou situação" : "Nome, função ou motivo"} />}
+
+      {total === 0
+        ? <EmptyState title={visao === "obras" ? "Nenhuma obra no arquivo" : "Nenhuma pessoa no arquivo"}
+            description={visao === "obras" ? "Obras marcadas como concluídas ou pausadas aparecem aqui." : "Funcionários desligados em Equipes aparecem aqui."} />
+        : achados === 0 && <EmptyState title="Nenhum resultado para esta pesquisa" action={<Btn v="secondary" onClick={() => setBusca("")}>Limpar pesquisa</Btn>} />}
+
       {/* OBRAS INATIVAS */}
-      {visao === "obras" && (
-        obrasInativas.length === 0
-          ? <VazioObs texto="Nenhuma obra concluída ou pausada no arquivo." />
-          : (
+      {visao === "obras" && obras.length > 0 && (
             <div style={{ display: "grid", gridTemplateColumns: cols(1, 1, 2), gap: "var(--arcd-space-2)" }}>
-              {obrasInativas.map(o => {
-                const st = o.status === "paused" ? STATUS_OBRA.paused : STATUS_OBRA.done;
-                return (
-                  <div key={o.id} style={{ background: "var(--arcd-surface-card)", border: `var(--arcd-border-width) solid var(--arcd-border-default)`,
-                       borderRadius: "var(--arcd-box-radius)", padding: "var(--arcd-space-3) var(--arcd-space-3)" }}>
+              {obras.map(o => (
+                  <div key={o.id} className="mrc-box mrc-box--padded">
                     <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--arcd-space-2)", alignItems: "flex-start" }}>
                       <div style={{ minWidth: 0 }}>
-                        <p className="brk" style={{ fontSize: "var(--arcd-type-body)", fontWeight:600, color: "var(--arcd-text-primary)",
-                                   fontFamily: "var(--arcd-font-sans)" }}>{o.name}</p>
-                        {o.address && <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", marginTop: "var(--arcd-space-half)" }}>{o.address}</p>}
+                        <h2 className="brk arcd-heading-card">{o.name}</h2>
+                        {o.address && <p className="arcd-body-muted">{o.address}</p>}
                       </div>
-                      <Badge color={st.c}>{st.l}</Badge>
+                      <Badge className="">{situacaoObra(o)}</Badge>
                     </div>
-                    <div style={{ display: "flex", gap: "var(--arcd-space-2)", marginTop: "var(--arcd-space-2)", flexWrap: "wrap" }}>
-                      {o.contractValue != null && o.contractValue > 0 && (
-                        <span style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>Contrato {fmt(o.contractValue)}</span>
-                      )}
-                      {o.engineer && <span style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>{o.engineer}</span>}
+                    <div className="arcd-body-muted" style={{ display: "flex", gap: "var(--arcd-space-2)", marginTop: "var(--arcd-space-2)", flexWrap: "wrap" }}>
+                      {Number(o.contractValue) > 0 && <span>Contrato {fmt(o.contractValue)}</span>}
+                      {o.engineer && <span>{o.engineer}</span>}
                     </div>
                     <div style={{ display: "flex", gap: "var(--arcd-space-1)", marginTop: "var(--arcd-space-3)" }}>
-                      <Btn v="secondary" size="sm" onClick={() => { onTab?.("obras"); }}>Ver dados</Btn>
-                      <Btn v="secondary" size="sm" onClick={() => reativarObra(o.id)}>Reativar</Btn>
+                      <Btn v="secondary" size="sm" onClick={() => onTab?.("obras", o.id)}>Ver dados</Btn>
+                      <Btn v="secondary" size="sm" loading={ocupado === o.id} disabled={Boolean(ocupado) && ocupado !== o.id} onClick={() => reativarObra(o)}>Reativar</Btn>
                     </div>
                   </div>
-                );
-              })}
+              ))}
             </div>
-          )
       )}
 
       {/* EQUIPE INATIVA */}
-      {visao === "equipe" && (
-        equipeInativa.length === 0
-          ? <VazioObs texto="Nenhum funcionário desligado no arquivo." />
-          : (
-            <div style={{ background: "var(--arcd-surface-card)", border: `var(--arcd-border-width) solid var(--arcd-border-default)`, borderRadius: "var(--arcd-box-radius)", overflow: "hidden" }}>
-              {equipeInativa.map(e => (
-                <div key={e.id} style={{ padding: "var(--arcd-space-3) var(--arcd-space-3)", borderBottom: `var(--arcd-border-width) solid var(--arcd-border-subtle)`,
+      {visao === "equipe" && pessoas.length > 0 && (
+            <div className="mrc-box" style={{ overflow: "hidden" }}>
+              {pessoas.map(e => (
+                <div key={e.id} style={{ padding: "var(--arcd-space-3)", borderBottom: `var(--arcd-border-width) solid var(--arcd-border-subtle)`,
                      display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--arcd-space-2)" }}>
                   <div style={{ minWidth: 0, flex: 1 }}>
-                    <p className="brk" style={{ fontSize: "var(--arcd-type-body)", fontWeight:600, color: "var(--arcd-text-primary)" }}>{e.name}</p>
-                    <div style={{ display: "flex", gap: "var(--arcd-space-2)", marginTop: "var(--arcd-space-half)", flexWrap: "wrap" }}>
-                      {e.role && <span style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>{e.role}</span>}
-                      {e.endDate && <span style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>Saída {fmtDate(e.endDate)}</span>}
-                      {e.terminationReason && <span style={{ fontSize:"var(--arcd-type-label)", color: C.red }}>{e.terminationReason}</span>}
+                    <h2 className="brk arcd-heading-card">{e.name}</h2>
+                    <div className="arcd-body-muted" style={{ display: "flex", gap: "var(--arcd-space-2)", marginTop: "var(--arcd-space-half)", flexWrap: "wrap" }}>
+                      {e.role && <span>{e.role}</span>}
+                      {e.endDate && <span>Saída {fmtDate(e.endDate)}</span>}
+                      {e.terminationReason && <span>{e.terminationReason}</span>}
                     </div>
                   </div>
                   <div style={{display:"flex",gap:"var(--arcd-space-1)",alignItems:"center",flexShrink:0}}>
@@ -116,23 +145,12 @@ export function Obsoletos({ data, update, showToast, onTab, dispatchCommand }) {
                       sessionContext.setItem("arcd_editar_funcionario",e.id);
                       onTab?.("equipe");
                     }}><Ic n="edit"/> Editar</Btn>
-                    <Btn v="secondary" size="sm" onClick={() => reativarEmp(e.id)}>Readmitir</Btn>
+                    <Btn v="secondary" size="sm" loading={ocupado === e.id} disabled={Boolean(ocupado) && ocupado !== e.id} onClick={() => readmitir(e)}>Readmitir</Btn>
                   </div>
                 </div>
               ))}
             </div>
-          )
       )}
-    </div>
-  );
-}
-
-/** @param {{texto: string}} props */
-export function VazioObs({ texto }) {
-  return (
-    <div style={{ padding: "var(--arcd-space-6)", textAlign: "center", background: "var(--arcd-surface-card)",
-                  border: `var(--arcd-border-width) solid var(--arcd-border-default)`, borderRadius: "var(--arcd-box-radius)" }}>
-      <p style={{ fontSize: "var(--arcd-type-body)", color: "var(--arcd-text-secondary)" }}>{texto}</p>
     </div>
   );
 }

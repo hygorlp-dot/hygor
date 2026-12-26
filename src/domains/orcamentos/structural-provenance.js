@@ -49,7 +49,7 @@ export function structuralMeasureOrigin(budget,scope,row){
   if(row.missing)return {status:'Dado ausente',detail:'Nenhuma medida informada para este quantitativo.'};
   const status=computed?'Valor calculado':origin?.tipo==='extraido'?(row.value===0?'Zero extraído':'Valor extraído'):row.value===0?(floor?.origem&&!origin?'Zero inicial da cópia':'Zero informado'):'Valor informado';
   if(origin){
-    const pages=origin.paginas?.length?`página(s) ${origin.paginas.join(', ')}`:'página não registrada';
+    const pages=origin.paginas?.length?`${origin.paginas.length===1?'página':'páginas'} ${origin.paginas.join(', ')}`:'página não registrada';
     const detail=origin.tipo==='manual'?'Ajuste manual no memorial':`${origin.arquivo || 'Arquivo não registrado'} · ${pages} · ${origin.criterio || 'Origem registrada'}`;
     return {status,detail};
   }

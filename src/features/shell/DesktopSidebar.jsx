@@ -1,3 +1,4 @@
+import {menuTabFor} from '../../navigation/erp-navigation.js';
 import { contar } from "../../design-system/copy.js";
 import { SidebarResize } from "../../design-system/patterns/SidebarResize.jsx";
 import { ROLES, TAB_META } from "../../domains/administracao/LegacySettings.jsx";
@@ -123,7 +124,7 @@ export function DesktopSidebar({
                 <div className="nav-body">
                   {group.tabs.map(tabId => {
                     const meta = TAB_META[tabId];
-                    const ativo = tab === tabId;
+                    const ativo = menuTabFor(tab,group.tabs) === tabId;
                     const temPend = tabBadge?.[tabId];
                     return (
                       <button

@@ -11,7 +11,7 @@ import { Input } from "../../../design-system/primitives/Input.jsx";
 import { Select } from "../../../design-system/primitives/Select.jsx";
 import { Dialog } from "../../../design-system/primitives/Dialog.jsx";
 import { PageHeader, SummaryCard } from "../../../design-system/patterns";
-import { ErrorState } from "../../../design-system/patterns/FeedbackState.jsx";
+import { EmptyState, ErrorState } from "../../../design-system/patterns/FeedbackState.jsx";
 import { UI_TEXT } from "../../../design-system/copy.js";
 import { filtrarEquipeObras, SITUACOES_EQUIPE } from "../equipe-obras";
 import { TIPOS_EVENTO_JORNADA } from "../evento";
@@ -76,7 +76,7 @@ export default function EquipeObrasView({ onTab, allowedTabs = [] }) {
   return <div className="equipe-obras">
     <PageHeader title="Equipe nas Obras" description={data} primaryAction={!snapshot && erro ? undefined : <Button variant="secondary" onClick={carregar} loading={carregando} disabled={!online}><RefreshCw size={16} /> Atualizar</Button>} />
     {/* Sem consulta válida, o erro é o único estado da tela: sem indicadores "—" nem avisos repetidos. */}
-    {!snapshot && erro ? <ErrorState title="Não foi possível consultar a equipe nas obras" description={online ? erro : "Sem conexão. Conecte-se e tente de novo."}
+    {!snapshot && erro ? <ErrorState title="Não foi possível consultar a equipe nas obras" description={online ? "Tente de novo em instantes. Se continuar, avise o administrador." : "Sem conexão. Conecte-se e tente de novo."}
       action={<Button variant="secondary" onClick={carregar} loading={carregando} disabled={!online}>{UI_TEXT.actions.retry}</Button>} /> : <>
     {erro ? <div role="alert" className="equipe-obras__erro"><WifiOff size={16} aria-hidden="true" /><span>{erro} Mostrando a consulta das {hora(snapshot.servidorMs, snapshot.fuso)}.</span><Button variant="secondary" onClick={carregar} loading={carregando} disabled={!online}>{UI_TEXT.actions.retry}</Button></div>
       : <div className="equipe-obras__conexao" role="status">{online ? <Wifi size={16} /> : <WifiOff size={16} />}<span>{!online ? "Sem conexão — os dados podem estar desatualizados" : "Consulta automática a cada 20 segundos"}{snapshot && ` · Atualizado às ${hora(snapshot.servidorMs, snapshot.fuso)}`}</span></div>}
@@ -97,7 +97,8 @@ export default function EquipeObrasView({ onTab, allowedTabs = [] }) {
     {snapshot && <>
       {!snapshot.obras.length && <p>Nenhuma obra disponível para seu acesso.</p>}
       {!snapshot.pessoas.length && <p>Nenhum funcionário disponível para seu acesso.</p>}
-      {!!snapshot.pessoas.length && !filtrado.pessoas.length && <p>Nenhum funcionário corresponde à busca e aos filtros.</p>}
+      {!!snapshot.pessoas.length && !filtrado.pessoas.length && <EmptyState title="Nenhum funcionário com estes filtros" description="Confira a busca, a obra e a situação."
+        action={<Button variant="secondary" onClick={() => { setBusca(""); setObraId(""); setSituacao(""); }}>Limpar filtros</Button>} />}
       <TaskDisclosure summary="Obras vazias neste filtro"><Button variant="secondary" onClick={()=>setShowEmptyWorks(value=>!value)}>{showEmptyWorks?'Ocultar obras vazias':'Mostrar obras vazias'}</Button><p>Inclui obras sem funcionários no recorte consultado. Os funcionários sem registro continuam em Ausências e funcionários fora das obras. Ausência de batida não confirma falta.</p></TaskDisclosure>
       <div className="equipe-obras__grade">{filtrado.obras.filter(o=>showEmptyWorks||obraId===o.id||(porObra.get(o.id)||[]).length>0).map(o => {
         const equipe = porObra.get(o.id) || [];

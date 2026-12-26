@@ -1,4 +1,5 @@
 import {Button as StandardButton} from '../../../components/ui/button.jsx';
+import {pedirMotivo} from '../../../design-system/confirmacao.js';
 // Contratos de fornecimento (C2.4): preço acordado por insumo, fornecedor e
 // vigência, com saldo de quantidade. Tudo é gravado por comando do servidor;
 // o saldo vem de resumoContrato (contratado menos o pedido pelos pedidos vivos).
@@ -75,13 +76,13 @@ export default function ContratosFornecimentoView({data,dispatchCommand,currentU
     if(ok)setForm(null);
   };
   const encerrar=async c=>{
-    const motivo=window.prompt(`Motivo do encerramento do contrato ${c.numero}:`);
-    if(!motivo||!motivo.trim())return;
+    const motivo=await pedirMotivo({title:`Encerrar o contrato ${c.numero}?`,description:`${nomeForn(c.fornecedorId)}. Novos pedidos deixam de usar os preços dele; os já feitos não mudam.`,confirmLabel:"Encerrar contrato"});
+    if(!motivo)return;
     await enviar(atual=>({
       type:OPERATIONAL_COMMAND.SUPPLY_CONTRACT_CLOSED,
       idempotencyKey:`supply-contract-close-${c.id}-${uid()}`,
       expectedVersion:Number((atual.contratosFornecimento||[]).find(x=>x.id===c.id)?.version||0),
-      actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{contractId:c.id,reason:motivo.trim()},
+      actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{contractId:c.id,reason:motivo},
     }),`Contrato ${c.numero} encerrado.`);
   };
 

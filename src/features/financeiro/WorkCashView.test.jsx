@@ -26,3 +26,20 @@ it('quem não acessa Obras recebe a orientação sem botão',()=>{
   expect([...container.querySelectorAll('button')].some(b=>b.textContent==='Abrir Obras')).toBe(false);
   expect(container.textContent).toContain('Peça a quem cadastra obras');
 });
+
+it('cancelar lançamento sem motivo não grava, e o motivo vai com a versão que a pessoa viu',async()=>{
+  const movimento={id:'m',obraId:'o',tipo:'despesa',categoria:'material',valor:50,data:'2026-11-10',descricao:'Pregos',version:2};
+  const aporte={id:'a',obraId:'o',tipo:'aporte',valor:200,data:'2026-11-01',descricao:'Envio'};
+  const data={obras:[{id:'o',name:'Obra A',hasCaixa:true}],caixaObra:[aporte,movimento]};
+  const prompt=vi.spyOn(window,'prompt').mockReturnValueOnce(null).mockReturnValueOnce('Lançado em dobro');
+  const dispatch=vi.fn(async command=>({ok:true,command:typeof command==='function'?command(data):command}));
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<WorkflowContext.Provider value={{navigate:vi.fn(),intent:null,scopes:{}}}><WorkCashView data={data} currentUser={{id:'u',role:'admin'}} showToast={()=>{}} dispatchCommand={dispatch}/></WorkflowContext.Provider>));
+  const cancelar=()=>[...container.querySelectorAll('button')].find(b=>b.textContent==='Cancelar lançamento');
+  await act(async()=>cancelar().click());
+  expect(prompt.mock.calls[0][0]).toContain('Pregos');expect(dispatch).not.toHaveBeenCalled();
+  await act(async()=>cancelar().click());
+  const sent=await dispatch.mock.results[0].value;
+  expect(sent.command).toMatchObject({expectedVersion:2,payload:{reason:'Lançado em dobro'}});
+  prompt.mockRestore();
+});

@@ -6,6 +6,7 @@ import { contar } from "../../../design-system/copy.js";
 import { COM_ETAPAS, comDias } from "../legacy-model.js";
 import { SEM_PROXIMA_ACAO, gruposDoPipeline } from "../commercial-overview.js";
 import { fmt, fmtDateFull } from "../../../legacy/format.js";
+import { Alert } from "../../../components/ui/alert.jsx";
 import "./pipeline-board.css";
 
 const TEMPERATURA = { frio:"Frio", morno:"Morno", quente:"Quente" };
@@ -56,7 +57,7 @@ function PipelineCard({ lead, owner, onOpen, onMove, busy, now, focusOnMount }) 
  * (teclado e toque) e continua aceitando arrastar e soltar.
  */
 export function PipelineBoard({ leads, users = [], onOpen, onMove, busy = false, onStageSummary, now = Date.now() }) {
-  const [moved, setMoved] = useState(null), [aviso, setAviso] = useState(""), moving = useRef(false);
+  const [alvo, setAlvo] = useState(""), [moved, setMoved] = useState(null), [aviso, setAviso] = useState(""), moving = useRef(false);
   const rotulo = id => COM_ETAPAS.find(([value]) => value === id)?.[1] || id;
   // Mesma guarda para o botão e para arrastar: nada acontece com gravação em
   // andamento nem quando a etapa de destino é a atual (não grava histórico à toa).
@@ -70,18 +71,22 @@ export function PipelineBoard({ leads, users = [], onOpen, onMove, busy = false,
     } finally { moving.current = false; }
   };
   const grupos = gruposDoPipeline(leads, { incluirEncerradas:true });
+  // Etapa antiga que o quadro não conhece: o lead continua à vista para ser movido. Arquivado sai de propósito.
+  const soltos = leads.filter(lead => lead.etapa !== "arquivado" && !COM_ETAPAS.some(([id]) => id === lead.etapa));
+  if (soltos.length) grupos.push({ id:"sem-etapa", label:"Etapa não reconhecida", qtd:soltos.length, valor:0, etapas:[{ id:"", label:"Escolha uma etapa", leads:soltos, qtd:soltos.length, valor:0 }] });
   const owner = id => users.find(user => user.id === id)?.nome;
   const leadById = id => leads.find(lead => lead.id === id);
-  return <><p role="status" className="sr-only">{aviso}</p><div className="pipeline-board" role="region" aria-label="Quadro do Pipeline por fase e etapa" tabIndex={0}>
+  return <><div role="status" className={aviso ? undefined : "sr-only"}>{aviso && <Alert role="none">{aviso}</Alert>}</div><div className="pipeline-board" role="region" aria-label="Quadro do Pipeline por fase e etapa" tabIndex={0}>
     {grupos.map(grupo => <section key={grupo.id} className="pipeline-board__group" aria-labelledby={`pipeline-fase-${grupo.id}`}>
       <header className="pipeline-board__group-head">
         <h2 id={`pipeline-fase-${grupo.id}`}>{grupo.label}</h2>
         <p>{contar(grupo.etapas.length, "etapa", "etapas")} · {contar(grupo.qtd, "oportunidade", "oportunidades")}{grupo.valor > 0 ? ` · ${fmt(grupo.valor)}` : ""}</p>
       </header>
       <div className="pipeline-board__columns">
-        {grupo.etapas.map(etapa => <div key={etapa.id} className="pipeline-board__column" data-empty={!etapa.qtd || undefined}
-          onDragOver={event => event.preventDefault()}
-          onDrop={event => { event.preventDefault(); mover(leadById(event.dataTransfer.getData("leadId")), etapa.id); }}>
+        {grupo.etapas.map(etapa => <div key={etapa.id} className="pipeline-board__column" data-empty={!etapa.qtd || undefined} data-drop={alvo === etapa.id && alvo ? true : undefined}
+          onDragOver={event => { if (!etapa.id) return; event.preventDefault(); if (alvo !== etapa.id) setAlvo(etapa.id); }}
+          onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget)) setAlvo(""); }}
+          onDrop={event => { event.preventDefault(); setAlvo(""); if (etapa.id) mover(leadById(event.dataTransfer.getData("leadId")), etapa.id); }}>
           <div className="pipeline-board__column-head">
             <h3>{etapa.label}</h3>
             {onStageSummary && etapa.qtd > 0

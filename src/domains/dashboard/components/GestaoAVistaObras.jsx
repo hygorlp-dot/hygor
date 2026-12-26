@@ -4,7 +4,7 @@ import { Ic } from "../../../legacy/ui.jsx";
 import { Button } from "../../../components/ui/button.jsx";
 import { FilterBar } from "../../../design-system/patterns/FilterBar.jsx";
 import { Input } from "../../../design-system/primitives/Input.jsx";
-import { useWorkspaceState } from "../../../features/workflow/workspace-session.jsx";
+import { useWorkspaceState } from "../../../navigation/workspace-session.jsx";
 import { fmt, fmtCompact } from "../../../legacy/format.js";
 import {SITUACAO_REGRA as R,SITUACOES} from "../gestao-a-vista.js";
 import { DIARY_GOAL, DIARY_MILESTONES, previousOperationDay, summarizeDiaryChallenge, summarizeOperationDay } from "../daily-operation.js";

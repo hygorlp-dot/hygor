@@ -125,7 +125,7 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
  for(const [tab,label,queryName,query,expected] of [
   ['obras','obras','Buscar obras','Obra 26','Obra 26'],
   ['fornecedores','fornecedores','Nome, CNPJ ou ramo...','Fornecedor 30','Fornecedor 30'],
-  ['equipe','funcionários','Nome, função, CPF ou telefone','Pessoa 30','Pessoa 30'],
+  ['equipe','funcionários','Nome, função ou CPF','Pessoa 30','Pessoa 30'],
   ['ponto','funcionários no ponto','Nome ou função','Pessoa 30','Pessoa 30'],
   ['med','serviços','Nome do serviço','Serviço 22','Serviço 22']
  ])test(`${tab}: busca alcança registro fora da primeira página sem gravar`,async({page})=>{
@@ -186,7 +186,7 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
   const selector=page.getByRole('combobox',{name:/Mover etapa de Contato 28/});
   if(width<768){
    await expect(selector).toBeHidden();
-   await expect(page.getByText(/Próxima ação: Conferir proposta e prazo/)).toBeVisible();
+   await expect(page.getByText(/(Próxima ação|Atrasada): Conferir proposta e prazo/)).toBeVisible();
    await page.locator('summary').getByText('Mover etapa',{exact:true}).click();
   }
   await selector.selectOption('primeiro_contato');

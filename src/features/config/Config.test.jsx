@@ -125,3 +125,38 @@ it('salvar Dados da empresa não descarta alíquotas digitadas e ainda não salv
   await open('Tributação');
   expect(input('PIS (%)').value).toBe('1,2');
 });
+
+it('liberar ou recusar o ponto pergunta antes e só age se confirmado',async()=>{
+  const pergunta=vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+  const dispatchAttendanceCommand=vi.fn(async()=>({ok:true}));
+  const data={...base({companyName:'MRC'}),unlockRequests:[{id:'r1',status:'pending',obraName:'Obra Sol',employeeName:'Ana',date:'2026-12-20',reason:'Erro'}]};
+  await act(async()=>root.render(<WorkflowContext.Provider value={{navigate:null,views:null}}><Config data={data} showToast={vi.fn()} currentUser={admin} dispatchAttendanceCommand={dispatchAttendanceCommand} dispatchCommand={vi.fn()}/></WorkflowContext.Provider>));
+  await open('Liberações do ponto');
+  await act(async()=>button('Liberar por 30 min').click());
+  expect(pergunta.mock.calls[0][0]).toContain('Ana · Obra Sol');
+  expect(dispatchAttendanceCommand).not.toHaveBeenCalled();
+  await act(async()=>button('Recusar').click());
+  expect(dispatchAttendanceCommand).toHaveBeenCalledTimes(1);
+  expect(dispatchAttendanceCommand.mock.calls[0][0]).toMatchObject({action:'attendance-unlock-reject',requestId:'r1'});
+  pergunta.mockRestore();
+});
+
+it('e-mail inválido mostra erro no campo e não grava; dois cliques gravam uma vez; aviso de não salvo some ao salvar',async()=>{
+  let concluir;
+  const dispatchCommand=vi.fn(()=>new Promise(r=>{concluir=r;}));
+  await render(base({companyName:'MRC'}),{dispatchCommand});
+  await open('Dados da empresa');
+  expect(container.textContent).not.toContain('Há alterações não salvas');
+  await act(async()=>type(input('E-mail RH'),'rh'));
+  expect(container.textContent).toContain('Há alterações não salvas');
+  await act(async()=>button('Salvar dados da empresa').click());
+  expect(input('E-mail RH').getAttribute('aria-invalid')).toBe('true');
+  expect(dispatchCommand).not.toHaveBeenCalled();
+  await act(async()=>type(input('E-mail RH'),'rh@mrc.test'));
+  const salvar=button('Salvar dados da empresa');
+  await act(async()=>salvar.click());
+  await act(async()=>salvar.click());
+  expect(dispatchCommand).toHaveBeenCalledTimes(1);
+  await act(async()=>concluir({ok:true}));
+  expect(container.textContent).not.toContain('Há alterações não salvas');
+});

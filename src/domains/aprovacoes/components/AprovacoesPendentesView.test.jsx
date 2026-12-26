@@ -1,9 +1,11 @@
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {afterEach,it,expect,vi} from 'vitest';
+const confirmar=vi.fn(async()=>true);
+vi.mock('../../../design-system/confirmacao.js',async original=>({...await original(),confirmar:opcoes=>confirmar(opcoes)}));
 import AprovacoesPendentes from './AprovacoesPendentesView.jsx';
 let root,container;
-afterEach(()=>{act(()=>root?.unmount());container?.remove();root=null;container=null;});
+afterEach(()=>{confirmar.mockReset().mockResolvedValue(true);act(()=>root?.unmount());container?.remove();root=null;container=null;});
 function render(props){container=document.createElement('div');document.body.append(container);root=createRoot(container);act(()=>root.render(<AprovacoesPendentes {...props}/>));}
 function fill(input,value){act(()=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}));});}
 it('mantém justificativas independentes quando duas solicitações usam a mesma etapa da política',async()=>{
@@ -18,4 +20,40 @@ it('mantém justificativas independentes quando duas solicitações usam a mesma
 it('não oferece decisão para diagnóstico sem fluxo de aprovação',()=>{
  render({data:{solicitacoesCompra:[{id:'legacy',numero:'SC-0005',status:'enviada',obraId:'a'}]},currentUser:{id:'admin',role:'admin'},showToast:vi.fn()});
  expect(container.textContent).toContain('Solicitações sem regra de aprovação');expect(container.textContent).not.toMatch(/Confira abaixo|fluxo compatível/);expect([...container.querySelectorAll('button')].some(b=>['Aprovar','Reprovar'].includes(b.textContent.trim()))).toBe(false);
+});
+
+const usuario={id:'admin',nome:'Ana',role:'admin',active:true};
+const umPedido=()=>({obras:[{id:'a',name:'Obra A'}],solicitacoesCompra:[{id:'one',numero:'SC-1',obraId:'a',status:'em_analise',aprovacaoInstanciaId:'i1',solicitanteNome:'Beto',necessidade:'2026-12-30',itens:[{descricao:'Cimento',qtd:2,precoRef:50}]}],
+ instanciasAprovacao:[{id:'i1',entidadeTipo:'solicitacaoCompra',entidadeId:'one',status:'em_andamento',snapshotPolitica:{etapas:[{id:'diretoria',nome:'Diretoria'}]},resultadosEtapas:[{status:'em_andamento',aprovadoresElegiveis:[usuario]}]}]});
+const botao=texto=>[...container.querySelectorAll('button')].find(b=>b.textContent.trim()===texto);
+const clicar=texto=>act(async()=>botao(texto).click());
+it('só grava depois da confirmação, que mostra número, obra e valor',async()=>{
+ const dispatchCommand=vi.fn(async()=>({ok:true}));confirmar.mockResolvedValue(false);
+ render({data:umPedido(),currentUser:usuario,showToast:vi.fn(),dispatchCommand});
+ await clicar('Aprovar');
+ expect(dispatchCommand).not.toHaveBeenCalled();
+ const {title,description}=confirmar.mock.calls[0][0];
+ expect(title).toBe('Aprovar solicitação SC-1?');expect(description).toMatch(/SC-1 · Obra A · R\$/);
+ expect(container.textContent).toContain('1 item · Solicitante: Beto · Necessário em: 30/12/2026');
+});
+it('repete a mesma chave na mesma decisão, inclusive com a tela reaberta, e muda na decisão contrária',async()=>{
+ const chaves=[];const props={data:umPedido(),currentUser:usuario,showToast:vi.fn(),dispatchCommand:vi.fn(async f=>{chaves.push(f().idempotencyKey);return {ok:false,status:0,reason:'Sem resposta'};})};
+ render(props);await clicar('Aprovar');await clicar('Aprovar');
+ act(()=>root.unmount());container.remove();render(props);await clicar('Aprovar');
+ expect(new Set(chaves).size).toBe(1);expect(chaves).toHaveLength(3);expect(chaves[0]).toMatch(/^[a-zA-Z0-9_-]{16,200}$/);
+ fill(container.querySelector('textarea'),'Sem verba');await clicar('Reprovar');
+ expect(chaves[3]).not.toBe(chaves[0]);
+});
+it('trava o segundo clique durante o envio e mostra que está registrando',async()=>{
+ let liberar;const dispatchCommand=vi.fn(()=>new Promise(resolve=>{liberar=resolve;}));
+ render({data:umPedido(),currentUser:usuario,showToast:vi.fn(),dispatchCommand});
+ await clicar('Aprovar');const ocupado=botao('Registrando…');expect(ocupado).toBeTruthy();
+ await act(async()=>ocupado.click());expect(dispatchCommand).toHaveBeenCalledTimes(1);
+ await act(async()=>liberar({ok:true}));expect(botao('Aprovar')).toBeTruthy();
+});
+it('reprovar sem justificativa mostra o erro no campo, com foco, sem perguntar nem gravar',async()=>{
+ const dispatchCommand=vi.fn();render({data:umPedido(),currentUser:usuario,showToast:vi.fn(),dispatchCommand});
+ await clicar('Reprovar');
+ expect(confirmar).not.toHaveBeenCalled();expect(dispatchCommand).not.toHaveBeenCalled();
+ expect(container.textContent).toContain('Informe o motivo para reprovar.');expect(document.activeElement).toBe(container.querySelector('textarea'));
 });

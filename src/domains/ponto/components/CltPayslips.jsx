@@ -1,3 +1,5 @@
+import {UI_TEXT} from '../../../design-system/copy.js';
+import {confirmar} from '../../../design-system/confirmacao.js';
 import {openReportPreview} from '../../../reports/report-preview.js';
 import {ChoiceControl} from '../../../design-system/primitives/ChoiceControl.jsx';
 import { sessionContext } from "../../../lib/session-context.js";
@@ -43,8 +45,8 @@ export function CltPayslips({data,employees=data.employees||[],onDirtyChange,cur
   const title=activeCltPayrollTitle(data,employeeId,competence);
   const canManageTitle=canManageCompanyPayroll(currentUser)&&Boolean(dispatchCommand);
   const canEdit=["admin","rh"].includes(currentUser?.role);
-  const load=(id,period)=>{
-    if(dirty&&!window.confirm("Há alterações não salvas. Deseja descartá-las?"))return;
+  const load=async(id,period)=>{
+    if(dirty&&!await confirmar(UI_TEXT.discardEdits))return;
     const emp=(data.employees||[]).find(e=>String(e.id)===id);
     setEmployeeId(id);setCompetence(period);setRevision(Number(emp?.version||0));
     setDraft(emp?prepareMonthlyPayslip(data,emp,period,{advances:false}).draft:null);

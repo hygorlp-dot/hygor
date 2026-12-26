@@ -58,9 +58,11 @@ function RevisionSummary({row,data}){
 }
 
 
+const NO_FILTERS={search:'',status:'',work:'',owner:'',from:'',to:''};
+
 export default function ContractWorkspace({data,currentUser,dispatchCommand,showToast,pageId='com_contratos',legacyContracts=[],onLegacyOpen,onFiles,leadContext=null,onClearLead,onReturnLead,section=false}){
   const {isMobile}=useBreakpoint();
-  const [area,setArea]=useState('records'),[selected,setSelected]=useState(null),[filters,setFilters]=useState({search:'',status:'',work:'',owner:'',from:'',to:''}),[companyOpen,setCompanyOpen]=useState(false);
+  const [area,setArea]=useState('records'),[selected,setSelected]=useState(null),[filters,setFilters]=useState(NO_FILTERS),[companyOpen,setCompanyOpen]=useState(false);
   useHelpTopic(pageId,area==='models'?'com_contratos_modelos':'com_contratos');
   if(!currentUser||!['admin','comercial'].includes(currentUser.role))return <EmptyState title="Acesso indisponível" description="Contratos exige perfil Comercial ou Administrador."/>;
   const linked=leadContext?contractsForLead(data,leadContext.id,currentUser):null;
@@ -127,7 +129,7 @@ export default function ContractWorkspace({data,currentUser,dispatchCommand,show
           <div><Badge tone={row.status==='assinado'?'success':'neutral'}>{stateName(row.status)}</Badge><Button variant="secondary" onClick={()=>setSelected(copied(row))}>Abrir contrato</Button></div>
         </section>;
       })}
-      {!rows.length&&<EmptyState title={records.length?'Nenhum contrato neste recorte':leadContext?'Nenhum contrato atual vinculado a este lead':'Nenhum contrato cadastrado'} description={leadContext?'O vínculo dos contratos atuais usa a proposta deste lead. Consulte toda a central para ver os demais registros; nomes iguais não vinculam contratos.':'Use Novo contrato para iniciar. É possível salvar antes de cadastrar a obra.'}/>}
+      {!rows.length&&<EmptyState title={records.length?'Nenhum contrato neste recorte':leadContext?'Nenhum contrato atual vinculado a este lead':'Nenhum contrato cadastrado'} description={leadContext?'O vínculo dos contratos atuais usa a proposta deste lead. Consulte toda a central para ver os demais registros; nomes iguais não vinculam contratos.':records.length?'Limpe os filtros para ver todos os contratos.':'Use Novo contrato para iniciar. É possível salvar antes de cadastrar a obra.'} action={records.length?<Button variant="secondary" onClick={()=>setFilters(NO_FILTERS)}>Limpar filtros</Button>:undefined}/>}
       {previousContracts.length>0&&<details><summary>Contratos anteriores ({previousContracts.length})</summary><p>Os registros anteriores conservam o fluxo existente. Não são convertidos em instrumentos deste modelo.</p>{previousContracts.map(row=><p key={row.id}><RecordAction onClick={()=>onLegacyOpen(row)}>{row.numero} · {row.contratante||row.objeto||'Contrato anterior'}</RecordAction></p>)}</details>}
     </>}
     {selected&&<ContractEditor key={selected.id} initial={selected} data={data} user={currentUser} dispatchCommand={dispatchCommand} onClose={()=>setSelected(null)} onFiles={onFiles} onDuplicate={value=>setSelected(value)} pageId={pageId}/>}

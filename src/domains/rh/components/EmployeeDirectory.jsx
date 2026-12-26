@@ -6,7 +6,7 @@ import {Badge} from '../../../design-system/primitives/Badge.jsx';
 import {EmptyState} from '../../../design-system/patterns/FeedbackState.jsx';
 import {WorkspaceCommandBar} from '../../../design-system/patterns/WorkspaceCommandBar.jsx';
 import {WorkspaceFilters} from '../../../design-system/patterns/WorkspaceNavigation.jsx';
-import {useWorkspaceState} from '../../../features/workflow/workspace-session.jsx';
+import {useWorkspaceState} from '../../../navigation/workspace-session.jsx';
 import {RecordAction} from '../../../design-system/primitives/RecordAction.jsx';
 import {RecordListPagination} from '../../../design-system/data/RecordListPagination.jsx';
 import {RecordPanel} from '../../../features/workflow/RecordPanel.jsx';
@@ -54,7 +54,7 @@ export function EmployeeDirectory({directory,pagination,works,filters,onFilter,o
       {stats.map(item=><Button key={item.label} variant="quiet" className="mrc-kpi__action" data-tone={item.tone} onClick={item.action} aria-pressed={Boolean(item.selected)}><span className="mrc-kpi__label">{item.label}</span><strong className="mrc-kpi__value">{item.value}</strong><span className="mrc-kpi__detail">{item.detail}</span></Button>)}
     </div>
     <WorkspaceCommandBar label="Pesquisar e filtrar equipe">
-      <Input type="search" label="Pesquisar na equipe" value={filters.search} onChange={event=>onFilter('search',event.target.value)} placeholder="Nome, função, CPF ou telefone"/>
+      <Input type="search" label="Pesquisar na equipe" value={filters.search} onChange={event=>onFilter('search',event.target.value)} placeholder="Nome, função ou CPF"/>
       <WorkspaceFilters mobileOnly activeCount={activeFilters} summary={filterSummary} expanded={filtersExpanded} onExpandedChange={setFiltersExpanded}>
       <Select label="Situação da equipe" value={filters.status} onChange={event=>onFilter('status',event.target.value)} options={options([['ativo',`Ativos · ${directory.counts.ativo}`],['desligamento_agendado',`Saídas agendadas · ${directory.counts.desligamento_agendado}`],['desligado',`Desligados · ${directory.counts.desligado}`],['arquivado',`Arquivados · ${directory.counts.arquivado}`],['todos','Todas as situações']])}/>
       {!workLocked&&<Select label="Filtrar por lotação" value={filters.work} onChange={event=>onFilter('work',event.target.value)} options={options([['all','Todas as lotações'],['__administrativo__','Administrativo'],['__sem_obra__','Sem lotação'],...works.map(work=>[work.id,work.name])])}/>}
@@ -63,10 +63,10 @@ export function EmployeeDirectory({directory,pagination,works,filters,onFilter,o
       </WorkspaceFilters>
     </WorkspaceCommandBar>
     <section className="employee-directory" aria-label="Lista de funcionários">
-      <header className="employee-directory__heading"><div><Heading>Funcionários</Heading><p>Os indicadores contam todas as situações. A lista segue também a situação e as pendências escolhidas.</p></div>
+      <header className="employee-directory__heading"><div><Heading>Funcionários</Heading><p>Os totais acima seguem a busca, a lotação e o regime. A lista segue também a situação e as pendências.</p></div>
         {(filters.search||filters.work!==(workLocked||'all')||filters.status!=='ativo'||filters.pending!=='all'||filters.mode!=='all')&&<Button variant="quiet" onClick={onClear}>Limpar filtros</Button>}
       </header>
-      {!pagination.count?<EmptyState headingLevel={headingLevel} title={directory.all.length?'Nenhum funcionário neste recorte':'Nenhum funcionário cadastrado'} description={directory.all.length?'Revise busca, situação, lotação, regime e pendências.':'Use Cadastrar funcionário para iniciar a equipe, com acesso de RH ou administrador.'}/>
+      {!pagination.count?<EmptyState inset headingLevel={headingLevel} title={directory.all.length?'Nenhum funcionário neste recorte':'Nenhum funcionário cadastrado'} description={directory.all.length?'Revise busca, situação, lotação, regime e pendências.':'Use Cadastrar funcionário para iniciar a equipe, com acesso de RH ou administrador.'}/>
       :<div className="employee-directory__table"><table className="arcd-data-table__table"><caption className="sr-only">Equipe por funcionário, regime, remuneração, lotação, admissão, pendências e situação</caption><thead><tr><th>Funcionário / função</th><th>Regime / remuneração</th><th>Lotação</th><th>Admissão</th><th>Pendências</th><th>Situação</th><th>Ações</th></tr></thead><tbody>{pagination.rows.map(row=>{
         const employee=row.employee;
         return <tr key={employee.id} className="employee-directory__row">
@@ -84,7 +84,7 @@ export function EmployeeDirectory({directory,pagination,works,filters,onFilter,o
           </div></td>
         </tr>;
       })}</tbody></table></div>}
-      <div className="employee-directory__pagination"><RecordListPagination pagination={pagination} label="funcionários"/></div>
+      {pagination.count>0&&<div className="employee-directory__pagination"><RecordListPagination pagination={pagination} label="funcionários"/></div>}
     </section>
   </>;
 }
