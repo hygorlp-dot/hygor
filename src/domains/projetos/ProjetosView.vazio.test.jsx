@@ -17,6 +17,7 @@ it('sem projetos, a tela não mostra cinco filtros sobre o vazio',async()=>{
   await montar({obras:[],engineeringProjects:[]});
   expect(host.textContent).toContain('Seu primeiro projeto começa aqui');
   expect(host.querySelector('[aria-label="Filtros dos projetos"]')).toBeNull();
+  expect([...host.querySelectorAll('button')].map(b=>b.textContent.trim())).toEqual(['Novo projeto']);
 });
 
 it('com projetos, os filtros voltam e a visualização usa palavras da empresa',async()=>{

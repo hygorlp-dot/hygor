@@ -8,7 +8,10 @@ import { contar } from "../../../design-system/copy.js";
 // employeeComplianceStatus), sem reimplementar nenhuma regra aqui.
 // ===================================================================
 
-import { Badge, PageHero } from "../../../legacy/ui.jsx";
+import { useState } from "react";
+import { Badge, Inp, PageHero, Sel } from "../../../legacy/ui.jsx";
+import { EmptyState } from "../../../design-system/patterns/FeedbackState.jsx";
+import { useWorkspaceState } from "../../../navigation/workspace-session.jsx";
 import { C } from "../../../legacy/palette.js";
 import { fmt, fmtDateFull, fullMonth, today } from "../../../legacy/format.js";
 import { sessionContext } from "../../../lib/session-context.js";
@@ -25,53 +28,82 @@ import {useWorkflow} from '../../../features/workflow/WorkflowNavigation.jsx';
 import {podeAcessarAba} from '../../administracao/abas-acesso.js';
 import {Button} from '../../../design-system/primitives/Button.jsx';
 
+// Consulta de Equipes sem recorte; cada indicador troca só o que o compõe.
+const CONSULTA = { search: "", work: "all", status: "ativo", pending: "all", mode: "all", selectedEmployee: null };
+
 function Indicadores({ data,currentUser }) {
   const {navigate}=useWorkflow();
   const asOf = today();
-  const monthStr = asOf.slice(0, 7);
-  const employees = data.employees || [];
+  const obras = data.obras || [];
+  const [obraId, setObraId] = useState("all");
+  const [mes, setMes] = useState(asOf.slice(0, 7));
+  const monthStr = mes || asOf.slice(0, 7);
+  // Mesmo recorte de lotação da lista de Equipes, para o número e a lista baterem.
+  const employees = (data.employees || []).filter(e => obraId === "all" || e.obra === obraId || e.lastObra === obraId);
+  const ids = new Set(employees.map(e => e.id));
 
   const headcount = rhHeadcountSummary(employees, asOf);
   const turnover = rhTurnoverForMonth(employees, monthStr);
-  const advances = rhOpenAdvancesSummary(data.advances || []);
+  const advances = rhOpenAdvancesSummary((data.advances || []).filter(a => obraId === "all" || ids.has(a.empId)));
   const compliance = rhComplianceSummary(employees, asOf);
 
+  const aVencer = employees.filter(e => employeeLifecycleStatus(e, asOf) === "ativo" && employeeComplianceStatus(e, asOf).expiring.length > 0).length;
   const pendentes = employees
     .filter(e => employeeLifecycleStatus(e, asOf) === "ativo")
     .map(e => ({ employee: e, expired: employeeComplianceStatus(e, asOf).expired }))
     .filter(item => item.expired.length > 0)
     .sort((a, b) => a.employee.name.localeCompare(b.employee.name));
 
-  const abrirFicha = navigate && podeAcessarAba(currentUser, "equipe") ? employee => {
+  const abreEquipe = navigate && podeAcessarAba(currentUser, "equipe");
+  const abrirFicha = abreEquipe ? employee => {
     sessionContext.setItem("arcd_editar_funcionario", employee.id);
     navigate("equipe", { obraId: employee.obra || "" });
+  } : null;
+
+  // Cada número abre em Equipes a lista que o compõe.
+  const filtros = Object.entries(CONSULTA).map(([chave, inicial]) => [chave, useWorkspaceState("equipe", chave, inicial)[1]]);
+  const abrirEquipe = abreEquipe ? (status, pending = "all") => {
+    const consulta = { ...CONSULTA, work: obraId, status, pending };
+    filtros.forEach(([chave, definir]) => definir(consulta[chave]));
+    navigate("equipe", { obraId: obraId === "all" ? "" : obraId });
   } : null;
 
   return (
     <div className="anim" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)", maxWidth: 1280, margin: "var(--arcd-space-0) auto" }}>
       <PageHero
-        eyebrow="Recursos Humanos"
-        title="Indicadores da equipe"
+        title="Indicadores"
         description="Visão consolidada de quadro, movimentação, adiantamentos e documentação da equipe."
       />
 
+      {!(data.employees || []).length ? <EmptyState title="Nenhum funcionário cadastrado" description="Os indicadores aparecem com o primeiro cadastro da equipe."
+        action={abrirEquipe && <Button variant="secondary" onClick={() => abrirEquipe("ativo")}>Cadastrar em Equipes</Button>}/> : <>
+      <div className="flex flex-wrap gap-3">
+        <Sel label="Obra" value={obraId} onChange={setObraId} options={[{ v: "all", l: "Todas as obras" }, ...obras.map(o => ({ v: o.id, l: o.name }))]}/>
+        <Inp label="Mês das admissões e saídas" type="month" value={mes} onChange={setMes}/>
+      </div>
       <div className="mrc-kpi-strip mrc-kpi-strip--summary" role="group" aria-label="Indicadores da equipe">
         {[
-          ["Funcionários ativos", headcount.ativo, contar(headcount.total, "cadastro no total", "cadastros no total")],
-          ["Saídas agendadas", headcount.desligamento_agendado, "Último dia já informado", headcount.desligamento_agendado ? "warning" : undefined],
+          ["Funcionários ativos", headcount.ativo, contar(headcount.total, "cadastro no total", "cadastros no total"), undefined, ["ativo"]],
+          ["Saídas agendadas", headcount.desligamento_agendado, "Último dia já informado", undefined, ["desligamento_agendado"]],
           ["Adiantamentos em aberto", fmt(advances.total), contar(advances.count, "lançamento", "lançamentos"), advances.total ? "warning" : undefined],
           ["Documentação vencida", compliance.withExpiredCount, compliance.withoutDatesCount
             ? contar(compliance.withoutDatesCount, "ativo sem validade informada", "ativos sem validade informada")
-            : `de ${contar(compliance.activeCount, "ativo", "ativos")}`, compliance.withExpiredCount ? "danger" : undefined],
-        ].map(([label, value, detail, tone]) => <div key={label} className="mrc-kpi-strip__item" data-tone={tone}>
-          <span className="mrc-kpi__label">{label}</span><strong className="mrc-kpi__value">{value}</strong><small className="mrc-kpi__detail">{detail}</small>
-        </div>)}
+            : `de ${contar(compliance.activeCount, "ativo", "ativos")}`, compliance.withExpiredCount ? "danger" : undefined, ["ativo", "documents"]],
+        ].map(([label, value, detail, tone, lista]) => {
+          const conteudo = <><span className="mrc-kpi__label">{label}</span><strong className="mrc-kpi__value">{value}</strong><small className="mrc-kpi__detail">{detail}</small></>;
+          return <div key={label} className="mrc-kpi-strip__item" data-tone={tone}>{lista && abrirEquipe
+            ? <Button variant="quiet" className="mrc-kpi__action" onClick={() => abrirEquipe(...lista)}>{conteudo}</Button> : conteudo}</div>;
+        })}
       </div>
-      <p style={{ fontSize: "var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>{fullMonth(Number(asOf.slice(5, 7)) - 1)} de {asOf.slice(0, 4)}: {contar(turnover.admissions, "admissão", "admissões")} e {contar(turnover.terminations, "desligamento", "desligamentos")}.</p>
+      <p style={{ fontSize: "var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>{fullMonth(Number(monthStr.slice(5, 7)) - 1)} de {monthStr.slice(0, 4)}: {contar(turnover.admissions, "admissão", "admissões")} e {contar(turnover.terminations, "desligamento", "desligamentos")}.</p>
 
       <div style={{ background: "var(--arcd-surface-card)", border: "var(--arcd-border-width) solid var(--arcd-border-default)", borderRadius: "var(--arcd-box-radius)", padding: "var(--arcd-space-3)" }}>
         <h2 style={{ fontSize: "var(--arcd-type-section-title)", fontWeight: "var(--arcd-font-weight-semibold)" }}>Documentos e certificações vencidos</h2>
         {pendentes.length === 0 && <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", marginTop: "var(--arcd-space-2)" }}>Nenhum funcionário ativo com ASO ou treinamento (NR) vencido.{compliance.withoutDatesCount ? ` ${contar(compliance.withoutDatesCount, "ativo ainda não tem", "ativos ainda não têm")} validade cadastrada em Equipes: sem a data, o vencimento não é conferido.` : ""}</p>}
+        {abrirEquipe && <div className="flex flex-wrap gap-2 mt-2">
+          {aVencer > 0 && <Button variant="secondary" onClick={() => abrirEquipe("ativo", "expiring")}>Ver {contar(aVencer, "ativo", "ativos")} com validade a vencer em 30 dias</Button>}
+          {compliance.withoutDatesCount > 0 && <Button variant="secondary" onClick={() => abrirEquipe("ativo", "undated")}>Ver {contar(compliance.withoutDatesCount, "ativo", "ativos")} sem validade informada</Button>}
+        </div>}
         {pendentes.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-1)", marginTop: "var(--arcd-space-2)" }}>
             {pendentes.map(({ employee, expired }) => (
@@ -88,6 +120,7 @@ function Indicadores({ data,currentUser }) {
 
       <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>Calculado em {fmtDateFull(asOf)}. O custo da equipe por competência fica no DRE.</p>
       {navigate&&podeAcessarAba(currentUser,'folha')&&<Button variant="secondary" className="self-start" onClick={()=>navigate('folha',{obraId:currentUser.obraId||'',year:Number(asOf.slice(0,4)),month:Number(asOf.slice(5,7))-1})}>Consultar Folha</Button>}
+      </>}
     </div>
   );
 }

@@ -119,3 +119,23 @@ it('falha ao verificar não diz que a IA está sem configuração e permite tent
   await flush();
   expect(container.textContent).toContain('Gemini conectado');
 });
+
+it('Parar descarta a resposta que chega depois; Desfazer devolve a conversa apagada',async()=>{
+  let responder;api.chamarIA.mockImplementationOnce(()=>new Promise(r=>{responder=r;}));
+  await act(async()=>root.render(<AgenteIA data={data} showToast={()=>{}} onTab={()=>{}}/>));
+  await act(async()=>button('Resumo da folha e pagamento').click());
+  await act(async()=>button('Parar').click());
+  expect(container.textContent).toContain('Resposta interrompida.');
+  await act(async()=>responder({ok:true,answer:'Chegou tarde.'}));
+  expect(container.textContent).not.toContain('Chegou tarde.');
+  await act(async()=>button('Limpar conversa').click());
+  expect(container.textContent).not.toContain('Resposta interrompida.');
+  await act(async()=>button('Desfazer').click());
+  expect(container.textContent).toContain('Resposta interrompida.');
+});
+
+it('sem pendência, a abertura diz o que foi conferido e o que ficou de fora',async()=>{
+  await act(async()=>root.render(<AgenteIA data={data} showToast={()=>{}} onTab={()=>{}}/>));
+  expect(container.textContent).toContain('Sem pendência de ponto, liberação ou cadastro. Compras e Comercial não entram nesta checagem.');
+  expect(container.textContent).not.toContain('alertas críticos');
+});

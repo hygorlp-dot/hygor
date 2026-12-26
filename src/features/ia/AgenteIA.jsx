@@ -6,6 +6,9 @@ import { Btn, Ic, Inp, PageHero } from "../../legacy/ui.jsx";
 import { Badge as StatusPill } from "../../design-system/primitives/Badge.jsx";
 import { FormSection } from "../../design-system/patterns/FormSection.jsx";
 import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
+import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
+import { useBreakpoint } from "../../hooks/useBreakpoint";
+import { useWorkspaceState } from "../../navigation/workspace-session.jsx";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
 import { calcObraLaborCost } from "../../domains/financeiro/legacy-calculations.js";
 import { contar } from "../../design-system/copy.js";
@@ -244,7 +247,7 @@ const agentFormatPriorities = ctx => {
   if (ctx.pendingUnlocks.length) priorities.push(`Analisar ${contar(ctx.pendingUnlocks.length,"pedido","pedidos")} de liberação do ponto em Ajustes.`);
   if (ctx.noAreaObras.length) priorities.push(`Cadastrar a área (m²) de ${contar(ctx.noAreaObras.length,"obra","obras")} para calcular o custo por m²: ${nomesResumo(ctx.noAreaObras)}.`);
   if (ctx.incompleteEmployees.length) priorities.push(`Completar o cadastro de ${contar(ctx.incompleteEmployees.length,"funcionário ativo","funcionários ativos")} em Equipes: ${nomesResumo(ctx.incompleteEmployees.map(e => `${e.name} (falta ${e.missing.join(", ")})`))}.`);
-  if (!priorities.length) priorities.push("Não há alertas críticos. Mantenha a rotina de finalizar o ponto por obra ao fim do dia.");
+  if (!priorities.length) priorities.push("Sem pendência de ponto, liberação ou cadastro. Compras e Comercial não entram nesta checagem.");
 
   return [
     "Prioridades sugeridas:",
@@ -307,14 +310,19 @@ export function AgenteIA({ data, showToast, onTab, currentUser = null }) {
   const inicio = () => [
     {
       role: "assistant",
-      text: "Sou o agente de IA do MARCELL. Posso ajudar com ponto pendente, folha, custo por obra, custo por m², cadastros incompletos e alertas operacionais.",
+      text: "Sou o agente de IA do MARCELL. Posso ajudar com ponto pendente, folha, custo por obra, custo por m² e cadastros incompletos.",
     },
     { role: "assistant", text: initialAnswer, engine: "local", actions: agentPriorityActions(ctx) },
   ];
-  const [messages, setMessages] = useState(inicio);
+  // Perguntas e respostas ficam na sessão aberta (nunca no servidor); a abertura é refeita com os dados atuais.
+  const [conversado, setConversado] = useWorkspaceState("ia", "conversa", []);
+  const [apagada, setApagada] = useState(null);
+  const { isMobile } = useBreakpoint();
+  const pedido = useRef(0);
+  const messages = [...inicio(), ...conversado];
   const conversa = useRef(null);
   // Depois da primeira pergunta, a conversa acompanha a mensagem mais nova.
-  useEffect(() => { if (messages.length > 2 && conversa.current) conversa.current.scrollTop = conversa.current.scrollHeight; }, [messages, thinking]);
+  useEffect(() => { if (conversado.length && conversa.current) conversa.current.scrollTop = conversa.current.scrollHeight; }, [conversado, thinking]);
   const canOpenIntegration = Boolean(onTab) && (!currentUser || podeAcessarAba(currentUser, "ia_config"));
   const canOpen = tab => Boolean(onTab) && (!currentUser || podeAcessarAba(currentUser, tab));
 
@@ -337,19 +345,27 @@ export function AgenteIA({ data, showToast, onTab, currentUser = null }) {
     if (!q) return;
 
     setInput("");
-    setMessages(prev => [...prev, { role: "user", text: q }]);
+    setApagada(null);
+    setConversado(prev => [...prev, { role: "user", text: q }]);
     setThinking(true);
+    const atual = ++pedido.current;
 
     const remote = await askRemoteAgent(data, q);
+    if (atual !== pedido.current) return; // Parada: a resposta que chega depois é descartada.
     const message = remote.answer
       ? { role: "assistant", text: remote.answer, engine: "remote" }
       : { role: "assistant", text: generateLocalAgentAnswer(data, q), engine: "local", failed: true, reason: remote.reason, question: q };
 
-    setMessages(prev => [...prev, message]);
+    setConversado(prev => [...prev, message]);
     setThinking(false);
   };
+  const parar = () => {
+    pedido.current++;
+    setThinking(false);
+    setConversado(prev => [...prev, { role: "assistant", text: "Resposta interrompida." }]);
+  };
 
-  const asked = messages.some(m => m.role === "user");
+  const asked = conversado.length > 0;
   const copyLastAnswer = () => {
     const last = [...messages].reverse().find(m => m.role === "assistant")?.text || "";
     if (!last) return;
@@ -377,19 +393,20 @@ export function AgenteIA({ data, showToast, onTab, currentUser = null }) {
         {canOpenIntegration && <Btn v="secondary" size="sm" onClick={() => onTab("ia_config")}><Ic n="key" /> Abrir Integração de IA</Btn>}
       </div>}
 
-      <FormSection title="Perguntas rápidas">
+      <TaskDisclosure enabled={isMobile} summary="Perguntas rápidas"><FormSection title={isMobile ? undefined : "Perguntas rápidas"}>
         <div style={{ display: "flex", gap: "var(--arcd-space-2)", flexWrap: "wrap" }}>
           {quickPrompts.map(p => <Btn key={p} v="secondary" size="sm" disabled={thinking} onClick={() => sendQuestion(p)}>{p}</Btn>)}
         </div>
-      </FormSection>
+      </FormSection></TaskDisclosure>
 
       <section className="arcd-form-section" aria-labelledby="agente-conversa-titulo" style={{ minHeight: 300 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--arcd-space-2)", marginBottom: "var(--arcd-space-2)" }}>
           <h2 id="agente-conversa-titulo" className="arcd-form-section__title">Conversa</h2>
           {asked && <Btn v="quiet" size="sm" onClick={copyLastAnswer}><Ic n="copy" /> Copiar última resposta</Btn>}
-          {asked && !thinking && <Btn v="quiet" size="sm" onClick={() => setMessages(inicio())}>Limpar conversa</Btn>}
+          {asked && !thinking && <Btn v="quiet" size="sm" onClick={() => { setApagada(conversado); setConversado([]); }}>Limpar conversa</Btn>}
         </div>
 
+        {apagada && <div role="status" className="flex flex-wrap items-center gap-2"><span className="arcd-body-muted">Conversa apagada.</span><Btn v="secondary" size="sm" onClick={() => { setConversado(apagada); setApagada(null); }}>Desfazer</Btn></div>}
         <div ref={conversa} role="log" aria-live="polite" tabIndex={0} aria-label="Conversa com o agente de IA" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-2)", maxHeight: "max(24rem, 50vh)", overflowY: "auto", paddingRight: "var(--arcd-space-half)" }}>
           {messages.map((m, idx) => (
             <div
@@ -413,9 +430,7 @@ export function AgenteIA({ data, showToast, onTab, currentUser = null }) {
             </div>
           ))}
           {thinking && (
-            <p role="status" style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)", padding: "var(--arcd-space-1) var(--arcd-space-half)" }}>
-              Analisando os dados…
-            </p>
+            <div className="flex flex-wrap items-center gap-2"><p role="status" className="arcd-body-muted">Analisando os dados…</p><Btn v="secondary" size="sm" onClick={parar}>Parar</Btn></div>
           )}
         </div>
       </section>
@@ -449,7 +464,7 @@ export function IntegracaoGemini({ showToast, standalone=false }) {
       const result=await configurarGemini(geminiKey.trim());
       if(!result.ok){const mensagem=result.error||"Não foi possível validar a chave.";setResultadoConfiguracao({tipo:"erro",mensagem});showToast(mensagem,"error");return;}
       const mensagem=result.warning||"Gemini conectado a todas as funções de IA do MARCELL.";
-      setGeminiKey("");setResultadoConfiguracao({tipo:result.warning?"aviso":"sucesso",mensagem});await carregarStatusIA();showToast(mensagem,result.warning?"error":undefined);
+      setGeminiKey("");setResultadoConfiguracao({tipo:result.warning?"aviso":"sucesso",mensagem});await carregarStatusIA();if(!result.warning)showToast(mensagem);
     }catch{
       const mensagem="Não foi possível alcançar o servidor de configuração. Tente novamente.";
       setResultadoConfiguracao({tipo:"erro",mensagem});showToast(mensagem,"error");
@@ -467,12 +482,18 @@ export function IntegracaoGemini({ showToast, standalone=false }) {
   const tom=tipo=>({...aviso,background:`var(--arcd-${tipo}-surface)`,borderColor:`var(--arcd-${tipo}-border)`,color:`var(--arcd-${tipo}-text)`});
   const externo={color:"var(--arcd-info-text)",fontWeight:600};
   return <div className={`mrc-box mrc-box--padded grid gap-[var(--arcd-space-3)]${standalone?" anim":""}`}>
-    <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="arcd-heading-card">Google Gemini</h2><p className="arcd-body-muted" style={{maxWidth:"72ch"}}>Com a chave, as respostas passam a ser escritas pela IA em Compras, Financeiro, Diário de obra, Orçamento, Planejamento, auditoria e no agente. Sem ela, vale a análise local. A chave fica guardada com segurança no servidor e não aparece de novo.</p></div><StatusPill tone={aiStatus.error||limite?"warning":"neutral"}>{situacao}</StatusPill></div>
+    <div className="flex flex-wrap items-start justify-between gap-2"><div className="grid gap-[var(--arcd-space-2)]"><h2 className="arcd-heading-card">Google Gemini</h2><p className="arcd-body-muted" style={{maxWidth:"72ch"}}>Com a chave, a IA passa a escrever as respostas do sistema. Sem ela, vale a análise local.</p></div><StatusPill tone={aiStatus.error||limite?"warning":"neutral"}>{situacao}</StatusPill></div>
     {aiStatus.configured&&<p style={aviso}>Modelo: <strong>{aiStatus.model||"Gemini"}</strong> · {aiStatus.source==="admin"?"chave cadastrada pelo administrador":"chave guardada no servidor"}{aiStatus.updatedBy?` · por ${aiStatus.updatedBy}`:""}</p>}
     {aiStatus.error&&<div role="alert" className="flex flex-wrap items-center gap-2" style={tom("warning")}><span>{aiStatus.error}</span><Btn size="sm" v="secondary" onClick={carregarStatusIA}>Tentar de novo</Btn></div>}
     {resultadoConfiguracao.mensagem&&<div role="status" style={tom({sucesso:"success",aviso:"warning"}[resultadoConfiguracao.tipo]||"danger")}>{resultadoConfiguracao.mensagem}</div>}
     {aiStatus.validationMessage&&<div style={tom("warning")}>{aiStatus.validationMessage} <a href="https://aistudio.google.com/app/usage" target="_blank" rel="noreferrer" style={externo}>Ver uso e limites ↗</a></div>}
-    <p className="arcd-body-muted">Primeiro, crie e copie a chave no <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" style={externo}>Google AI Studio ↗</a>. O nível gratuito tem limites de uso e o Google informa que entradas e respostas podem ser usadas para melhorar seus produtos; avalie isso antes de enviar documentos sigilosos ou dados pessoais.</p>
+    <ol className="arcd-body-muted" style={{listStyle:"decimal",paddingInlineStart:"var(--arcd-space-5)"}}>
+      <li>Entre no <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" style={externo}>Google AI Studio ↗</a> com uma conta Google.</li>
+      <li>Crie uma chave de acesso e copie.</li>
+      <li>Cole a chave abaixo e valide.</li>
+    </ol>
+    <p className="arcd-body-muted" style={{maxWidth:"72ch"}}>No nível gratuito, o Google informa que pode usar entradas e respostas para melhorar seus produtos. Avalie antes de enviar dados pessoais ou sigilosos.</p>
+    <TaskDisclosure summary="Saiba mais"><p className="arcd-body-muted" style={{maxWidth:"72ch"}}>A chave atende Compras, Financeiro, Diário de obra, Orçamento, Planejamento, auditoria e o agente. Ela fica guardada no servidor e não aparece de novo. O nível gratuito tem limites de uso.</p></TaskDisclosure>
     <div style={{maxWidth:"72ch"}}><Inp label={aiStatus.configured?"Substituir chave de acesso":"Chave de acesso do Gemini"} type="password" autoComplete="off" value={geminiKey} onChange={setGeminiKey} error={erroChave} description="Cole a chave criada no Google AI Studio. Não envie a chave por mensagem ou e-mail."/></div>
     <div className="flex flex-wrap gap-2"><Btn v="primary" onClick={salvarIntegracaoIA} loading={salvandoIA&&"Validando…"} disabled={!geminiKey.trim()||Boolean(erroChave)} disabledReason={erroChave||"Cole a chave para validar."}><Ic n="check"/> {aiStatus.configured?"Validar e substituir":"Validar e conectar"}</Btn>{aiStatus.source==="admin"&&<Btn v="destructive" onClick={desconectarIntegracaoIA} disabled={salvandoIA}>Desconectar</Btn>}</div>
   </div>;

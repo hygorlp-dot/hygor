@@ -3,6 +3,7 @@ import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import Licenciamento from './LicenciamentoView.jsx';
+import {licencaPorId} from '../legacy-checklists.js';
 
 let host,root;
 beforeEach(()=>{
@@ -61,6 +62,18 @@ it('Aprovados com zero fica neutro',async()=>{
 
 const digitar=async(campo,valor)=>act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo,valor);campo.dispatchEvent(new Event('input',{bubbles:true}));});
 const protocolo=()=>[...host.querySelectorAll('label')].find(l=>l.textContent.startsWith('Nº do protocolo')).control;
+
+it('condições já atendidas ficam recolhidas; pendentes abrem no computador',async()=>{
+  const largura=window.innerWidth;window.innerWidth=1440;
+  const bloco=()=>[...host.querySelectorAll('details')].find(d=>d.textContent.startsWith('Condições de entrada'));
+  await montar(vi.fn());
+  expect(bloco().open).toBe(true);
+  const pre=Object.fromEntries(licencaPorId('simplificada').pre.map(p=>[p.id,true]));
+  await act(async()=>root.render(null));
+  await act(async()=>root.render(<Licenciamento data={{...data,licencas:[{id:'l1',obraId:'o1',tipo:'simplificada',pre,itens:{}}]}} obraIdFixo="o1" showToast={vi.fn()} currentUser={{id:'u1',nome:'Ana',role:'admin'}} dispatchCommand={vi.fn()}/>));
+  expect(bloco().open).toBe(false);
+  window.innerWidth=largura;
+});
 
 it('o protocolo é gravado uma vez, ao sair do campo, sem desfazer o que outra pessoa gravou',async()=>{
   const dispatchCommand=vi.fn(async()=>({ok:true}));

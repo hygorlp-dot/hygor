@@ -443,7 +443,7 @@ test("engenheiro salva, recarrega e finaliza o ponto da própria obra no mobile"
   await expect(page.getByText("1 de 1 lançados")).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirmar equipe sem alterações" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Mais opções" }).click();
+  await page.getByLabel(/^Mais ações de /).click();
   await page.getByRole("button", { name: "Jornada" }).click();
   await page.getByLabel("Entrada").fill("07:15");
   await page.getByLabel("Saída para intervalo").fill("12:00");
@@ -457,6 +457,7 @@ test("engenheiro salva, recarrega e finaliza o ponto da própria obra no mobile"
   await expect(page.getByText("8h45")).toBeVisible();
   await expect(page.getByText("15 min atraso")).toBeVisible();
 
+  await page.getByLabel(/^Mais ações de /).click();
   await page.getByRole("button", { name: "Hora extra" }).click();
   await page.getByLabel("Quantidade de horas").fill("2");
   await page.getByRole("button", { name: "Registrar" }).click();

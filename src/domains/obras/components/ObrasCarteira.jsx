@@ -500,7 +500,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
   const worksPage=useRecordPage('obras',list,JSON.stringify([categoria,search,ordem]));
 
   const buscaObras = (
-    <label className="works-search" style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)"}}>
+    <label className="works-search" style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",flex:"1 1 14rem",minWidth:0}}>
       <Ic n="search" s={16} color={C.muted}/>
       <StandardInput aria-label="Buscar obras" value={search} onChange={e=>setSearch(e.target.value)} placeholder={isDesktop?"Buscar por obra, cliente, endereço, responsável ou fase…":"Buscar obras"} style={{flex:1,minWidth:0}}/>
       {(!isDesktop||search.trim())&&<span role={isDesktop?"status":undefined} style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",whiteSpace:"nowrap"}}>{contar(list.length,"resultado","resultados")}</span>}
@@ -516,7 +516,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
         stats={[
           {label:"Obras ativas",value:obrasComando.filter(o=>o.status==="active").length,detail:"Em operação"},
           {label:"Cadastro com pendência",value:contagensObras.atencao,detail:"Dados da obra a completar",color:contagensObras.atencao?C.orange:undefined},
-          {label:"Prazo ≤ 30 dias",value:contagensObras.prazo,detail:"Janela crítica",color:contagensObras.prazo?C.orange:undefined},
+          {label:"Vencem em até 30 dias",value:contagensObras.prazo,detail:"Inclui prazo já vencido",color:contagensObras.prazo?C.orange:undefined},
           {label:"Carteira em aberto",value:totalCarteira>0?fmt(totalCarteira):"Sem valor",detail:semValorContrato?contar(semValorContrato,"obra sem valor de contrato","obras sem valor de contrato"):`Contratos de ${contar(contagensObras.todas-contagensObras.concluidas,"obra não concluída","obras não concluídas")}`},
         ]}
         actions={<>
@@ -537,10 +537,10 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
             {categoriasObras.map(([v,l])=><StandardButton variant="quiet" type="button" aria-pressed={categoria===v} data-active={categoria===v} key={v} onClick={()=>setCategoria(v)}>{l} <span className="works-category-count">{contagensObras[v]}</span></StandardButton>)}
           </div>
           <div className="works-view-toggle">
-            {[["lista","Painel"],["quadro","Fluxo"]].map(([v,l])=><StandardButton variant="secondary" type="button" aria-pressed={vista===v} data-active={vista===v} key={v} onClick={()=>setVista(v)}>{l}</StandardButton>)}
+            {[["lista","Painel"],["quadro","Quadro por fase"]].map(([v,l])=><StandardButton variant="secondary" type="button" aria-pressed={vista===v} data-active={vista===v} key={v} onClick={()=>setVista(v)}>{l}</StandardButton>)}
           </div>
         </div>
-        {isDesktop&&vista==="lista"&&<div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)"}}><div style={{flex:1,minWidth:0}}>{buscaObras}</div><SelectControl aria-label="Ordenar obras" value={ordem} onChange={event=>setOrdem(event.target.value)}><option value="">Ordem de cadastro</option><option value="prazo">Prazo mais próximo</option><option value="valor">Maior contrato</option><option value="nome">Nome</option></SelectControl></div>}
+        {vista==="lista"&&<div style={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:"var(--arcd-space-2)"}}>{buscaObras}<div style={{flex:"0 1 14rem"}}><SelectControl aria-label="Ordenar obras" value={ordem} onChange={event=>setOrdem(event.target.value)}><option value="">Ordem de cadastro</option><option value="prazo">Prazo mais próximo</option><option value="valor">Maior contrato</option><option value="nome">Nome</option></SelectControl></div></div>}
       </section>
 
       {undoMove&&<div className="works-undo" role="status"><div><strong>Obra movida</strong><span>“{undoMove.obraName}” mudou de fase e a alteração foi registrada.</span></div><Btn v="secondary" onClick={desfazerMovimento}>Desfazer</Btn></div>}
@@ -739,8 +739,6 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
 
       {/*  LISTA  */}
       {vista === "lista" && <>
-      {!isDesktop&&buscaObras}
-
       <RecordListPagination pagination={worksPage} label="obras" singular={/** @type {any} */ ("obra")}/>
       <div className="works-grid" style={{display:"grid",gridTemplateColumns:cols(1,2,3),gap:"var(--arcd-space-3)"}}>
         {worksPage.rows.map(o => {
@@ -776,7 +774,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
                 <div style={{height:4,borderRadius:"var(--arcd-radius-pill)",background:"var(--arcd-surface-muted)",overflow:"hidden"}}><i style={{display:"block",height:"100%",width:`${o._completude}%`,borderRadius:"var(--arcd-radius-pill)",background:o._completude>=80?"var(--arcd-success-text)":o._completude>=55?"var(--arcd-action-primary)":"var(--arcd-danger-text)"}}/></div>
               </div>}
 
-              {risco?<div className="works-alerts"><StandardButton variant="secondary" type="button" aria-expanded={expandedAlerts.has(o.id)} onClick={()=>setExpandedAlerts(current=>{const next=new Set(current);next.has(o.id)?next.delete(o.id):next.add(o.id);return next;})}><Ic n="alert" s={14}/><span><strong>{contar(o._alertas.length,"pendência","pendências")}</strong><small>{expandedAlerts.has(o.id)?"Ocultar ações":"Ver como corrigir"}</small></span><Ic n="chevron" s={12}/></StandardButton>{expandedAlerts.has(o.id)&&<div className="works-alerts__list">{o._alertas.map(alert=>{const action=projectAlertAction(alert);return <div key={alert}><span>{alert}</span><StandardButton variant="secondary" type="button" onClick={()=>ehAdmin?abrirEditorObra(o):onAbrirObra?.(o.id)}>{ehAdmin?action.label:"Abrir obra"}</StandardButton></div>;})}</div>}</div>:<div className="works-regular"><Ic n="check" s={14}/><span>Cadastro operacional regular</span></div>}
+              {risco&&<div className="works-alerts"><StandardButton variant="secondary" type="button" style={{justifyContent:"flex-start"}} aria-expanded={expandedAlerts.has(o.id)} onClick={()=>setExpandedAlerts(current=>{const next=new Set(current);next.has(o.id)?next.delete(o.id):next.add(o.id);return next;})}><Ic n="alert" s={14}/><span><strong>{contar(o._alertas.length,"pendência","pendências")}</strong><small>{expandedAlerts.has(o.id)?"Ocultar ações":"Ver como corrigir"}</small></span><Ic n="chevron" s={12}/></StandardButton>{expandedAlerts.has(o.id)&&<div className="works-alerts__list">{o._alertas.map(alert=>{const action=projectAlertAction(alert);return <div key={alert}><span>{alert}</span><StandardButton variant="secondary" type="button" onClick={()=>ehAdmin?abrirEditorObra(o):onAbrirObra?.(o.id)}>{ehAdmin?action.label:"Abrir obra"}</StandardButton></div>;})}</div>}</div>}
 
               <div className="works-card-deadline" style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",minHeight:18}}>
                 <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:prazo?.cor||"var(--arcd-text-secondary)"}}>{prazo?.rotulo||"Prazo não definido"}</span>

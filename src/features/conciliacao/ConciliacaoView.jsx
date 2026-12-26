@@ -272,6 +272,8 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
   const podeElevado=podeDesfazerConciliacao(currentUser?.role);
 
   const calc = useMemo(() => calcConciliacao(data), [data.transacoes]);
+  // Mesma conta do resumo, só com as entradas, para não somar entrada e saída num número sem direção.
+  const entradasPendentes = useMemo(() => calcConciliacao({...data,transacoes:(data.transacoes||[]).filter(t=>Number(t.valor)>0)}).valorPendente, [data.transacoes]);
 
   // Índices do motor de candidatos - montados uma vez por mudança relevante
   // dos dados, nunca recalculados a cada linha da tabela.
@@ -1274,8 +1276,8 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
       <dl className="mrc-kpi-strip mrc-kpi-strip--summary reconciliation-kpis" aria-label="Resumo da conciliação">
         {[
           ["Pendentes",contar(calc.pendentes,"movimento","movimentos"),calc.pendentes>0?"warning":undefined,calc.pendentes>0?"Aguardam revisão":"Nada para revisar"],
-          ["A classificar",fmt(calc.valorPendente),undefined,"Valor dos pendentes, sem sinal"],
-          ["Revisado",`${new Intl.NumberFormat("pt-BR",{maximumFractionDigits:0}).format(calc.pct||0)}%`,undefined,`${contar(calc.conciliadas+calc.ignoradas,"conciliado ou ignorado","conciliados ou ignorados")} de ${calc.total}`],
+          ["A classificar",fmt(calc.valorPendente),undefined,`Entradas ${fmt(entradasPendentes)} · Saídas ${fmt(calc.valorPendente-entradasPendentes)}`],
+          ["Revisado",!calc.total?"Sem movimentos":`${new Intl.NumberFormat("pt-BR",{maximumFractionDigits:0}).format(calc.pct||0)}%`,undefined,!calc.total?"Importe um extrato para começar":`${contar(calc.conciliadas+calc.ignoradas,"conciliado ou ignorado","conciliados ou ignorados")} de ${calc.total}`],
         ].map(([label,value,tone,detail])=><div key={label} className="mrc-kpi-strip__item" data-tone={tone}>
           <dt className="mrc-kpi__label">{label}</dt>
           <dd className="mrc-kpi__value">{value}</dd>
@@ -1292,11 +1294,11 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
       <TabRow tabs={modoConciliacaoRh
         ?[["pendentes",`PIX a confirmar · ${calc.pendentes}`],["quinzena","Quinzena"],["conciliadas",`Confirmados · ${calc.conciliadas}`],["historico","Histórico"]]
         :[["pendentes",`Revisar · ${revisar.length + parciais.length}`],["identificados",`Identificados · ${identificados.length + automaticasConcluidas.length}`],["conciliadas",`Conciliados · ${calc.conciliadas}`]]} active={aba} onChange={setAba}/>
-      {!modoConciliacaoRh&&<details className="reconciliation-support"><summary>Como funciona a conciliação automática</summary><p>O servidor cruza Pix, CPF/CNPJ, cadastros, valores e datas após importar o extrato, mesmo com a tela fechada. Casos duvidosos ficam para revisão.</p><p>Pausar afeta somente a conferência desta tela; novas importações continuam no servidor.</p></details>}
       {!modoConciliacaoRh&&<details className="reconciliation-support"><summary>Mais opções · extratos, regras e histórico</summary><TabRow tabs={[["quinzena","Quinzena"],["ignoradas",`Ignoradas · ${calc.ignoradas}`],["extratos",`Extratos · ${(data.extratos||[]).length}`],["regras","Regras"],["fechamentos","Fechamentos"],["historico","Histórico"]]} active={aba} onChange={setAba}/></details>}
 
       {!modoConciliacaoRh&&<TaskDisclosure summary={<><span>Consultas e automação</span><span> · {conciliando?"Conferindo movimentos":automacaoAtiva?"Automação ativa":"Automação pausada"}{Object.keys(falhasAutomaticas).length>0?" · Há falhas para revisar":""}</span></>}>
       {!modoConciliacaoRh && <section className="reconciliation-automation" aria-label="Estado da automação">
+        <p>O servidor cruza Pix, CPF/CNPJ, cadastros, valores e datas após importar o extrato, mesmo com a tela fechada. Pausar afeta só a conferência desta tela.</p>
         <div><strong>{conciliando ? "Conferindo e conciliando movimento…" : automacaoAtiva ? "Identificação e conciliação automáticas ativas" : "Conciliação automática pausada"}</strong>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -1389,7 +1391,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
           </label>
 
           {(data.extratos||[]).filter(e=>mostrarArquivados||e.status!=="arquivado").length===0
-            ? <EmptyState inset title="Nenhum extrato importado"/>
+            ? <EmptyState inset title="Nenhum extrato importado" action={<Button variant="secondary" disabled={importando||interSyncing} onClick={()=>importFileRef.current?.click()}>Importar extrato</Button>}/>
             : <div className="scroll-x" style={{border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",overflow:"hidden"}}>
                 <table className="arcd-data-table__table" style={{width:"100%",minWidth:760,borderCollapse:"collapse",background:"var(--arcd-surface-card)"}}>
                   <thead><tr>{["Arquivo / banco","Conta","Período","Transações","Importado em","Status",""].map(h=><th key={h} style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:h==="Transações"?"right":"left",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-default)`}}>{h}</th>)}</tr></thead>
@@ -1427,7 +1429,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
             {podeCriarRegra(currentUser?.role)&&<Btn size="sm" onClick={()=>setRegraModal({nome:"",ativa:true,prioridade:0,padrao:"",direction:"saida",destino:"obra",obraId:"",categoria:"outros",exigirConfirmacao:true})}><Ic n="plus"/> Nova regra</Btn>}
           </div>
           {(data.regrasConc||[]).length===0
-            ? <EmptyState inset title="Nenhuma regra criada ainda"/>
+            ? <EmptyState inset title="Nenhuma regra criada ainda" description="Uma regra sugere obra e categoria para movimentos com o mesmo texto."/>
             : <div className="scroll-x" style={{border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",overflow:"hidden"}}>
                 <table className="arcd-data-table__table" style={{width:"100%",minWidth:760,borderCollapse:"collapse",background:"var(--arcd-surface-card)"}}>
                   <thead><tr>{["Regra","Destino","Ativa","Aplicações","Confirmações","Rejeições",""].map(h=><th key={h} style={{padding:"var(--arcd-space-1) var(--arcd-space-2)",textAlign:"left",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-default)`}}>{h}</th>)}</tr></thead>
@@ -1456,7 +1458,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
       {aba==="fechamentos"&&(
         <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
           {(data.contasBancarias||[]).length===0
-            ? <EmptyState inset title="Cadastre uma conta bancária na aba Extratos para poder fechar um período"/>
+            ? <EmptyState inset title="Nenhuma conta para fechar" description="O fechamento é feito por conta bancária. Cadastre a conta em Extratos." action={<Button variant="secondary" onClick={()=>setAba("extratos")}>Abrir Extratos</Button>}/>
             : <div style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-2)"}}>
                 {(data.contasBancarias||[]).map(c=>
                   <Btn key={c.id} size="sm" v="secondary" onClick={()=>abrirFechamento(c.id)}>Fechar período · {c.nome}</Btn>
@@ -1521,7 +1523,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
                   if(melhor){melhorEhPixMaoDeObra?abrirApropriacao(tr):abrirCandidato(tr);return;}
                   entrada?abrirValidarEntrada(tr):abrirApropriacao(tr);
                 };
-                const rotuloPrincipal=reviewExisting&&tituloFolhaIndex<0?"Conferir pagamentos existentes":principal?.podeVincular?"Vincular existente":tituloFolhaIndex>=0?"Revisar folha":modoConciliacaoRh?"Confirmar funcionário":pixFuncionario&&!entrada?"Confirmar PIX":melhorEhPixMaoDeObra?"Confirmar PIX":melhor?"Revisar sugestão":entrada?"Validar entrada":"Classificar saída";
+                const rotuloPrincipal=reviewExisting&&tituloFolhaIndex<0?"Conferir pagamentos existentes":principal?.podeVincular?"Vincular existente":tituloFolhaIndex>=0?"Revisar folha":modoConciliacaoRh?"Confirmar funcionário":pixFuncionario&&!entrada?"Confirmar PIX":melhorEhPixMaoDeObra?"Confirmar PIX":melhor?"Revisar sugestão":entrada?"Classificar entrada":"Classificar saída";
                 return <tr key={tr.id} className="reconciliation-row" data-selected={selecionadas.includes(tr.id)} data-reviewing={reviewId===tr.id} data-pix={Boolean(pixFuncionario)} data-direction={entrada?"in":"out"}>
                   <td className="reconciliation-cell reconciliation-cell--select">{!modoConciliacaoRh&&["pendentes","ignoradas"].includes(aba)&&<input aria-label={`Selecionar ${tr.descricao}`} type="checkbox" disabled={Boolean(hold)||tr.status==="parcial"} checked={selecionadas.includes(tr.id)} onChange={()=>alternarSelecao(tr.id)}/>}</td>
                   <td className="reconciliation-cell reconciliation-cell--date">{fmtDateFull(tr.data)}</td>
@@ -1532,8 +1534,8 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
                   </td>
                   {filaPendente && tr.status==="pendente"
                     ? <td className="reconciliation-cell reconciliation-cell--candidate">
-                        <p className="reconciliation-candidate__title">{analise?.identidadeProvavel?.nome || "Não sabemos quem pagou ou recebeu"}</p>
-                        <p className="reconciliation-movement__source">{falhasAutomaticas[tr.id] || (modoConciliacaoRh ? analise?.identidadeProvavel?.evidencias?.join(" · ") : !melhor && !hold && !sug && automacaoPorTransacao.get(tr.id)?.motivo)}</p>
+                        {(analise?.identidadeProvavel?.nome||melhor||hold||sug)&&<p className="reconciliation-candidate__title">{analise?.identidadeProvavel?.nome || "Não sabemos quem pagou ou recebeu"}</p>}
+                        <p className="reconciliation-movement__source">{falhasAutomaticas[tr.id] || (modoConciliacaoRh ? analise?.identidadeProvavel?.evidencias?.join(" · ") : "")}</p>
                         {hold?<span className="reconciliation-candidate__blocked">{hold}</span>:reviewExisting&&tituloFolhaIndex<0
                           ? <span className="reconciliation-candidate__rule">Possível duplicidade · confira os pagamentos existentes</span>
                           : melhor
@@ -1574,7 +1576,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
                         {!modoConciliacaoRh&&<Button variant="secondary" size="icon" type="button" className="reconciliation-actions__toggle" aria-expanded={acoesAbertas} aria-label={`${acoesAbertas?"Ocultar":"Mostrar"} outras ações de ${tr.descricao}`} onClick={()=>setAcoesTransacaoAberta(atual=>atual===tr.id?"":tr.id)}>•••</Button>}
                       </div>
                       {acoesAbertas&&!modoConciliacaoRh&&<div className="reconciliation-actions__secondary">
-                        {entrada&&melhor&&<Btn size="sm" v="secondary" onClick={()=>abrirValidarEntrada(tr)}>Validar como outra entrada</Btn>}
+                        {entrada&&melhor&&<Btn size="sm" v="secondary" onClick={()=>abrirValidarEntrada(tr)}>Classificar como outra entrada</Btn>}
                         <Btn size="sm" v="secondary" onClick={()=>abrirApropriacao(tr)}>Rateio manual</Btn>
                         <Btn size="sm" v="secondary" onClick={()=>setTransferModal({trId:tr.id})}>Transferência</Btn>
                         <Btn size="sm" v="secondary" onClick={()=>setEstornoModal({trId:tr.id})}>Estorno</Btn>
@@ -1702,7 +1704,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
         const selectedTitle=titles.find(item=>item.sourceId===entradaForm.titleId);
         const remaining=(selectedTitle?.amountCents||0)-Math.round(Number(tr.valor)*100);
         const tipoSemDre=!titleMode&&!["entradaContrato","medicao","recebimento_administracao"].includes(entradaForm.tipo);
-        return <Modal title="Validar entrada bancária" onClose={()=>setEntradaModal(null)} wide><div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
+        return <Modal title="Classificar entrada bancária" onClose={()=>setEntradaModal(null)} wide><div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
           <div className="reconciliation-existing-first"><strong>{tr.descricao}</strong><p>{fmtDateFull(tr.data)} · Crédito de {fmt(tr.valor)}</p></div>
           <p>Informe a origem do crédito. Aportes e empréstimos entram no caixa sem gerar receita.</p>
           {podeVincularLocacao&&<Button variant="secondary" onClick={()=>abrirVinculoLocacao(tr)}>Vincular fatura de locação</Button>}

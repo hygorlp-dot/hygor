@@ -290,7 +290,7 @@ it('a obra do carimbo filtra a folha sem mudar o valor, e o usuário vinculado f
   expect(workContextObraId()).toBe('o2');
 });
 
-it("diz que a conferência conta os dias até hoje e o selo, a quinzena inteira, sem mudar o líquido",()=>{
+it("a conferência e o selo da linha contam os mesmos dias, até hoje, sem mudar o líquido",()=>{
   vi.useFakeTimers();vi.setSystemTime(new Date(2026,10,10,12));
   const data={config:{},employees:[{id:"e",name:"Diarista do meio do ciclo",obra:"a",active:true,dailyRate:100,pixKey:"pix"}],
     obras:[{id:"a",name:"Obra A"}],attendance:{e:{"2026-11-09":{status:"P",obraId:"a"}}},advances:[],changeLog:[]};
@@ -299,8 +299,8 @@ it("diz que a conferência conta os dias até hoje e o selo, a quinzena inteira,
   const checklist=container.querySelector('[aria-label="Conferência da folha"]').textContent;
   expect(checklist).toContain("2 dias sem registro até hoje");
   const selo=container.querySelector(".payroll-person__signals").textContent;
-  const naQuinzena=Number(selo.match(/(\d+) dias sem registro na quinzena/)?.[1]);
-  expect(naQuinzena).toBeGreaterThan(2);
+  expect(selo).toContain("2 dias sem registro até hoje");
+  expect(container.querySelector(".payroll-person__work").textContent).toContain("1 feriado pago");
   // Uma diária e o feriado de 20/11 pago pela obra do último dia trabalhado: os rótulos não mudam o valor.
   expect(container.querySelector(".payroll-summary-strip__net strong").textContent).toMatch(/200,00/);
   // O desconto por atraso fica no fechamento, onde a escolha é registrada, com o alcance dito.
@@ -316,4 +316,21 @@ it('sem funcionários a folha fica neutra: sem alerta de pronta e sem exportaç�
   expect(container.textContent).not.toContain('Folha pronta para conferência');
   const pdf=[...container.querySelectorAll('button')].find(item=>item.textContent.trim()==='Gerar PDF');
   expect(pdf.disabled||pdf.getAttribute('aria-disabled')==='true').toBe(true);
+  for(const nome of ['Enviar por e-mail','Copiar resumo'])expect([...container.querySelectorAll('button')].find(item=>item.textContent.trim()===nome).getAttribute('aria-disabled')).toBe('true');
+});
+
+it('cada motivo que impede o fechamento traz ao lado a ação que o resolve',()=>{
+  vi.useFakeTimers();vi.setSystemTime(new Date(2026,10,10,12));
+  const data={config:{},employees:[{id:'e',name:'Diarista sem PIX',obra:'a',active:true,dailyRate:100}],
+    obras:[{id:'a',name:'Obra A'}],attendance:{e:{'2026-11-09':{status:'P',obraId:'a'}}},advances:[],changeLog:[]};
+  const onTab=vi.fn();
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<Folha data={data} showToast={vi.fn()} onTab={onTab} currentUser={{id:'u',role:'admin'}} dispatchCommand={vi.fn()}/>));
+  const fechamento=container.querySelector('[aria-label="Fechamento da quinzena"]');
+  expect(fechamento.textContent).toContain('1 pessoa a conferir; 2 motivos impedem fechar');
+  const botao=nome=>[...fechamento.querySelectorAll('button')].find(item=>item.textContent.trim()===nome);
+  act(()=>botao('Preencher PIX').click());
+  expect(onTab).toHaveBeenLastCalledWith('equipe');
+  act(()=>botao('Revisar ponto').click());
+  expect(onTab.mock.calls.at(-1)[0]).toBe('ponto_geral');
 });

@@ -1,5 +1,5 @@
 import { contar } from "../../../design-system/copy.js";
-import { pedirMotivo } from "../../../design-system/confirmacao.js";
+import { confirmar, pedirMotivo } from "../../../design-system/confirmacao.js";
 import { Checkbox } from "../../../design-system/primitives/Checkbox.jsx";
 import { EmptyState } from "../../../design-system/patterns/FeedbackState.jsx";
 import {TaskDisclosure} from '../../../design-system/patterns/TaskDisclosure.jsx';
@@ -35,6 +35,7 @@ import {D4_ACTION,isD4Restricted} from '../../administracao/d4-action-restrictio
 import {Input} from '../../../design-system/primitives/Input.jsx';
 import {Button} from '../../../design-system/primitives/Button.jsx';
 import {Dialog} from '../../../design-system/primitives/Dialog.jsx';
+import {RecordMore} from '../../../design-system/primitives/RecordMore.jsx';
 import {ClientBillingTrace} from './ClientBillingTrace.jsx';
 import {useWorkflow} from '../../../features/workflow/WorkflowNavigation.jsx';
 import { toLocalISODate } from "../../ponto/attendance-engine";
@@ -47,7 +48,7 @@ const BILLING_LABELS = {
 
 /** Rótulo e valor de um componente da medição. */
 const Dado=({label,children})=><div><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:600}}>{label}</p><p style={{fontSize:"var(--arcd-type-body)",fontWeight:600}}>{children}</p></div>;
-const Barra=({label,value,alerta=false})=><div>
+const Barra=({label,value,alerta=false})=><div style={{display:"grid",gap:"var(--arcd-space-1)"}}>
   <p style={{display:"flex",justifyContent:"space-between",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}><span>{label}</span><strong>{pct1(value)}</strong></p>
   <div aria-hidden="true" style={{height:5,background:"var(--arcd-border-default)",borderRadius:"var(--arcd-radius-pill)",overflow:"hidden"}}>
     <div style={{height:"100%",width:`${Math.min(value,100)}%`,background:alerta?"var(--arcd-danger-text)":"var(--arcd-action-primary)"}}/>
@@ -110,6 +111,9 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
     .filter(m => m.obraId === selObra)
     .sort((a,b) => String(a.competencia||"").localeCompare(String(b.competencia||""))),
     [data.medicoes, selObra]);
+  // Vencidas primeiro; as demais seguem em ordem de competência. Só a exibição muda.
+  const listadas = useMemo(()=>[...medicoes].sort((a,b)=>Number(situacaoDe(b)==="vencida")-Number(situacaoDe(a)==="vencida")),[medicoes]);
+  const podeGerarParcelas = obra?.billingType==="mensal_fixo" && obra.parcelaMensal>0 && obra.contractStart;
   const linkedBillingId = billingIntent?.record?.measurementId;
   useEffect(()=>{
     billingTarget.current?.querySelector("summary")?.focus();
@@ -459,6 +463,8 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
 
   const fecharAdministracao=async(m,adminAmount)=>{
     if(!dispatchCommand||measurementCommandPending)return;
+    if(!await confirmar({title:`Fechar a administração de ${compLabel(m.competencia)}?`,confirmLabel:"Fechar valor",
+      description:`${fmt(adminAmount)} entram na cobrança de ${obra?.name||""}. Custos lançados depois não mudam este valor.`}))return;
     setMeasurementCommandPending(true);
     try{
       const result=await dispatchCommand(atual=>{
@@ -551,7 +557,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
   return (
     <div className="anim" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
 
-      <PageHeader className="workspace-header" title="Medições a faturar" description="Parcela fixa, avanço físico e lançamentos de faturamento."/>
+      <PageHeader className="workspace-header" title="Medições a faturar" description="Cobranças ao cliente e recebimentos."/>
       {(isD4Restricted(currentUser,D4_ACTION.READ_MEASUREMENT)||!mayRegisterReceipt||!mayReverseReceipt)&&
         <ScopeNote title="Acesso a medições">{isD4Restricted(currentUser,D4_ACTION.READ_MEASUREMENT)
           ?"Seu perfil não pode consultar as parcelas."
@@ -581,15 +587,9 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
         const vencidas = proximasAll.filter(m=>m.diff<0);
 
         return (
-<TaskDisclosure summary={`Cobranças próximas e vencidas · Todas as obras disponíveis · ${proximasAll.length} · Saldo ${fmt(totalPendente)}`}>
-          <ScopeNote title="Escopo da fila">Esta fila geral não é filtrada por Obra das medições. O saldo desconta os recebimentos já registrados; cobranças quitadas ou canceladas não entram. Confira a obra e o saldo antes de registrar o recebimento.</ScopeNote>
-          <div style={{background:vencidas.length>0?`${C.red}06`:`${C.orange}06`,border:`1.5px solid ${vencidas.length>0?C.red:C.orange}`,borderRadius:"var(--arcd-box-radius)",overflow:"hidden"}}>
-            <div style={{padding:"var(--arcd-space-2) var(--arcd-space-3)",borderBottom:`var(--arcd-border-width) solid ${vencidas.length>0?C.red+"33":C.orange+"33"}`,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-              <p style={{fontWeight:600,fontSize:"var(--arcd-type-body)",color:vencidas.length>0?C.red:C.orange}}>
-                {contar(vencidas.length,"vencida","vencidas")} e {proximasAll.length-vencidas.length} vencendo em até 7 dias
-              </p>
-              <p style={{fontSize:"var(--arcd-type-body)",fontWeight:600,color:"var(--arcd-text-primary)"}}>{fmt(totalPendente)}</p>
-            </div>
+<TaskDisclosure summary={`Cobranças próximas e vencidas · Todas as obras disponíveis · ${contar(proximasAll.length,"cobrança","cobranças")}${vencidas.length?`, ${contar(vencidas.length,"vencida","vencidas")}`:""} · Saldo ${fmt(totalPendente)}`}>
+          <ScopeNote title="Escopo da fila">Vencidas ou a vencer em até 7 dias, em todas as obras. O saldo já desconta o que foi recebido.</ScopeNote>
+          <div className="mrc-box">
             {proximasAll.map(m=>(
               <div key={m.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",overflowWrap:"anywhere",gap:"var(--arcd-space-2)",padding:"var(--arcd-space-3)",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)33`}}>
                 <div>
@@ -615,8 +615,8 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
 
       {obra && (<>
         {/* Card da obra com período do contrato */}
-        <div style={{background:"var(--arcd-surface-page)",border:`1.5px solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",overflow:"hidden",boxShadow:`0 1px 4px ${C.shadow}`}}>
-          <div style={{background:"var(--arcd-surface-card)",borderBottom:`1.5px solid var(--arcd-border-default)`,padding:"var(--arcd-space-3) var(--arcd-space-4)",display:"flex",flexWrap:"wrap",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)"}}>
+        <div className="mrc-box">
+          <div style={{borderBottom:`var(--arcd-border-width) solid var(--arcd-border-default)`,padding:"var(--arcd-space-3) var(--arcd-space-4)",display:"flex",flexWrap:"wrap",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)"}}>
             <div style={{flex:1}}>
               <p style={{fontWeight:600,fontSize:"var(--arcd-type-card-title)",color:"var(--arcd-text-primary)"}}>{obra.name}</p>
               <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
@@ -632,7 +632,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
             </div>
             {canManage && <div style={{display:"flex",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}>
               {/* Botão gerar parcelas - só para mensal fixo */}
-              {obra.billingType==="mensal_fixo" && obra.parcelaMensal>0 && obra.contractStart && (
+              {podeGerarParcelas && (
                 <Btn size="sm" v="secondary" onClick={()=>setGerarModal(true)}>Gerar parcelas</Btn>
               )}
               <Btn size="sm" onClick={openNew}><Ic n="plus"/> Nova medição a faturar</Btn>
@@ -676,27 +676,24 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
         </div>
 
         {/* Lista de medições */}
-        {medicoes.length===0 && (
-          <div style={{background:"var(--arcd-surface-card)",border:`1.5px solid var(--arcd-border-default)`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-5)",textAlign:"center"}}>
-            <p style={{color:"var(--arcd-text-primary)",fontSize:"var(--arcd-type-body)",fontWeight:600}}>Nenhuma medição registrada nesta obra.</p>
-            <p style={{color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-body)",marginBottom:"var(--arcd-space-2)"}}>{canManage?"Use Nova medição a faturar para lançar a primeira cobrança ao cliente. Ela entra em A receber no Financeiro.":"Quando o Financeiro lançar uma cobrança desta obra, ela aparece aqui."}</p>
-            {canManage && obra.billingType==="mensal_fixo" && obra.parcelaMensal>0 && obra.contractStart && (
-              <Btn onClick={()=>setGerarModal(true)} v="secondary">Gerar todas as parcelas automaticamente</Btn>
-            )}
-          </div>
-        )}
+        {medicoes.length===0 && <EmptyState title="Nenhuma medição registrada nesta obra."
+          description={canManage?"A primeira cobrança ao cliente entra em A receber no Financeiro.":"Quando o Financeiro lançar uma cobrança desta obra, ela aparece aqui."}
+          action={canManage && (podeGerarParcelas
+            ? <Btn onClick={()=>setGerarModal(true)} v="secondary">Gerar todas as parcelas</Btn>
+            : <Btn onClick={openNew} v="secondary">Lançar a primeira medição</Btn>)}/>}
 
         {medicoes.length>1 && <Sel label="Situação da cobrança" value={situacao} onChange={setSituacao} options={[{v:"",l:"Todas"},{v:"vencida",l:"Vencidas"},{v:"aberta",l:"A vencer ou sem vencimento"},{v:"recebida",l:"Recebidas"}]}/>}
         {situacao && medicoes.length>0 && !medicoes.some(m=>situacaoDe(m)===situacao) && <EmptyState inset title="Nenhuma medição nesta situação" action={<Button variant="secondary" onClick={()=>setSituacao("")}>Ver todas</Button>}/>}
-        {medicoes.map((m,idx) => {
+        {listadas.map(m => {
           if (situacao && situacaoDe(m)!==situacao) return null;
           const linked = Boolean(linkedBillingId)&&m.id===linkedBillingId&&active(m);
-          const prevMeds = medicoes.slice(0,idx).filter(x=>x.tipo==="percentual");
+          const prevMeds = medicoes.slice(0,medicoes.indexOf(m)).filter(x=>x.tipo==="percentual");
           const prevPct  = prevMeds.length ? prevMeds[prevMeds.length-1].percentualAcumulado : 0;
           // Status de vencimento
           const diffDias = isFinancialDate(m.dataVencimento) ? (Date.parse(m.dataVencimento)-Date.parse(today()))/86400000 : null;
           const receiptStatus = statusRecebimentoMedicao(m);
           const editable = canManageMeasurement(m);
+          const ultimoRecebimento = (m.recebimentos||[]).filter(active).map(r=>r.data).filter(Boolean).sort().at(-1) || m.dataPagamento;
           const statusVenc = !active(m) ? "inativa"
             : entradaEmPreparacao(m) ? "preparacao"
             : receiptStatus === "recebida" ? "pago"
@@ -731,12 +728,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
           })();
 
           return (
-            <div key={m.id} ref={linked ? billingTarget : undefined} style={{
-              background:"var(--arcd-surface-page)",
-              border:"var(--arcd-border-width) solid var(--arcd-border-default)",
-              borderRadius:"var(--arcd-radius-control)", padding:"var(--arcd-space-3) var(--arcd-space-3)",
-              boxShadow:`0 1px 3px ${C.shadow}`,
-            }}>
+            <div key={m.id} ref={linked ? billingTarget : undefined} className="mrc-box mrc-box--padded" style={{overflow:"visible"}}>
               <div style={{display:"flex",flexDirection:isMobile?"column":"row",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-3)"}}>
                 <div style={{flex:1,minWidth:0,overflowWrap:"anywhere"}}>
                   <div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",flexWrap:"wrap",marginBottom:"var(--arcd-space-1)"}}>
@@ -760,21 +752,21 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
                     {m.valorAdminPct>0&&<Dado label={`Administração ${obra?.adminPercentage||0}%`}>{fmt(m.valorAdminPct)}</Dado>}
                     {m.valorPrevisto>0&&<Dado label="Total previsto">{fmt(m.valorPrevisto)}</Dado>}
                     {totalRecebidoMedicao(m)>0&&<><Dado label="Recebido">{fmt(totalRecebidoMedicao(m))}</Dado>
-                    <Dado label="Data do pagamento">{fmtDateFull(m.dataPagamento)}</Dado></>}
+                    {ultimoRecebimento&&<Dado label="Último recebimento">{fmtDateFull(ultimoRecebimento)}</Dado>}</>}
                   </div>
 
                   {/* Previsão + fechamento do valor de administração (se ainda não calculado) */}
                   {contemAdmin && m.valorAdminPct===0 && m.competencia && statusRecebimentoMedicao(m)!=="recebida" && previsaoAdmin && (
-                    <div style={{marginTop:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-2)",border:`var(--arcd-border-width) solid ${C.purple}44`,borderRadius:"var(--arcd-radius-control)",background:`${C.purple}08`}}>
-                      <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",fontWeight:600,marginBottom:"var(--arcd-space-1)"}}>
-                        Previsão de fechamento · {ehAdminOnly?"admin. sobre todos os custos":"admin. sobre materiais e terceirizados"}
+                    <div style={{marginTop:"var(--arcd-space-2)",padding:"var(--arcd-space-2) var(--arcd-space-2)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)"}}>
+                      <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:600,marginBottom:"var(--arcd-space-1)"}}>
+                        Previsão de fechamento · administração sobre {ehAdminOnly?"todos os custos":"materiais e terceirizados"}
                       </p>
                       <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)",lineHeight:1.5}}>
                         {ehAdminOnly
-                          ? `Custos do período: ${fmt(previsaoAdmin.totalCustos)} (MO, benefícios, materiais, terceirizados, equipamentos e rescisões).`
+                          ? `Custos do período: ${fmt(previsaoAdmin.totalCustos)} (mão de obra, benefícios, materiais, terceirizados, equipamentos e rescisões).`
                           : `Materiais gastos: ${fmt(previsaoAdmin.materialCost)} · Terceirizados: ${fmt(previsaoAdmin.tercCost)}.`}
                       </p>
-                      <p style={{fontSize:"var(--arcd-type-body)",fontWeight:600,color:C.purple,marginTop:"var(--arcd-space-1)"}}>
+                      <p style={{fontSize:"var(--arcd-type-body)",fontWeight:600,marginTop:"var(--arcd-space-1)"}}>
                         {obra?.adminPercentage||0}% de {fmt(previsaoAdmin.base)} = {fmt(previsaoAdmin.valor)}
                       </p>
                       {editable && <Btn size="sm" v="secondary" style={{marginTop:"var(--arcd-space-1)"}} onClick={()=>{
@@ -787,16 +779,16 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
                   )}
                 </div>
 
-                {editable && statusVenc==="sem_data" && <Button variant="secondary" onClick={()=>openBilling(m)}>Definir vencimento</Button>}
-                {editable && mayRegisterReceipt && saldoReceber(m)>0 && <Button variant="secondary" onClick={()=>openReceipt({...m,obraName:obra.name})}>Registrar recebimento</Button>}
-              </div>
-              <ClientBillingTrace measurement={m} data={data} user={currentUser} defaultOpen={linked} onEdit={editable ? ()=>openBilling(m) : undefined}>
                 {editable && <div className="client-billing-actions">
-                  {mayReverseReceipt && totalRecebidoMedicao(m)>0 && <Button variant="quiet" onClick={()=>openReceipt({...m,obraName:obra.name},true)}>Estornar recebimentos</Button>}
+                {statusVenc==="sem_data" && <Button variant="secondary" onClick={()=>openBilling(m)}>Definir vencimento</Button>}
+                {mayRegisterReceipt && saldoReceber(m)>0 && <Button variant="secondary" onClick={()=>openReceipt({...m,obraName:obra.name})}>Registrar recebimento</Button>}
+                <RecordMore label={`Mais ações da medição de ${compLabel(m.competencia)}`} className="record-more--end">
                   <Button variant="quiet" onClick={()=>openEdit(m)}>Editar medição</Button>
+                  {mayReverseReceipt && totalRecebidoMedicao(m)>0 && <Button variant="quiet" onClick={()=>openReceipt({...m,obraName:obra.name},true)}>Estornar recebimentos</Button>}
                   <Button variant="destructive" onClick={()=>deleteMedicao(m)}>Cancelar medição</Button>
-                </div>}
-              </ClientBillingTrace>
+                </RecordMore></div>}
+              </div>
+              <ClientBillingTrace measurement={m} data={data} user={currentUser} defaultOpen={linked} onEdit={editable ? ()=>openBilling(m) : undefined}/>
             </div>
           );
         })}

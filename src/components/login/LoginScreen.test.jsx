@@ -43,3 +43,22 @@ it('diz qual campo falta, leva o foco até ele e não chama o servidor',async()=
   expect(document.activeElement.getAttribute('aria-invalid')).toBe('true');
   expect(api.entrarComEmail).not.toHaveBeenCalled();
 });
+
+it('primeiro acesso e Alterar senha marcam o campo recusado e levam o foco até ele',async()=>{
+  await act(async()=>root.render(<LoginScreen onLogin={vi.fn()} precisaSetup/>));
+  const enviar=()=>act(async()=>container.querySelector('form').requestSubmit());
+  await enviar();
+  expect(document.activeElement.id).toBe('setup-nome');
+  await digitar('setup-nome','Gestor QA');await digitar('setup-pin','12');await enviar();
+  expect(document.activeElement.id).toBe('setup-pin');
+  expect(document.activeElement.getAttribute('aria-invalid')).toBe('true');
+  expect(document.activeElement.getAttribute('aria-describedby')).toBe('setup-dica login-erro');
+  expect(api.criarPrimeiroAdmin).not.toHaveBeenCalled();
+  await act(async()=>root.render(<LoginScreen onLogin={vi.fn()}/>));
+  await act(async()=>botao('Alterar senha').click());
+  await digitar('change-account','nome@mrc.test');await digitar('change-current','atual-qa');await digitar('change-next','curta');await digitar('change-confirmation','curta');
+  await act(async()=>document.getElementById('login-change-password').requestSubmit());
+  expect(document.activeElement.id).toBe('change-next');
+  expect(document.activeElement.getAttribute('aria-invalid')).toBe('true');
+  expect(api.alterarMinhaSenha).not.toHaveBeenCalled();
+});

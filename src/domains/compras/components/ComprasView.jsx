@@ -1249,7 +1249,6 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
   },[pedidosFornecedorAtual]);
   //  Fornecedor
   const salvarForn = async (f) => {
-    if (!f.nome.trim()) { showToast("Informe o nome do fornecedor.", "error"); return; }
     const p = { ...f, id: f.id || uid(), nome: f.nome.trim(),
       categorias: Array.isArray(f.categorias) ? f.categorias : [], ativo: f.ativo !== false };
     delete p.ramosSugeridos;

@@ -95,3 +95,33 @@ it('o consolidado mostra uma linha por obra, os custos com nome e percentual, e 
   await act(async()=>linha.click());
   expect(container.textContent).toContain('Obra Residencial Alameda');
 });
+
+it('lançar despesa sem descrição nem valor avisa no campo e não envia nada',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  await act(async()=>root.render(<DRE data={comObra} update={vi.fn()} showToast={vi.fn()} currentUser={user} dispatchCommand={dispatchCommand}/>));
+  await act(async()=>botaoComTexto('Lançar despesa').click());
+  const dialogo=document.querySelector('[role="dialog"]');
+  const campo=nome=>[...dialogo.querySelectorAll('input')].find(i=>i.labels[0]?.textContent.includes(nome));
+  const lancar=async()=>{await act(async()=>[...dialogo.querySelectorAll('button')].find(b=>b.textContent.trim()==='Lançar').click());await act(()=>new Promise(r=>setTimeout(r,40)));};
+  await lancar();
+  expect(dispatchCommand).not.toHaveBeenCalled();
+  expect(campo('Valor').getAttribute('aria-invalid')).toBe('true');
+  expect(document.activeElement).toBe(campo('Descrição'));
+  const preencher=(el,valor)=>act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,valor);el.dispatchEvent(new Event('input',{bubbles:true}));});
+  await preencher(campo('Descrição'),'Andaime');await preencher(campo('Valor'),'480,50');
+  await lancar();
+  expect(dispatchCommand).toHaveBeenCalledTimes(1);
+  expect(dispatchCommand.mock.calls[0][0]().payload.expense).toMatchObject({obraId:'o1',descricao:'Andaime',valor:'480,50'});
+});
+
+it('o caixa fica em seção própria, fora do faturamento, e a busca só aparece com muitas obras',async()=>{
+  await act(async()=>root.render(<DRE data={comObra} update={vi.fn()} showToast={vi.fn()} currentUser={user} dispatchCommand={vi.fn()}/>));
+  const texto=container.textContent;
+  expect(texto.indexOf('Caixa do período')).toBeGreaterThan(texto.indexOf('Total de custos'));
+  expect(texto.indexOf('Recebido em caixa')).toBeGreaterThan(texto.indexOf('Caixa do período'));
+  const busca=()=>[...container.querySelectorAll('label')].some(l=>l.textContent.includes('Pesquisar obra no resumo'));
+  expect(busca()).toBe(false);
+  const muitas=Array.from({length:9},(_,i)=>({id:`m${i}`,name:`Obra ${i}`,status:'active'}));
+  await act(async()=>root.render(<DRE key="muitas" data={{...comObra,obras:muitas}} update={vi.fn()} showToast={vi.fn()} currentUser={user} dispatchCommand={vi.fn()}/>));
+  expect(busca()).toBe(true);
+});

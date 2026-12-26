@@ -6,7 +6,7 @@
 // ===================================================================
 
 import { useMemo, useRef, useState } from "react";
-import { referenceTotalOf } from "../../compras/unit-conversion";
+import { purchaseUnitOf, referenceTotalOf } from "../../compras/unit-conversion";
 import { Btn, Ic, Inp, PageHero } from "../../../legacy/ui.jsx";
 import { SETORES_APROVACAO } from "../../administracao/LegacySettings.jsx";
 import { fmt } from "../../../legacy/format.js";
@@ -14,7 +14,6 @@ import { OPERATIONAL_COMMAND } from "../../sync/operational-commands";
 import {pendingApprovalStages,requestsWithoutApprovalFlow} from '../approval-inbox.js';
 import {useWorkflow} from '../../../features/workflow/WorkflowNavigation.jsx';
 import {podeAcessarAba} from '../../administracao/abas-acesso.js';
-import {ScopeNote} from '../../../design-system/patterns/ScopeNote.jsx';
 import {FormSection} from '../../../design-system/patterns/FormSection.jsx';
 import {EmptyState} from '../../../design-system/patterns/FeedbackState.jsx';
 import {contar} from '../../../design-system/copy.js';
@@ -59,6 +58,7 @@ function AprovacoesPendentes({ data, showToast, currentUser, dispatchCommand = n
     .sort((a,b)=>(a.sol?.necessidade||"9999").localeCompare(b.sol?.necessidade||"9999")),[data,currentUser]);
   const termo=busca.trim().toLocaleLowerCase("pt-BR");
   const visiveis=termo?pendentes.filter(({rotulo,sol})=>`${rotulo} ${sol?.solicitanteNome||""}`.toLocaleLowerCase("pt-BR").includes(termo)):pendentes;
+  const admin=currentUser?.role==="admin"&&podeAcessarAba(currentUser,"admin_central");
   const semFluxo=requestsWithoutApprovalFlow(data,currentUser);
   const abrirSolicitacao=sol=>navigate?.('cmp',{obraId:sol.obraId},{record:{type:'purchaseRequest',id:sol.id}});
 
@@ -93,8 +93,7 @@ function AprovacoesPendentes({ data, showToast, currentUser, dispatchCommand = n
   };
 
   return <div className="anim flex flex-col gap-3">
-    <PageHero eyebrow="Aprovações" title="Minhas aprovações" description="Pedidos que esperam a sua decisão, de qualquer área da empresa."/>
-    <ScopeNote title="O que aparece aqui">Só os pedidos em que a regra de aprovação da empresa pede a sua decisão agora. Pedidos que esperam outra pessoa não entram.</ScopeNote>
+    <PageHero eyebrow="Aprovações" title="Minhas aprovações" description="Só os pedidos que esperam a sua decisão agora. Os que esperam outra pessoa não entram."/>
     {!pendentes.length&&<EmptyState headingLevel={2} title="Nada esperando a sua decisão"
       description={semFluxo.length
         ?`Isso não quer dizer que todas as solicitações de compra estão aprovadas: ${contar(semFluxo.length,"solicitação está","solicitações estão")} sem regra de aprovação e aparece${semFluxo.length===1?"":"m"} logo abaixo.`
@@ -106,6 +105,7 @@ function AprovacoesPendentes({ data, showToast, currentUser, dispatchCommand = n
       <h2 style={{fontSize:"var(--arcd-type-card-title)"}}>{rotulo}</h2>
       {sol&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{contar((sol.itens||[]).length,"item","itens")} · Solicitante: {sol.solicitanteNome||"Não informado"} · Necessário em: {sol.necessidade?fmtDateFull(sol.necessidade):"Prazo não definido"}</p>}
       {sol&&podeAcessarAba(currentUser,'cmp')&&navigate&&<span><Button variant="secondary" onClick={()=>abrirSolicitacao(sol)}>Consultar solicitação · {sol.numero}</Button></span>}
+      {sol?.itens?.length>0&&<TaskDisclosure summary="Ver itens"><ul>{sol.itens.map((item,i)=><li key={item.id||i}>{[item.descricao||item.nome||"Item sem descrição",`${Number(item.quantidade??item.qtd??0).toLocaleString("pt-BR")} ${purchaseUnitOf(item)}`.trim(),fmt(referenceTotalOf(item))].join(" · ")}</li>)}</ul></TaskDisclosure>}
       {etapas.map(({etapa,resultado})=>{const chave=`${instancia.id}:${etapa.id}`;return <div key={etapa.id} style={{borderTop:"var(--arcd-border-width) solid var(--arcd-border-subtle)",paddingTop:"var(--arcd-space-3)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
         <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-text-primary)"}}>{etapa.nome||"Etapa de aprovação"}</p>
         {(resultado.autoaprovacaoDestacada||resultado.semAprovadorEncontrado) && <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-warning-text)"}}>{resultado.autoaprovacaoDestacada?"Este pedido é seu, e a regra da empresa permite que você mesmo aprove.":"Ninguém podia aprovar esta etapa, então ela veio para o administrador."}</p>}
@@ -116,13 +116,14 @@ function AprovacoesPendentes({ data, showToast, currentUser, dispatchCommand = n
       </div>;})}
     </div>)}
     {semFluxo.length>0&&<TaskDisclosure defaultOpen={!pendentes.length} summary={`Solicitações sem regra de aprovação (${semFluxo.length})`}>
-     <p>Nenhuma regra de aprovação da empresa vale para estas solicitações, então não dá para decidir por aqui. Abra a solicitação e peça ao administrador para conferir a regra em Aprovações; o sistema não cria aprovação sozinho.</p>
+     <p>Nenhuma regra de aprovação da empresa vale para estas solicitações, então não dá para decidir por aqui. {admin?"Confira a regra na Central do administrador, em Aprovações":"Abra a solicitação e peça ao administrador para conferir a regra em Aprovações"}; o sistema não cria aprovação sozinho.</p>
+     {admin&&navigate&&<Button variant="secondary" onClick={()=>navigate("admin_central",{},{action:"open-approvals"})}>Abrir regras de aprovação</Button>}
      {semFluxo.map(sol=><FormSection key={sol.id} title={sol.numero} description={(data.obras||[]).find(o=>o.id===sol.obraId)?.name||'Obra não disponível'}>
       <p>Solicitante: {sol.solicitanteNome||'Não informado'} · Necessário em: {sol.necessidade?fmtDateFull(sol.necessidade):'Prazo não definido'}</p>
       {navigate&&<Button variant="secondary" style={{marginTop:"var(--arcd-space-3)"}} onClick={()=>abrirSolicitacao(sol)}>Abrir solicitação · {sol.numero}</Button>}
      </FormSection>)}
     </TaskDisclosure>}
-    {pendentes.length>0&&<ScopeNote title="Consultas e decisões">Em Compras ficam também as solicitações em análise e as que esperam outra pessoa. Uma mensagem no chat não registra uma aprovação.</ScopeNote>}  </div>;
+  </div>;
 }
 
 export default AprovacoesPendentes;

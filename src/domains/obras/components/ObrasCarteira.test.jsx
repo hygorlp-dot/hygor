@@ -30,7 +30,7 @@ it('ordenar por nome muda a sequência dos cartões',async()=>{
 });
 
 it('excluir fase diz para onde vão as obras e preserva fase criada enquanto a pergunta estava aberta',async()=>{
-  await act(async()=>botao('Fluxo').click());
+  await act(async()=>botao('Quadro por fase').click());
   await act(async()=>botao('Excluir fase').click());
   expect(document.body.textContent).toContain('As 2 obras desta coluna vão para "Estudo"');
   expect(dispatchCommand).not.toHaveBeenCalled();

@@ -66,9 +66,9 @@ export function TerceirosNaMedicao({ data, obraId, tarefas, currentUser, dispatc
     } finally { setSalvando(""); }
   };
 
-  /** @param {import("react").ReactNode} texto @param {string} cor */
-  const chip = (texto, cor) => <span style={{ fontSize:"var(--arcd-type-label)", fontWeight:"var(--arcd-font-weight-semibold)", color: cor, background: `${cor}14`,
-    border: `var(--arcd-border-width) solid ${cor}44`, borderRadius: "var(--arcd-radius-pill)", padding: "var(--arcd-space-half) var(--arcd-space-2)", whiteSpace: "nowrap" }}>{texto}</span>;
+  /** @param {import("react").ReactNode} texto @param {string} tom */
+  const chip = (texto, tom) => <span style={{ fontSize:"var(--arcd-type-label)", fontWeight:"var(--arcd-font-weight-semibold)", color: `var(--arcd-${tom}-text)`, background: `var(--arcd-${tom}-surface)`,
+    border: `var(--arcd-border-width) solid var(--arcd-${tom}-border)`, borderRadius: "var(--arcd-radius-pill)", padding: "var(--arcd-space-half) var(--arcd-space-2)", whiteSpace: "nowrap" }}>{texto}</span>;
 
   return (
     <div style={{ background: "var(--arcd-surface-card)", border: "var(--arcd-border-width) solid var(--arcd-border-default)", borderRadius: "var(--arcd-box-radius)", overflow: "hidden" }}>
@@ -96,8 +96,8 @@ export function TerceirosNaMedicao({ data, obraId, tarefas, currentUser, dispatc
                   {c.valorAguardando > 0 && <> · <span style={{ color: "var(--arcd-warning-text)", fontWeight:"var(--arcd-font-weight-semibold)" }}>{fmt(c.valorAguardando)} aguardando aprovação</span></>}
                 </p>
               </div>
-              <div style={{ textAlign: "right" }}>
-                <p style={{ fontSize: "var(--arcd-type-card-title)", fontWeight:"var(--arcd-font-weight-semibold)", color: "var(--arcd-action-primary)" }}>{pct1(c.avancoAprovado)}</p>
+              <div style={{ textAlign: isMobile ? "left" : "right" }}>
+                <p style={{ fontSize: "var(--arcd-type-card-title)", fontWeight:"var(--arcd-font-weight-semibold)" }}>{pct1(c.avancoAprovado)}</p>
                 <p style={{ fontSize:"var(--arcd-type-caption)", color: "var(--arcd-text-secondary)" }}>
                   físico aprovado{c.avancoEnviado > c.avancoAprovado + 0.001 ? ` · ${pct1(c.avancoEnviado)} com os pendentes` : ""}
                 </p>
@@ -105,14 +105,14 @@ export function TerceirosNaMedicao({ data, obraId, tarefas, currentUser, dispatc
             </div>
             {(c.contagem.aguardando + c.contagem.rejeitadas + c.contagem.aPagar + c.contagem.pagas) > 0 && (
               <div style={{ display: "flex", gap: "var(--arcd-space-1)", flexWrap: "wrap" }}>
-                {c.contagem.aguardando > 0 && chip(`${c.contagem.aguardando} aguardando aprovação`, C.orange)}
-                {c.contagem.rejeitadas > 0 && chip(`${contar(c.contagem.rejeitadas,"rejeitada","rejeitadas")}`, C.red)}
-                {c.contagem.aPagar > 0 && chip(`${contar(c.contagem.aPagar,"aprovada","aprovadas")} a pagar`, C.blue)}
-                {c.contagem.pagas > 0 && chip(`${contar(c.contagem.pagas,"paga","pagas")}`, C.green)}
+                {c.contagem.aguardando > 0 && chip(`${c.contagem.aguardando} aguardando aprovação`, "warning")}
+                {c.contagem.rejeitadas > 0 && chip(`${contar(c.contagem.rejeitadas,"rejeitada","rejeitadas")}`, "danger")}
+                {c.contagem.aPagar > 0 && chip(`${contar(c.contagem.aPagar,"aprovada","aprovadas")} a pagar`, "info")}
+                {c.contagem.pagas > 0 && chip(`${contar(c.contagem.pagas,"paga","pagas")}`, "success")}
               </div>
             )}
             {c.etapas.length === 0 ? (
-              <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>Contrato ainda sem etapas. Subdivida-o em Terceiros para poder medir.</p>
+              <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)" }}>Contrato ainda sem etapas. Abra Ver medições e divida-o em etapas para poder medir.</p>
             ) : (
               <div style={{ border: "var(--arcd-border-width) solid var(--arcd-border-default)", borderRadius: "var(--arcd-radius-control)", overflow: "hidden" }}>
                 {c.etapas.map((e, i) => {
@@ -390,7 +390,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
   return (
     <div className="measurement-surface" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-box-gap)" }}>
       <PageHeader headingLevel={obraIdFixo?2:1} className="workspace-header" title="Avanço físico" />
-      {!obraIdFixo&&<Sel label="Obra" value={obraId} onChange={setObraId}
+      {!obraIdFixo&&obras.some(o=>o.status==="done")&&<Sel label="Obra" value={obraId} onChange={setObraId}
              options={obras.map(o => ({ v: o.id, l: o.name }))} />}
       <ScopeNote title="Orçamento de controle da medição">
         {orc ? `V${orc.versionNumber||1} · ${orc.nome||orc.codigo||"Orçamento sem nome"}. ` : "Sem orçamento de controle ativo. "}
@@ -472,11 +472,6 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
         para corrigir, confirme um novo boletim.
       </p>
 
-      {obraId && <section aria-label="Medição dos terceirizados">
-        <TerceirosNaMedicao data={data} obraId={obraId} tarefas={tarefas} currentUser={currentUser}
-          dispatchCommand={dispatchCommand} showToast={showToast} onAbrirTerceiro={abrirTerceiro} />
-      </section>}
-
       {/* Boletim de medição: confirma o avanço contra o diário */}
       <div style={{ background: "var(--arcd-surface-card)", border: "var(--arcd-border-width) solid var(--arcd-border-default)", borderRadius: "var(--arcd-box-radius)", overflow: "hidden" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--arcd-space-2)",
@@ -540,6 +535,11 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
           })
         )}
       </div>
+
+      {obraId && <section aria-label="Medição dos terceirizados">
+        <TerceirosNaMedicao data={data} obraId={obraId} tarefas={tarefas} currentUser={currentUser}
+          dispatchCommand={dispatchCommand} showToast={showToast} onAbrirTerceiro={abrirTerceiro} />
+      </section>}
 
       {escolherTerceiro && <Modal title="Medir terceirizado" panelClass="measurement-entry-modal" onClose={()=>setEscolherTerceiro(false)}>
         <div className="measurement-contract-choices">

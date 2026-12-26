@@ -23,6 +23,7 @@ import '../../../design-system/data/styles.css';
 const money=row=>row.amount===null?'Não informada':`${fmt(row.amount)} / ${row.unit}`;
 const options=(values)=>values.map(([value,label])=>({value,label}));
 const date=value=>value?fmtDateFull(value):'Não informada';
+const PENDENCIAS={attention:'A conferir',documents:'Validade vencida',expiring:'Validade a vencer em 30 dias',undated:'Sem validade informada',unassigned:'Sem lotação'};
 const statusTone=status=>status==='desligamento_agendado'?'warning':'neutral';
 const privateDocument=value=>String(value||'').replace(/\D/g,'').length===11?`***.***.***-${String(value).replace(/\D/g,'').slice(-2)}`:'Não informado';
 
@@ -33,19 +34,19 @@ function Documentation({row}){
     :<span className="employee-directory__secondary">{documentation.recorded?'ASO e NR: nada vencido':'ASO e NR sem validade informada'}</span>;
 }
 
-export function EmployeeDirectory({directory,pagination,works,filters,onFilter,onClear,canManage,workLocked,pendingAction,onOpen,onDismiss,onDetails,selectedId,headingLevel=2}){
+export function EmployeeDirectory({directory,pagination,works,filters,onFilter,onClear,canManage,workLocked,pendingAction,onOpen,onDismiss,onDetails,onCreate=undefined,selectedId,headingLevel=2}){
   const [filtersExpanded,setFiltersExpanded]=useWorkspaceState('equipe','filtersExpanded',false,workLocked);
   const activeFilters=Number(filters.status!=='ativo')+Number(filters.work!==(workLocked||'all'))+Number(filters.mode!=='all')+Number(filters.pending!=='all');
   const filterSummary=[filters.status==='todos'?'Todas as situações':EMPLOYEE_STATUS_LABELS[filters.status],
     filters.work!==(workLocked||'all')&&(works.find(work=>work.id===filters.work)?.name||({'__administrativo__':'Administrativo','__sem_obra__':'Sem lotação'}[filters.work])),
     filters.mode!=='all'&&({daily:'Diária',clt:'CLT mensal',mei:'Contrato MEI'}[filters.mode]),
-    filters.pending!=='all'&&({attention:'A conferir',documents:'Validade vencida',unassigned:'Sem lotação'}[filters.pending]),
+    filters.pending!=='all'&&PENDENCIAS[filters.pending],
   ].filter(Boolean).join(' · ');
   const Heading=`h${headingLevel}`;
   const stats=[
     {label:'Todas as situações',value:directory.total,detail:'Com a busca, a lotação e o regime',selected:filters.status==='todos'&&filters.pending==='all',action:()=>{onFilter('status','todos');onFilter('pending','all');}},
     {label:'Ativos',value:directory.counts.ativo,detail:'Sem saída agendada',selected:filters.status==='ativo'&&filters.pending==='all',action:()=>{onFilter('status','ativo');onFilter('pending','all');}},
-    {label:'A conferir',value:directory.attention,detail:'Cadastro, lotação ou validade',tone:directory.attention?'warning':'neutral',selected:filters.pending==='attention',action:()=>{onFilter('status','todos');onFilter('pending','attention');}},
+    {label:'A conferir',value:directory.attention,detail:directory.undated?`Fora ${contar(directory.undated,'ativo','ativos')} sem validade informada`:'Cadastro, lotação ou validade',tone:directory.attention?'warning':'neutral',selected:filters.pending==='attention',action:()=>{onFilter('status','todos');onFilter('pending','attention');}},
     workLocked?{label:'Saídas agendadas',value:directory.counts.desligamento_agendado,detail:'Último dia informado',action:()=>onFilter('status','desligamento_agendado')}
       :{label:'Sem lotação',value:directory.unassigned,detail:'Pessoal de obra ativo',selected:filters.work==='__sem_obra__',tone:directory.unassigned?'warning':'neutral',action:()=>{onFilter('work','__sem_obra__');onFilter('status','ativo');onFilter('pending','all');}},
   ];
@@ -59,14 +60,15 @@ export function EmployeeDirectory({directory,pagination,works,filters,onFilter,o
       <Select label="Situação da equipe" value={filters.status} onChange={event=>onFilter('status',event.target.value)} options={options([['ativo',`Ativos · ${directory.counts.ativo}`],['desligamento_agendado',`Saídas agendadas · ${directory.counts.desligamento_agendado}`],['desligado',`Desligados · ${directory.counts.desligado}`],['arquivado',`Arquivados · ${directory.counts.arquivado}`],['todos','Todas as situações']])}/>
       {!workLocked&&<Select label="Filtrar por lotação" value={filters.work} onChange={event=>onFilter('work',event.target.value)} options={options([['all','Todas as lotações'],['__administrativo__','Administrativo'],['__sem_obra__','Sem lotação'],...works.map(work=>[work.id,work.name])])}/>}
       <Select label="Regime da equipe" value={filters.mode} onChange={event=>onFilter('mode',event.target.value)} options={options([['all','Todos os regimes'],['daily','Diária'],['clt','CLT mensal'],['mei','Contrato MEI']])}/>
-      <Select label="Pendências da equipe" value={filters.pending} onChange={event=>onFilter('pending',event.target.value)} options={options([['all','Todas'],['attention','A conferir'],['documents','Validade vencida'],['unassigned','Sem lotação']])}/>
+      <Select label="Pendências da equipe" value={filters.pending} onChange={event=>onFilter('pending',event.target.value)} options={options([['all','Todas'],...Object.entries(PENDENCIAS)])}/>
       </WorkspaceFilters>
     </WorkspaceCommandBar>
     <section className="employee-directory" aria-label="Lista de funcionários">
       <header className="employee-directory__heading"><div><Heading>Funcionários</Heading><p>Os totais acima seguem a busca, a lotação e o regime. A lista segue também a situação e as pendências.</p></div>
         {(filters.search||filters.work!==(workLocked||'all')||filters.status!=='ativo'||filters.pending!=='all'||filters.mode!=='all')&&<Button variant="quiet" onClick={onClear}>Limpar filtros</Button>}
       </header>
-      {!pagination.count?<EmptyState inset headingLevel={headingLevel} title={directory.all.length?'Nenhum funcionário neste recorte':'Nenhum funcionário cadastrado'} description={directory.all.length?'Revise busca, situação, lotação, regime e pendências.':'Use Cadastrar funcionário para iniciar a equipe, com acesso de RH ou administrador.'}/>
+      {!pagination.count?<EmptyState inset headingLevel={headingLevel} title={directory.all.length?'Nenhum funcionário neste recorte':'Nenhum funcionário cadastrado'} description={directory.all.length?'Revise busca, situação, lotação, regime e pendências.':canManage?'Comece pelo primeiro cadastro.':'Peça o cadastro ao RH ou ao administrador.'}
+        action={directory.all.length?<Button variant="secondary" onClick={onClear}>Limpar filtros</Button>:canManage&&onCreate?<Button variant="secondary" onClick={onCreate}>Cadastrar funcionário</Button>:null}/>
       :<div className="employee-directory__table"><table className="arcd-data-table__table"><caption className="sr-only">Equipe por funcionário, regime, remuneração, lotação, admissão, pendências e situação</caption><thead><tr><th>Funcionário / função</th><th>Regime / remuneração</th><th>Lotação</th><th>Admissão</th><th>Pendências</th><th>Situação</th><th>Ações</th></tr></thead><tbody>{pagination.rows.map(row=>{
         const employee=row.employee;
         return <tr key={employee.id} className="employee-directory__row">

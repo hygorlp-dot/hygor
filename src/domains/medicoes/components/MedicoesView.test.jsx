@@ -20,7 +20,7 @@ it('sem valor de contrato mostra Contrato não informado e explica a modalidade'
   expect(kpi('Falta receber do contrato').textContent).toContain('Informe o valor no cadastro da obra');
   expect(['Faturado','Recebido','Pendente'].map(label=>kpi(label).getAttribute('data-tone'))).toEqual([null,null,null]);
   expect(container.textContent).toContain('Nenhuma medição registrada nesta obra.');
-  expect(container.textContent).toContain('Use Nova medição a faturar');
+  expect([...container.querySelectorAll('button')].some(b=>b.textContent==='Lançar a primeira medição')).toBe(true);
   expect(container.textContent).toContain('Valor do contrato não informado no cadastro da obra');
   expect(container.textContent).toContain('Duplicidade é o mesmo custo contado duas vezes');
 });
@@ -62,4 +62,29 @@ it('o filtro por situação separa vencidas de recebidas e permite voltar',()=>{
   escolher('recebida');expect(container.textContent).toContain('Nenhuma medição nesta situação');
   act(()=>[...container.querySelectorAll('button')].find(b=>b.textContent==='Ver todas').click());
   expect(cancelar()).toBe(2);
+});
+
+it('vencida vem primeiro, com as ações no menu do cartão e a data do último recebimento',()=>{
+  mount({id:'o',name:'Obra A',billingType:'livre',contractValue:5000},[
+    {id:'a',obraId:'o',competencia:'2020-01',tipo:'livre',valorPrevisto:100,descricao:'Já paga',dataVencimento:'2020-01-10',recebimentos:[{id:'r',valor:100,data:'2020-01-09'}]},
+    {id:'v',obraId:'o',competencia:'2020-02',tipo:'livre',valorPrevisto:100,descricao:'Atrasada',dataVencimento:'2020-02-10',recebimentos:[{id:'p',valor:40,data:'2020-02-08'}]}]);
+  const cartoes=[...container.querySelectorAll('details.record-more')].map(menu=>menu.closest('.mrc-box'));
+  expect(cartoes.map(c=>/Atrasada/.test(c.textContent))).toEqual([true,false]);
+  expect(cartoes[0].textContent).toContain('Último recebimento08/02/2020');
+  expect(cartoes[0].querySelector('details.record-more').textContent).toContain('Estornar recebimentos');
+  expect(container.textContent).toMatch(/1 cobrança, 1 vencida/);
+});
+it('fechar a administração pede confirmação com obra, mês e valor',async()=>{
+  const m={id:'m',obraId:'o',competencia:'2020-01',tipo:'admin_pct',valorPrevisto:0,valorAdminPct:0,version:1};
+  const obra={id:'o',name:'Obra A',contractType:'admin_only',adminPercentage:10,status:'active'},dispatch=vi.fn(async()=>({ok:true}));
+  const perguntar=vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<MedicoesView data={{obras:[obra],medicoes:[m],medicoesObra:[],outrasDesp:[{id:'d',obraId:'o',competencia:'2020-01',data:'2020-01-05',date:'2020-01-05',valor:1000,amount:1000}]}} currentUser={{id:'u',role:'admin'}} showToast={()=>{}} dispatchCommand={dispatch}/>));
+  const fechar=()=>act(async()=>[...container.querySelectorAll('button')].find(b=>b.textContent.includes('Fechar valor')).click());
+  await fechar();
+  expect(perguntar.mock.calls[0][0]).toMatch(/R\$\s?100,00 entram na cobrança de Obra A/);
+  expect(dispatch).not.toHaveBeenCalled();
+  await fechar();
+  expect(dispatch).toHaveBeenCalledTimes(1);
+  perguntar.mockRestore();
 });

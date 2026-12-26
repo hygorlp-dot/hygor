@@ -6,6 +6,7 @@ const xlsx=vi.hoisted(()=>({rows:null}));
 vi.mock('../../../legacy/files.js',async original=>({...(await original()),carregarXLSX:async()=>{},XLSX:{utils:{json_to_sheet:rows=>{xlsx.rows=rows;return {};},book_new:()=>({}),book_append_sheet:()=>{}},writeFile:async()=>{}}}));
 vi.mock('../../../hooks/useBreakpoint',()=>({useBreakpoint:()=>({isMobile:false,cols:()=>'1fr',formGrid:()=>'1fr'})}));
 import Comercial from './ComercialView.jsx';
+import {WorkflowContext} from '../../../features/workflow/WorkflowNavigation.jsx';
 import {RealEstateCommercial} from '../RealEstateCommercial.jsx';
 
 beforeAll(()=>{window.matchMedia??=()=>({matches:true,addEventListener(){},removeEventListener(){}});});
@@ -30,9 +31,9 @@ it('painel: cada fase lista as etapas de gruposDoPipeline e não conta etapas fo
  expect(el.querySelector('h1').textContent).toBe('Comercial da empresa');
  const fases=[...el.querySelectorAll('.commercial-pipeline>button')];
  expect(fases.map(b=>b.querySelector('span').textContent)).toEqual(['Captura','Qualificação','Reunião','Proposta','Contrato','Cliente']);
- expect(fases[0].querySelector('.commercial-pipeline__stages').textContent).toBe('Novo lead (1) · Primeiro contato (0)');
+ expect(fases[0].querySelector('.commercial-pipeline__stages').textContent).toBe('Novo lead (1)');
  expect(fases[5].querySelector('strong').textContent).toBe('0');
- expect(fases[5].querySelector('.commercial-pipeline__stages').textContent).toBe('Contratado (0)');
+ expect(fases[5].querySelector('.commercial-pipeline__stages').textContent).toBe('');
  expect(el.textContent).toMatch(/vendas e meta de [a-zç]+ de \d{4}/);
 });
 
@@ -49,6 +50,25 @@ it('relacionamentos: filtros por etapa e temperatura e vazio com Limpar filtros'
  expect(el.textContent).toContain('Nenhum lead neste filtro');
  act(()=>[...el.querySelectorAll('button')].find(b=>b.textContent==='Limpar filtros').click());
  expect(el.querySelectorAll('.commercial-lead-row').length).toBe(3);
+});
+
+it('painel e Relacionamentos contam igual quem está sem próxima ação',()=>{
+ const onTab=vi.fn(),views=new Map();
+ const tela=v=><WorkflowContext.Provider value={{navigate:null,views,intent:null}}><Comercial data={data} update={vi.fn()} dispatchCommand={vi.fn()} showToast={vi.fn()} currentUser={admin} view={v} onTab={onTab}/></WorkflowContext.Provider>;
+ const el=render(tela('com_workspace'));
+ const atalho=[...el.querySelectorAll('button')].find(b=>b.textContent.includes('Sem próxima ação'));
+ expect(atalho.querySelector('b').textContent).toBe('2');
+ act(()=>atalho.click());
+ expect(onTab).toHaveBeenCalledWith('com_leads');
+ act(()=>root.render(tela('com_relationships')));
+ expect([...el.querySelectorAll('.commercial-lead-row__main>b')].map(b=>b.textContent)).toEqual(['Maria','João']);
+});
+
+it('relatórios: o nome do vendedor abre os leads dele',()=>{
+ const onTab=vi.fn();
+ const el=render(<Comercial data={data} update={vi.fn()} dispatchCommand={vi.fn()} showToast={vi.fn()} currentUser={admin} view="com_management" onTab={onTab}/>);
+ act(()=>el.querySelector('button[aria-label="Ver leads de Ana"]').click());
+ expect(onTab).toHaveBeenCalledWith('com_leads');
 });
 
 it('relatórios: o período muda as tabelas e a exportação',async()=>{

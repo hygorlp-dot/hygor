@@ -44,6 +44,70 @@ it('aceitar proposta pergunta antes e grava uma vez sobre os dados vigentes',asy
  expect(aplicar({...base,comercial:{...base.comercial,contratos:[{id:'k',propostaId:'p1'}]}}).comercial.contratos).toHaveLength(1);
 });
 
+it('recusar proposta pergunta antes, mantém o lead na etapa e não sobrescreve quem mudou',async()=>{
+ const update=vi.fn(async()=>({ok:true}));
+ const el=render(<Comercial data={base} update={update} showToast={vi.fn()} currentUser={admin} view="com_deals" onTab={vi.fn()}/>);
+ await clicar(el,'Marcar como recusada');
+ expect(dialogo().textContent).toContain('Maria');
+ await clicar(dialogo(),'Cancelar');
+ expect(update).not.toHaveBeenCalled();
+ await clicar(el,'Marcar como recusada');
+ await clicar(dialogo(),'Marcar como recusada');
+ const aplicar=update.mock.calls[0][0],depois=aplicar(base).comercial;
+ expect(depois.propostas[0].status).toBe('rejeitada');
+ expect(depois.leads[0].etapa).toBe('negociacao');
+ expect(aplicar({...base,comercial:{...base.comercial,propostas:[{...proposta,status:'aceita'}]}}).comercial.propostas[0].status).toBe('aceita');
+});
+
+it('propostas: as abertas vêm primeiro pela validade e a vencida é dita',()=>{
+ const propostas=[{...proposta,id:'a',numero:'A',status:'aceita',validade:'2020-01-01'},{...proposta,id:'b',numero:'B',validade:'2099-01-01'},{...proposta,id:'c',numero:'C',validade:'2020-02-01'}];
+ const el=render(<Comercial data={{...base,comercial:{...base.comercial,propostas}}} update={vi.fn()} showToast={vi.fn()} currentUser={admin} view="com_propostas" onTab={vi.fn()}/>);
+ const cartoes=[...el.querySelectorAll('.commercial-proposal')].map(c=>c.textContent);
+ expect(cartoes.map(t=>/vencida em/.test(t))).toEqual([true,false,false]);
+ expect(cartoes[1]).toContain('B');
+});
+
+it('cliente, parceiro e meta: o erro fica no campo, some ao corrigir ou reabrir e nada é gravado',async()=>{
+ const update=vi.fn(),tela=v=><Comercial data={base} update={update} showToast={vi.fn()} currentUser={admin} view={v} onTab={vi.fn()}/>;
+ const el=render(tela('com_clientes'));
+ const invalidos=()=>dialogo().querySelectorAll('[aria-invalid="true"]').length;
+ await clicar(el,'Cadastrar cliente');
+ await act(async()=>[...dialogo().querySelectorAll('button')].find(b=>/^Salvar/.test(b.textContent.trim())).click());
+ expect(dialogo().textContent).toContain('Informe o nome do cliente.');
+ expect(dialogo().textContent).toContain('Informe o CPF.');
+ expect(invalidos()).toBe(2);
+ const nome=dialogo().querySelector('[aria-invalid="true"]');
+ act(()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(nome,'Rita');nome.dispatchEvent(new Event('input',{bubbles:true}));});
+ expect(invalidos()).toBe(1);
+ act(()=>root.unmount());root=createRoot(host);
+ act(()=>root.render(<>{tela('com_parceiros')}<ConfirmacaoHost/></>));
+ await clicar(host,'Cadastrar parceiro');
+ await act(async()=>[...dialogo().querySelectorAll('button')].find(b=>/^Salvar/.test(b.textContent.trim())).click());
+ expect(dialogo().textContent).toContain('Informe o nome do parceiro.');
+ expect(update).not.toHaveBeenCalled();
+});
+
+it('quadro e lista do Pipeline usam a mesma busca e o mesmo vazio',async()=>{
+ const el=render(<PipelineList leads={[lead]} users={[]} Board={PipelineBoard} onOpen={vi.fn()} onMove={vi.fn()}/>);
+ expect(el.querySelectorAll('.pipeline-board__card')).toHaveLength(1);
+ escolher([...el.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='missing')),'missing');
+ expect(el.textContent).toContain('Nenhuma oportunidade com estes filtros');
+ expect(el.querySelector('.pipeline-board')).toBeNull();
+});
+
+it('imóveis: sem portfólio a visão geral mostra só o próximo passo; unidades filtram por situação',async()=>{
+ const props={appData:{obras:[],usuarios:[admin]},currentUser:admin,onSave:vi.fn(),onSection:vi.fn(),onLegacyNavigate:vi.fn()};
+ const el=render(<RealEstateCommercial {...props} section="overview" commercial={{...imoveis,empreendimentos:[],unidadesImobiliarias:[]}}/>);
+ expect(el.textContent).toContain('Comece pelo portfólio');
+ expect(el.querySelector('.mrc-kpi-strip')).toBeNull();
+ expect(el.querySelector('select')).toBeNull();
+ const duas={...imoveis,unidadesImobiliarias:[...imoveis.unidadesImobiliarias,{id:'u2',empreendimentoId:'e',codigo:'202',status:'vendida',valorTabela:1}]};
+ act(()=>root.render(<RealEstateCommercial {...props} section="units" commercial={duas}/>));
+ escolher(el.querySelector('select[aria-label="Situação"]'),'vendida');
+ expect(el.querySelectorAll('.re-unit')).toHaveLength(1);
+ expect(el.querySelector('.re-unit').textContent).toContain('202');
+});
+
 it('propostas: cada cartão tem uma ação à vista e a busca vazia oferece Limpar filtros',async()=>{
  const el=render(<Comercial data={base} update={vi.fn()} showToast={vi.fn()} currentUser={admin} view="com_propostas" onTab={vi.fn()}/>);
  const acoes=el.querySelector('.commercial-proposal__actions');
@@ -92,11 +156,11 @@ it('lista do Pipeline escreve Atrasada e mostra o aviso depois de mover',async()
 
 it('lead com etapa desconhecida continua visível no quadro',()=>{
  const el=render(<PipelineBoard leads={[{...lead,etapa:'etapa_antiga'}]} onOpen={vi.fn()} onMove={vi.fn()}/>);
- expect([...el.querySelectorAll('h2')].at(-1).textContent).toBe('Etapa não reconhecida');
+ expect([...el.querySelectorAll('h2')].at(0).textContent).toBe('Etapa não reconhecida');
  expect(el.querySelector('.pipeline-board__card').textContent).toContain('Maria');
 });
 
-const imoveis={empreendimentos:[{id:'e',nome:'Vista Mar'}],unidadesImobiliarias:[{id:'un',empreendimentoId:'e',codigo:'101',numero:'101',status:'disponivel',valorTabela:1000}],imoveisAvulsos:[],corretores:[],reservasImobiliarias:[],vendasImobiliarias:[],visitasImobiliarias:[],leads:[lead]};
+var imoveis={empreendimentos:[{id:'e',nome:'Vista Mar'}],unidadesImobiliarias:[{id:'un',empreendimentoId:'e',codigo:'101',numero:'101',status:'disponivel',valorTabela:1000}],imoveisAvulsos:[],corretores:[],reservasImobiliarias:[],vendasImobiliarias:[],visitasImobiliarias:[],leads:[lead]};
 const enviarForm=form=>form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
 it('venda de imóveis: a recusa da regra fica escrita no diálogo da reserva',async()=>{
  const onSave=vi.fn();
@@ -126,4 +190,19 @@ it('venda de imóveis: filtros da visão geral têm rótulo e Limpar filtros',as
  escolher(campo,'e');
  await clicar(el,'Limpar filtros');
  expect(campo.value).toBe('');
+});
+
+it('indicações: resumo na faixa comum, pesquisa com nota marcada e sem percentual com ponto',async()=>{
+ const el=render(<Comercial data={{...base,obras:[{id:'o1',name:'Obra Sol',status:'done'}],comercial:{...base.comercial,pesquisas:[{id:'p1',obraId:'o1',nota:4,comentario:'Atrasou',data:'2026-12-01'}]}}} update={vi.fn()} showToast={vi.fn()} currentUser={admin} view="com_indicacoes" onTab={vi.fn()}/>);
+ expect(el.querySelectorAll('.mrc-kpi-strip .mrc-kpi-strip__item')).toHaveLength(4);
+ expect(el.querySelector('.commercial-proposal [data-tone="danger"]').textContent).toBe('Nota 4 · detrator');
+ expect(el.textContent).toContain('“Atrasou”');
+ await clicar(el,'Pesquisa');
+ await clicar(dialogo(),'Salvar');
+ expect(dialogo().textContent).toContain('Escolha a obra.');
+ expect(dialogo().textContent).toContain('Informe a nota de 0 a 10.');
+ await clicar(dialogo(),'10');
+ expect(dialogo().textContent).not.toContain('Informe a nota');
+ expect(dialogo().querySelector('[aria-pressed="true"]').textContent).toBe('10');
+ expect(dialogo().textContent).toContain('Promotor: peça indicação');
 });

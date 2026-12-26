@@ -183,7 +183,8 @@
 }
 @media (max-width: 47.99rem) {
   .pe-page { gap: var(--arcd-space-3); }
-  .pe-tabs > button { flex: 1; padding-inline: var(--arcd-space-3); }
+  .pe-tabs { flex-wrap: wrap; }
+  .pe-tabs > button { flex: 1 1 40%; padding-inline: var(--arcd-space-3); }
   .pe-work-selector { flex-basis: 100%; }
   .pe-day-selector { flex: 1 1 10rem; }
   .pe-update { order: 4; flex-basis: 100%; padding-top: 0; }

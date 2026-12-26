@@ -59,7 +59,7 @@ test('Materiais e compras abre o pedido recebido da etapa',async({page},info)=>{
     itens:[{id:'order-line',materialId:'steel',qtd:10,qtdRecebida:10,recebimentos:[{data:'2026-11-04',qtd:10}]}]}];
   const theme=page.viewportSize().width<768?'noite':'marcell';
   const errors=await enter(page,'plan',state,theme);
-  await screenObra(page).selectOption('a');
+  await stamp(page).selectOption('a');
   await page.getByRole('button',{name:'Materiais e compras',exact:true}).click();
   const panel=page.getByRole('region',{name:'Materiais e compras da etapa'});
   const stageSelect=panel.getByLabel('Etapa do planejamento');
@@ -93,7 +93,7 @@ test('separa avanço, boletim e custo reconhecido da obra no mês',async({page},
   state.notasFiscais=[{id:'cost',obraId:'a',numero:'77',status:'aprovada',valorBruto:731,competencia:'2026-11',emissao:'2026-11-01'}];
   const theme=page.viewportSize().width<768?'noite':'marcell';
   const errors=await enter(page,'plan',state,theme);
-  await screenObra(page).selectOption('a');
+  await stamp(page).selectOption('a');
   const summary=page.getByRole('group',{name:'Avanço e orçamento'});
   await expect(summary).toContainText('Valor do avanço informado');
   await expect(summary).toContainText('31,25%');
@@ -106,7 +106,7 @@ test('separa avanço, boletim e custo reconhecido da obra no mês',async({page},
   await dre.getByText('Resultado no DRE · 11/2026',{exact:true}).click();
   await dre.getByRole('button',{name:'Consultar valores no DRE'}).click();
   await expect(dre).toContainText(/R\$\s*1\.531,00/);
-  await screenObra(page).selectOption('b');
+  await stamp(page).selectOption('b');
   await expect(summary).toContainText('Sem boletim aprovado');
   await expect(dre).not.toContainText('1.531,00');
   await dre.getByText('Resultado no DRE · 11/2026',{exact:true}).click();
@@ -124,7 +124,7 @@ test('o calendário indica dias trabalhados e distingue feriados por ano',async(
   plan.feriados=[{data:'2026-12-25',nome:'Natal'},{data:'2027-12-25',nome:'Natal'}];
   const theme=page.viewportSize().width<768?'noite':'marcell';
   const errors=await enter(page,'plan',state,theme);
-  await screenObra(page).selectOption('a');
+  await stamp(page).selectOption('a');
   const days=page.getByRole('button',{name:'Dias',exact:true});
   if(!await days.isVisible())await page.getByText('Escala, calendário e colunas',{exact:true}).click();
   await days.click();
@@ -156,12 +156,12 @@ test('o cronograma identifica o orçamento de controle ou o rascunho vinculado',
   const theme=page.viewportSize().width<768?'noite':'marcell';
   const errors=await enter(page,'plan',state,theme);
   const source=page.getByRole('note').filter({hasText:'Orçamento em uso no cronograma'});
-  await screenObra(page).selectOption('a');
+  await stamp(page).selectOption('a');
   await page.getByText('Mais detalhes: orçamento em uso, linha de base e DRE',{exact:true}).click();
   await expect(source).toContainText(`V1 · ${original.nome} · Rascunho vinculado ao plano.`);
   await expect(source).not.toContainText('Revisão R02');
   await source.screenshot({path:info.outputPath(`planejamento-origem-${theme}.png`)});
-  await screenObra(page).selectOption('b');
+  await stamp(page).selectOption('b');
   await expect(source).toContainText(`V3 · ${approved.nome} · Orçamento de controle ativo.`);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   expect(errors).toEqual([]);
@@ -281,7 +281,9 @@ test('a obra do carimbo vale para Planejamento e Avanço físico, nos dois senti
   const errors=await enter(page,'plan');
   await expect(stamp(page)).toBeVisible();
   await stamp(page).selectOption('b');
-  await expect(screenObra(page)).toHaveValue('b');
+  await expect(stamp(page)).toHaveValue('b');
+  // O Planejamento só tem obras ativas aqui: a escolha fica no topo, sem seletor repetido.
+  await expect(screenObra(page)).toHaveCount(0);
   // Outra tela que segue o carimbo abre já na obra escolhida.
   await page.evaluate(()=>{sessionStorage.setItem('arcd_med_obra','');});
   await page.keyboard.press('Control+k');
@@ -422,7 +424,7 @@ for(const theme of ['marcell','noite','vidro'])test(`Relatórios exibem os filtr
   }
   await month.selectOption('2026-9');
   await stamp(page).selectOption('b');
-  await expect(main.getByRole('note').filter({hasText:'Indicadores e exportação'})).toContainText(/Residencial Horizonte.*outubro 2026/i);
+  await expect(main.getByLabel('Escopo da análise',{exact:true})).toHaveValue('b');
   await page.screenshot({path:info.outputPath('painel-analitico.png'),animations:'disabled'});
   await openReport('caixa','Caixa de obra');
   await expect(month).toHaveCount(0);

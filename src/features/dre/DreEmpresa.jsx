@@ -61,10 +61,14 @@ export function DREEmpresa(props) {
   const openBank=["admin","financeiro"].includes(user?.role)&&!user?.obraId&&podeAcessarAba(user,"conc")
     ? id=>navigate("conc",{},{action:"review-financial-origin",record:{transactionIds:[id],label:"Memorial do DRE"}})
     : undefined;
-  return <><div className="annual-dre__view-switch" aria-label="Visão do DRE"><button type="button" aria-pressed={!annual} onClick={()=>setAnnual(false)}>DRE mensal e lançamentos</button><button type="button" aria-pressed={annual} onClick={()=>setAnnual(true)}>DRE anual ajustável</button></div>{annual?<AnnualDre update={props.update} onOpenWork={props.onOpenWork} onOpenBank={openBank}/>:<DREEmpresaMensal {...props} onOpenBank={openBank}/>}</>;
+  const visao=<div className="annual-dre__view-switch" aria-label="Visão do DRE"><button type="button" aria-pressed={!annual} onClick={()=>setAnnual(false)}>DRE mensal e lançamentos</button><button type="button" aria-pressed={annual} onClick={()=>setAnnual(true)}>DRE anual ajustável</button></div>;
+  // O título vem antes da escolha entre mensal e anual, como nas outras telas.
+  return annual?<><PageHero eyebrow="Controladoria · Resultado da empresa" title="DRE empresa"/>{visao}<AnnualDre update={props.update} onOpenWork={props.onOpenWork} onOpenBank={openBank}/></>:<DREEmpresaMensal {...props} onOpenBank={openBank} visao={visao}/>;
 }
 
-function DREEmpresaMensal({ data, showToast, currentUser=null, dispatchCommand=null, onOpenWork, onOpenBank }) {
+const ROTULOS_DIAGNOSTICO={resultado:"Resultado",caixa:"Caixa",custos:"Custos",maoDeObra:"Mão de obra",tendencia:"Tendência"};
+
+function DREEmpresaMensal({ data, showToast, currentUser=null, dispatchCommand=null, onOpenWork, onOpenBank, visao }) {
   const {intent,navigate}=useWorkflow();
   const useSessionState=(key,initial)=>useWorkspaceState("dre_emp",key,initial);
   useWorkspaceScroll("dre_emp");
@@ -249,14 +253,14 @@ Regras: não inclua faturamento, folha, compras ou custos de execução das obra
       if(!resposta.ok)throw new Error(resposta.error||"A IA não respondeu.");
       const estruturada=jsonDaRespostaIA(resposta.reply||resposta.answer);
       setAnaliseIA({consulta,resultado:{...estruturada,geradoEm:new Date().toISOString()}});
-      showToast("Avaliação do CFO gerada pelo Gemini.");
+      showToast("Análise automática gerada.");
     }catch(error){showToast(error.message||"Não foi possível gerar o parecer.","error");}
     finally{setAnalisandoIA(false);}
   };
 
   const copiarParecer = async () => {
     const linhas=[
-      `AVALIAÇÃO DO CFO · ${period}`,
+      `ANÁLISE FINANCEIRA · ${period}`,
       analiseIA?.resumoExecutivo||analiseIA?.resumo||`Saúde financeira ${diagnosticoGerencial.score}/100.`,
       analiseIA?.diagnosticoEmpresa?.resultado&&`\nRESULTADO\n${analiseIA.diagnosticoEmpresa.resultado}`,
       analiseIA?.diagnosticoEmpresa?.caixa&&`\nCAIXA\n${analiseIA.diagnosticoEmpresa.caixa}`,
@@ -271,7 +275,7 @@ Regras: não inclua faturamento, folha, compras ou custos de execução das obra
   };
 
   const imprimirRelatorioIA = () => {
-    if(!analiseIA){showToast("Gere a Avaliação do CFO com o Gemini primeiro.","warn");return;}
+    if(!analiseIA){showToast("Gere a análise automática primeiro.","warn");return;}
     const lista=(itens=[])=>`<ul>${itens.map(x=>`<li>${escapeHtml(typeof x==="string"?x:x.acao||x.titulo||"")}</li>`).join("")}</ul>`;
     const obras=(analiseIA.obras||[]).map(o=>`<section class="obra">
       <h3>${escapeHtml(data.obras.find(x=>x.id===o.obraId)?.name||"Obra")}</h3>
@@ -283,15 +287,15 @@ Regras: não inclua faturamento, folha, compras ou custos de execução das obra
     const html=`<!doctype html><html><head><meta charset="utf-8"><title>Relatório gerencial DRE · ${escapeHtml(period)}</title><style>
 ${printPaletteCss()}*{box-sizing:border-box}body{color:var(--arcd-print-text-primary);background:var(--arcd-print-surface);margin:0;padding:28px;font-size:11px}.toolbar{position:fixed;right:14px;top:12px}.toolbar button{padding:9px 14px;border:0;background:var(--mrc-gold);color:var(--mrc-navy);font-weight:700}.head{border-bottom:3px solid var(--mrc-gold);padding-bottom:14px;margin-bottom:18px}.head small{color:var(--arcd-print-text-secondary);font-weight:700}.head h1{margin:4px 0}.head p{color:var(--arcd-print-text-secondary)}.summary{font-size:13px;line-height:1.55;background:var(--arcd-print-surface-subtle);padding:13px;border-left:3px solid var(--mrc-gold)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:15px 0}.box,.obra{border:1px solid var(--arcd-print-border-default);padding:11px;break-inside:avoid}.box h2,.obra h3{font-size:12px;margin:0 0 6px}.box p,.obra p{line-height:1.45;margin:4px 0}h2.sec{font-size:14px;margin:20px 0 8px;border-bottom:1px solid var(--arcd-print-border-default);padding-bottom:5px}ul{padding-left:17px;margin:6px 0;line-height:1.45}.plan{width:100%;border-collapse:collapse}.plan th,.plan td{border-bottom:1px solid var(--arcd-print-border-default);padding:7px;text-align:left}.plan th{background:var(--arcd-print-surface-muted);font-size:9px}.foot{margin-top:20px;color:var(--arcd-print-text-secondary);font-size:9px;border-top:1px solid var(--arcd-print-border-subtle);padding-top:8px}@media print{.toolbar{display:none}@page{size:A4;margin:10mm}body{padding:0}}</style></head><body>
 <div class="toolbar"><button onclick="window.print()">Imprimir / salvar PDF</button></div>
-<header class="head"><small>MARCELL · DIREÇÃO FINANCEIRA</small><h1>Avaliação do CFO</h1><p>${escapeHtml(period)} · Gemini · Veredicto: ${escapeHtml(analiseIA.veredicto||"inconclusivo")} · ${escapeHtml(new Date(analiseIA.geradoEm).toLocaleString("pt-BR"))}</p></header>
+<header class="head"><small>MARCELL · DIREÇÃO FINANCEIRA</small><h1>Análise financeira automática</h1><p>${escapeHtml(period)} · Gerada por IA · Veredicto: ${escapeHtml(analiseIA.veredicto||"inconclusivo")} · ${escapeHtml(new Date(analiseIA.geradoEm).toLocaleString("pt-BR"))}</p></header>
 <p class="summary">${escapeHtml(analiseIA.resumoExecutivo||analiseIA.resumo||"")}</p>
-<div class="grid">${Object.entries(analiseIA.diagnosticoEmpresa||{}).map(([k,v])=>`<div class="box"><h2>${escapeHtml(k.toUpperCase())}</h2><p>${escapeHtml(v)}</p></div>`).join("")}</div>
+<div class="grid">${Object.entries(analiseIA.diagnosticoEmpresa||{}).map(([k,v])=>`<div class="box"><h2>${escapeHtml(ROTULOS_DIAGNOSTICO[k]||k)}</h2><p>${escapeHtml(v)}</p></div>`).join("")}</div>
 <h2 class="sec">Prioridades</h2>${(analiseIA.prioridades||[]).map((x,i)=>`<div class="box"><h2>${i+1}. ${escapeHtml(x.titulo||"")}</h2><p>${escapeHtml(x.evidencia||"")}</p><p><b>Ação:</b> ${escapeHtml(x.acao||"")} · ${escapeHtml(x.prazo||"")}</p></div>`).join("")}
 <h2 class="sec">Análise por obra</h2><div class="grid">${obras}</div>
 <h2 class="sec">Plano de 30 dias</h2><table class="plan"><thead><tr><th>PRAZO</th><th>AÇÃO</th><th>RESPONSÁVEL</th><th>INDICADOR</th></tr></thead><tbody>${(analiseIA.plano30Dias||[]).map(x=>`<tr><td>${escapeHtml(x.prazo||"")}</td><td>${escapeHtml(x.acao||"")}</td><td>${escapeHtml(x.responsavelSugerido||"")}</td><td>${escapeHtml(x.indicador||"")}</td></tr>`).join("")}</tbody></table>
 <h2 class="sec">Oportunidades</h2>${lista(analiseIA.oportunidades)}
 <h2 class="sec">Limitações e dados a conferir</h2>${lista(analiseIA.inconsistenciasDados)}
-<h2 class="sec">Veredicto do CFO</h2><p>${escapeHtml(analiseIA.conclusao||"")}</p>
+<h2 class="sec">Conclusão</h2><p>${escapeHtml(analiseIA.conclusao||"")}</p>
 <p class="foot">Relatório gerencial baseado nos dados disponíveis no MARCELL. Não substitui validação contábil, fiscal ou documental.</p></body></html>`;
     openReportPreview(html);
   };
@@ -513,6 +517,8 @@ td.val{text-align:right;font-weight:700;min-width:110px}
         </>}
       />
 
+      {visao}
+
       <ScopeNote title="Escopo do demonstrativo">Consolidado da empresa no seu acesso · {fullMonth(month)} {year}. Obra em foco não filtra este demonstrativo.</ScopeNote>
 
       <div className="dre-company-toolbar">
@@ -530,12 +536,11 @@ td.val{text-align:right;font-weight:700;min-width:110px}
         </div>
       </div>
 
-      {seeBankPosition&&<DreBankPosition data={data} year={year} month={month} today={today()} selectedAccount={bankAccount} onAccountChange={setBankAccount}
-        onReconcile={record=>navigate?.('conc',{year,month},{action:'review-financial-origin',record:record||{label:'Saldo em conta'}})}/>}
-
       {razaoCarregando?<LoadingState label="o DRE mensal"/>:respostaAtual.causa==="sem_demonstrativo"&&!respostaAtual.erro?<EmptyState headingLevel={2} title={`Sem demonstrativo em ${period}`}
-        description="Ainda não há demonstrativo para este mês. Confira se o mês tem lançamentos e se a Conciliação está em dia. O DRE aparece aqui depois disso."
-        action={<Button variant="secondary" onClick={()=>setNovaConsulta(n=>n+1)}>Conferir de novo</Button>}/>:!razaoEmpresa?<ErrorState headingLevel={2}
+        description={ym>currentMonth?"Este mês ainda não começou, por isso não tem demonstrativo.":"Ainda não há demonstrativo para este mês. Confira se o mês tem lançamentos e se a Conciliação está em dia. O DRE aparece aqui depois disso."}
+        action={<span className="dre-company-error-actions">{ym>currentMonth
+          ?<Button variant="secondary" onClick={()=>{setYear(now.getFullYear());setMonth(now.getMonth());}}>Ir para o mês atual</Button>
+          :<><Button variant="secondary" onClick={()=>setNovaConsulta(n=>n+1)}>Conferir de novo</Button><Button variant="quiet" onClick={()=>mudarMes(-1)}>Ver o mês anterior</Button></>}</span>}/>:!razaoEmpresa?<ErrorState headingLevel={2}
         title={`Não foi possível montar o DRE de ${period}`}
         description={<>{({
           rede:"O servidor não respondeu. Confira a internet e use Tentar novamente.",
@@ -584,7 +589,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
             <span>Conversão em caixa {Math.round(diagnosticoGerencial.conversao)}% · <Termo dica="Custo dos serviços prestados: mão de obra, terceiros e gastos diretos das obras.">CSP</Termo> {Math.round(diagnosticoGerencial.pesoCSP)}% da receita líquida · estrutura {Math.round(diagnosticoGerencial.pesoOp)}%</span>
           </div>
           <button type="button" onClick={executarAnaliseIA} disabled={analisandoIA}>
-            <Ic n="brain" s={15}/>{analisandoIA?"CFO analisando…":analiseIA?"Atualizar Avaliação do CFO":"Gerar Avaliação do CFO"}
+            <Ic n="brain" s={15}/>{analisandoIA?"Analisando…":analiseIA?"Atualizar análise automática (IA)":"Gerar análise automática (IA)"}
           </button>
         </div>
 
@@ -616,12 +621,12 @@ td.val{text-align:right;font-weight:700;min-width:110px}
         </div>
         {analiseIA&&<section className="dre-ai-full-report">
           <header>
-            <div><p>Gemini · direção financeira</p><h3>Avaliação do CFO</h3></div>
+            <div><p>Inteligência artificial, sem revisão humana</p><h3>Análise financeira automática</h3></div>
             <button type="button" onClick={imprimirRelatorioIA}><Ic n="file" s={12}/> Imprimir / PDF</button>
           </header>
           <div className="dre-ai-diagnosis-grid">
             {Object.entries(analiseIA.diagnosticoEmpresa||{}).map(([chave,texto])=><article key={chave}>
-              <span>{chave}</span><p>{texto}</p>
+              <span>{ROTULOS_DIAGNOSTICO[chave]||chave}</span><p>{texto}</p>
             </article>)}
           </div>
           {(analiseIA.indicadores||[]).length>0&&<div className="dre-ai-indicators">
@@ -643,9 +648,9 @@ td.val{text-align:right;font-weight:700;min-width:110px}
               <ul>{(analiseIA.inconsistenciasDados||analiseIA.perguntas||[]).map((x,i)=><li key={i}>{x}</li>)}</ul>
             </div>
           </div>
-          {analiseIA.conclusao&&<div className="dre-ai-conclusion"><span>Veredicto do CFO · {analiseIA.veredicto||"inconclusivo"}</span><p>{analiseIA.conclusao}</p></div>}
+          {analiseIA.conclusao&&<div className="dre-ai-conclusion"><span>Veredicto · {analiseIA.veredicto||"inconclusivo"}</span><p>{analiseIA.conclusao}</p></div>}
         </section>}
-        {analiseIA?.geradoEm&&<p className="dre-ai-disclaimer">Relatório gerado pelo Gemini em {new Date(analiseIA.geradoEm).toLocaleString("pt-BR")}. Confirme competência, contrato e documentos antes de decidir.</p>}
+        {analiseIA?.geradoEm&&<p className="dre-ai-disclaimer">Relatório gerado por IA em {new Date(analiseIA.geradoEm).toLocaleString("pt-BR")}. Confirme competência, contrato e documentos antes de decidir.</p>}
       </section>
 
       {/* DRE estruturado */}
@@ -900,6 +905,8 @@ td.val{text-align:right;font-weight:700;min-width:110px}
         </Modal>
       )}
       </>}
+      {seeBankPosition&&<DreBankPosition data={data} year={year} month={month} today={today()} selectedAccount={bankAccount} onAccountChange={setBankAccount}
+        onReconcile={record=>navigate?.('conc',{year,month},{action:'review-financial-origin',record:record||{label:'Saldo em conta'}})}/>}
     </div>
   );
 }

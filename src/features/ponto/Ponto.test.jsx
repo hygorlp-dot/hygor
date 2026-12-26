@@ -46,8 +46,9 @@ it('no ponto da obra, Todos com falta fica no ⋯ do lote e só grava depois da 
   await act(async()=>[...dialog.querySelectorAll('button')].find(b=>b.textContent.trim()==='Marcar falta').click());
   expect(dispatchAttendanceCommand).toHaveBeenCalledOnce();
   expect(dispatchAttendanceCommand.mock.calls[0][0].patches[0].record.status).toBe('F');
-  const card=container.querySelector('.obra-attendance-card__workforce');
-  expect(card).toBeTruthy();expect([...card.querySelectorAll(':scope > button')].map(b=>b.textContent.trim())).not.toContain('Desligar');
+  const card=container.querySelector('.obra-attendance-card');
+  expect(card.querySelectorAll('details.record-more')).toHaveLength(1);
+  for(const nome of ['Transferir','Desligar','Jornada'])expect(naTela(nome).closest('details.record-more')).toBeTruthy();
 });
 
 const comPresenca=()=>{const base=data();base.employees[0].obra='o1';base.attendance={e1:{'2026-11-23':{status:'P',obraId:'o1'}}};return base;};
@@ -118,3 +119,80 @@ it('Sem marcação só apaga um dia com anotação ou hora extra depois da confi
     expect(dispatchAttendanceCommand).toHaveBeenCalledOnce();
   }finally{vi.useRealTimers();}
 });
+
+const dia=new Date('2026-11-23T12:00:00-03:00');
+const noDia=async teste=>{vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(dia);try{await teste();}finally{vi.useRealTimers();}};
+const abrirGeral=(props={},base=comPresenca())=>act(async()=>root.render(<PontoGeral data={base} update={vi.fn()} showToast={vi.fn()} currentUser={admin} onTab={vi.fn()} dispatchAttendanceCommand={vi.fn(async()=>({ok:true}))} dispatchCommand={vi.fn()} {...props}/>));
+const tecla=(alvo,key,extra={})=>act(async()=>{alvo.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true,...extra}));});
+
+it('na célula em foco, P, M e F marcam e as setas mudam de célula sem gravar',()=>noDia(async()=>{
+  const dispatchAttendanceCommand=vi.fn(async()=>({ok:true}));
+  await abrirGeral({dispatchAttendanceCommand});
+  const celula=container.querySelector('.ponto-dia-cell button[title="Presente"]');
+  celula.focus();
+  await tecla(celula,'ArrowRight');
+  const vizinha=celula.closest('td').nextElementSibling.querySelector('button');
+  expect(document.activeElement).toBe(vizinha);
+  await tecla(vizinha,'ArrowUp');expect(document.activeElement).toBe(vizinha);
+  await tecla(vizinha,'ArrowLeft');expect(document.activeElement).toBe(celula);
+  // A mesma situação, um atalho do navegador e a tecla repetida não gravam.
+  await tecla(celula,'p');await tecla(celula,'f',{ctrlKey:true});await tecla(celula,'f',{repeat:true});
+  expect(dispatchAttendanceCommand).not.toHaveBeenCalled();
+  await tecla(celula,'f');
+  expect(dispatchAttendanceCommand).toHaveBeenCalledOnce();
+  expect(dispatchAttendanceCommand.mock.calls[0][0]).toMatchObject({employeeId:'e1',date:'2026-11-23',record:{status:'F'}});
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+}));
+
+it('com o dia em atestado, o atalho abre a correção em vez de gravar por cima',()=>noDia(async()=>{
+  const dispatchAttendanceCommand=vi.fn(async()=>({ok:true})),base=comPresenca();
+  base.attendance.e1['2026-11-23'].status='AT';
+  await abrirGeral({dispatchAttendanceCommand},base);
+  await tecla(container.querySelector('.ponto-dia-cell button[title="Atestado"]'),'p');
+  expect(dispatchAttendanceCommand).not.toHaveBeenCalled();
+  expect(document.querySelector('[role="dialog"]').textContent).toContain('Corrigir situação do ponto');
+}));
+
+it('gravação que falhou pode ser repetida com o mesmo comando, e não se o dia mudou',()=>noDia(async()=>{
+  const dispatchAttendanceCommand=vi.fn(async()=>({ok:false,reason:'Sem conexão.'})),showToast=vi.fn(),base=comPresenca();
+  await abrirGeral({dispatchAttendanceCommand,showToast},base);
+  const repetir=()=>naTela('Tentar de novo o ponto de Joana Pedreira em 23/11/2026');
+  await tecla(container.querySelector('.ponto-dia-cell button[title="Presente"]'),'f');
+  expect(container.textContent).toContain('não foi salvo. Sem conexão.');
+  await act(async()=>repetir().click());
+  expect(dispatchAttendanceCommand).toHaveBeenCalledTimes(2);
+  expect(dispatchAttendanceCommand.mock.calls[1][0]).toEqual(dispatchAttendanceCommand.mock.calls[0][0]);
+  const mudou=comPresenca();mudou.attendance.e1['2026-11-23'].status='M';
+  await abrirGeral({dispatchAttendanceCommand,showToast},mudou);
+  await act(async()=>repetir().click());
+  expect(dispatchAttendanceCommand).toHaveBeenCalledTimes(2);
+  expect(repetir()).toBeUndefined();
+  expect(showToast.mock.calls.at(-1)[0]).toContain('mudou depois da falha');
+}));
+
+it('arquivar fica em Mais ações, com o motivo do bloqueio escrito',()=>noDia(async()=>{
+  await abrirGeral();
+  const arquivar=naTela('Finalizar e arquivar quinzena');
+  expect(arquivar.disabled).toBe(true);expect(arquivar.closest('details.record-more')).toBeTruthy();
+  expect(document.getElementById(arquivar.getAttribute('aria-describedby')).textContent).toContain('depois do último dia da quinzena');
+  expect([...container.querySelectorAll('.ponto-geral-controls button')]).toHaveLength(0);
+}));
+
+it('sem a equipe conferida, jornada e hora extra ficam bloqueadas com o motivo no menu',()=>noDia(async()=>{
+  const base=comPresenca();
+  await act(async()=>root.render(<Ponto data={base} update={vi.fn()} showToast={vi.fn()} obraIdFixo="o1" currentUser={admin} dispatchAttendanceCommand={vi.fn()} dispatchCommand={vi.fn()}/>));
+  expect(container.textContent).toContain('Ponto de hoje lançado');
+  expect(naTela('Jornada').disabled).toBe(true);
+  expect(document.getElementById(naTela('Jornada').getAttribute('aria-describedby')).textContent).toContain('Confirme a equipe de hoje');
+  await act(async()=>naTela('Ir para a conferência').click());
+  expect(document.activeElement).toBe(container.querySelector('.obra-attendance__daily-check'));
+  await act(async()=>root.render(<Ponto data={{...base,dailyCheckDate:'2026-11-23'}} update={vi.fn()} showToast={vi.fn()} obraIdFixo="o1" currentUser={admin} dispatchAttendanceCommand={vi.fn()} dispatchCommand={vi.fn()}/>));
+  expect(naTela('Jornada').disabled).toBe(false);
+}));
+
+it('em Todas as obras, a obra completa abre direto para finalizar',()=>noDia(async()=>{
+  await act(async()=>root.render(<Ponto data={comPresenca()} update={vi.fn()} showToast={vi.fn()} currentUser={admin} dispatchAttendanceCommand={vi.fn()} dispatchCommand={vi.fn()}/>));
+  expect(naTela('Finalizar ponto')).toBeUndefined();
+  await act(async()=>naTela('Abrir Obra Aurora para finalizar').click());
+  expect(naTela('Finalizar ponto')).toBeTruthy();
+}));

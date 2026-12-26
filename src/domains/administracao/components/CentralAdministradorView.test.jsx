@@ -29,7 +29,7 @@ const render=async(d,intent=null)=>{await act(async()=>root.render(<WorkflowCont
 const type=(el,value)=>{const setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;setter.call(el,value);el.dispatchEvent(new Event('input',{bubbles:true}));};
 const search=()=>{const l=[...container.querySelectorAll('label')].find(x=>x.textContent.trim()==='Pesquisar');return document.getElementById(l.htmlFor);};
 
-it('sem registros e sem filtro: um vazio só, sem falar de filtros, e resumo por IA indisponível com motivo',async()=>{
+it('sem registros e sem filtro: um vazio só, sem falar de filtros, e sem pesquisa, indicador ou botão desabilitado',async()=>{
   await render(data([]));
   const texto=container.textContent;
   expect(container.querySelector('h1').textContent).toBe('Central do administrador');
@@ -37,12 +37,9 @@ it('sem registros e sem filtro: um vazio só, sem falar de filtros, e resumo por
   expect(texto).not.toContain('Nenhum resultado em');
   expect(texto).not.toContain('com estes filtros');
   expect(button('Limpar filtros')).toBeUndefined();
-  const resumo=button('Gerar resumo por IA');
-  expect(resumo.getAttribute('aria-disabled')).toBe('true');
-  expect(resumo.getAttribute('data-mrc-role')).toBe('secondary');
-  const {chamarIA}=await import('../../../api');
-  await act(async()=>resumo.click());
-  expect(chamarIA).not.toHaveBeenCalled();
+  expect(button('Gerar resumo por IA')).toBeUndefined();
+  expect(button('Exportar auditoria')).toBeUndefined();
+  expect(container.querySelector('dl')).toBeNull();
 });
 
 it('com filtro ativo sem resultado: o vazio fala do filtro e Limpar filtros restaura a lista',async()=>{
@@ -50,6 +47,13 @@ it('com filtro ativo sem resultado: o vazio fala do filtro e Limpar filtros rest
   expect(container.textContent).toContain('Obra Aurora alterada');
   await act(async()=>type(search(),'inexistente'));
   expect(container.textContent).toContain('Nenhuma alteração com estes filtros');
+  const resumo=button('Gerar resumo por IA');
+  expect(resumo.getAttribute('aria-disabled')).toBe('true');
+  expect(resumo.getAttribute('data-mrc-role')).toBe('secondary');
+  expect(container.textContent).toContain('Não há alterações para resumir ou exportar.');
+  const {chamarIA}=await import('../../../api');
+  await act(async()=>resumo.click());
+  expect(chamarIA).not.toHaveBeenCalled();
   await act(async()=>button('Limpar filtros').click());
   expect(container.textContent).toContain('Obra Aurora alterada');
   expect(container.textContent).not.toContain('com estes filtros');

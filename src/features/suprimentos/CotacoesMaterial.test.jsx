@@ -23,7 +23,7 @@ it('com uma obra pendente, a causa e o caminho ficam no próprio vazio, sem list
   const data={obras:[{id:'o1',name:'Obra Alfa'}],planos:[],orcamentos:[],cotacoesPreco:[],fornecedores:[],pedidos:[]};
   await act(async()=>root.render(<WorkflowContext.Provider value={{navigate}}><CotacoesMaterial data={data} update={()=>{}} showToast={()=>{}} onTab={()=>{}} currentUser={{id:'u1',role:'admin'}}/></WorkflowContext.Provider>));
   const estado=container.querySelector('.arcd-feedback-state[data-state="empty"]');
-  expect(estado.textContent).toContain('Obra Alfa: Sem orçamento de controle disponível');
+  expect(estado.textContent).toContain('Obra Alfa: Esta obra ainda não tem orçamento aprovado para cotar');
   expect(container.textContent).not.toContain('O que falta em cada obra');
   await act(async()=>[...estado.querySelectorAll('button')].find(b=>b.textContent==='Abrir Orçamento').click());
   expect(navigate).toHaveBeenCalledWith('orc',{obraId:'o1'},{action:'review-supply-origin'});
@@ -67,4 +67,30 @@ it('a busca vale também em Pesquisa de preço',async()=>{
   await act(async()=>achar(container,'Pesquisa de preço').click());
   await escrever(container.querySelector('input'),'areia');
   expect(container.textContent).toContain('Nenhum material deste filtro passou do prazo');
+});
+
+it('o preço digitado é comparado com a última cotação, sem impedir o registro',async()=>{
+  const data={...curvaData,cotacoesMaterial:[{id:'c',codigo:'C1',preco:4,data:'2020-01-01',fornecedorNome:'Depósito'}]};
+  await act(async()=>root.render(<CotacoesMaterial data={data} update={vi.fn()} showToast={vi.fn()} onTab={()=>{}} currentUser={{id:'u1',role:'admin'}}/>));
+  await act(async()=>achar(container,'Comparação de preços').click());
+  await act(async()=>container.querySelector('button[aria-label="Registrar cotação de Cimento"]').click());
+  const dialogo=document.querySelector('[role="dialog"]');
+  expect(dialogo.textContent).toContain('Última cotação, em 01/01/2020');
+  await escrever(dialogo.querySelector('input[type="number"]'),'8');
+  expect(dialogo.textContent).toContain('O digitado está 100% acima.');
+});
+
+it('filtra por obra e avisa quando a cotação leva só 20 itens',async()=>{
+  const item=i=>({id:`i${i}`,tipo:'item',codigo:`C${i}`,descricao:`Material ${i}`,unidade:'KG',etapaId:'e1',quantidade:1,precoUnit:5});
+  const orc=(id,itens)=>({id,obraId:id,itens,etapas:[{id:'e1',nome:'Base'}]});
+  const data={...curvaData,obras:[{id:'o1',name:'Obra Alfa'},{id:'o2',name:'Obra Beta'}],planos:['o1','o2'].map(obraId=>({...curvaData.planos[0],obraId})),
+    orcamentos:[orc('o1',Array.from({length:22},(_,i)=>item(i))),orc('o2',[item(99)])],budgetBaselines:['o1','o2'].map(id=>({id,obraId:id,tipo:'controle',ativo:true,budgetId:id}))};
+  await act(async()=>root.render(<CotacoesMaterial data={data} update={vi.fn()} showToast={vi.fn()} onTab={()=>{}} currentUser={{id:'u1',role:'admin'}}/>));
+  await act(async()=>achar(container,'Curva de necessidade').click());
+  expect(container.textContent).toContain('Cotar urgentes (20 de 23)');
+  const obra=[...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='Obra Beta'));
+  await escrever(obra,'Obra Beta');
+  expect(container.textContent).toContain('Cotar urgentes (1)');
+  expect(container.textContent).toContain('Material 99');
+  expect(container.textContent).not.toContain('Material 21');
 });

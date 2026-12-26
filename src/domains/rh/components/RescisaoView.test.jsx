@@ -49,3 +49,34 @@ it('as verbas são caixas de seleção operáveis e o saldo exige os dias do mê
   await act(async()=>saldo.click());await escrever(campo('Dias trabalhados no mês'),'0');
   expect(container.textContent).not.toContain('Informe os dias trabalhados no mês ou desmarque');
 });
+
+it('lista tudo o que falta e cada item leva ao campo',async()=>{
+  await montar();
+  for(const texto of ['Informe o nome do trabalhador.','Informe a data de admissão.','Informe o valor mensal.'])expect(botao(texto)).toBeTruthy();
+  await act(async()=>botao('Informe a data de admissão.').click());
+  expect(document.activeElement).toBe(campo('Data de admissão'));
+});
+
+it('CPF errado avisa no campo sem impedir, e salvar só grava depois de confirmar nome, data e líquido',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true})),confirm=vi.spyOn(window,'confirm').mockReturnValue(false);
+  await montar({dispatchCommand});await escolherAna();await escrever(campo('Dias trabalhados no mês'),'10');
+  await escrever(campo('CPF'),'11111111111');
+  expect(container.textContent).toContain('CPF incompleto ou com dígito errado');
+  await act(async()=>botao('Salvar no histórico').click());
+  expect(confirm.mock.calls[0][0]).toMatch(/Ana Souza[\s\S]*Rescisão em \d{2}\/\d{2}\/\d{4} · líquido de R\$/);
+  expect(dispatchCommand).not.toHaveBeenCalled();
+  confirm.mockReturnValue(true);await act(async()=>botao('Salvar no histórico').click());
+  expect(dispatchCommand).toHaveBeenCalledOnce();
+});
+
+it('o histórico fica numa aba com busca, conserva o rascunho e marca só a cancelada',async()=>{
+  const base=data();base.rescisoes=[{id:'r1',empName:'Bruno Lima',status:'cancelada',totalLiquido:10},{id:'r2',empName:'Carla Dias',totalLiquido:20}];
+  await montar({data:base});await escrever(campo('Nome completo'),'Rascunho');
+  const aba=t=>[...container.querySelectorAll('.tab-row__tab')].find(b=>b.textContent.trim().startsWith(t));
+  await act(async()=>aba('Histórico').click());
+  expect(container.textContent.match(/Cancelada/g)).toHaveLength(1);
+  await escrever(campo('Buscar no histórico'),'carla');
+  expect(container.textContent).toContain('Carla Dias');expect(container.textContent).not.toContain('Bruno Lima');
+  await act(async()=>aba('Cálculo').click());
+  expect(campo('Nome completo').value).toBe('Rascunho');
+});

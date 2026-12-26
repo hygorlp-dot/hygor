@@ -75,7 +75,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
     !!getPlanningBudget(data, o.id, (data.planos||[]).find(p=>p.obraId===o.id)).budget
     ||(data.planos||[]).some(p=>p.obraId===o.id));
   const [obraId, setObraId] = useSessionState("obraId",()=>obraIdFixo||scopes.plan?.obraId||(obrasComOrc.some(o=>o.id===obraContextoSalvo())?obraContextoSalvo():(obrasComOrc[0]?.id||"")));
-  useSyncedWorkObra(obraId,setObraId,{allowedIds:obrasComOrc.map(o=>o.id),fixed:obraIdFixo});
+  useSyncedWorkObra(obraId,setObraId,{allowedIds:(data.obras||[]).map(o=>o.id),fixed:obraIdFixo});
 
   useRememberWorkflowScope(obraIdFixo?"obras":"plan",{obraId});
   useEffect(()=>{
@@ -629,7 +629,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
   const larguraGrade = totalDias * pxPorDia;
   // A linha reserva respiro próprio para os campos de data. No celular,
   // mantém o alvo de toque de 44 px sem invadir a atividade vizinha.
-  const ALTURA_LINHA = isDesktop ? 40 : 48;
+  const ALTURA_LINHA = isDesktop ? 40 : 60;
   const ALTURA_REGUA = zoom === "dia" ? 50 : zoom === "semana" ? 40 : 30;
   // Definicao das colunas da tabela de tarefas. "atividade" sempre presente;
   // as demais respeitam colsCrono. Larguras diferentes no desktop e no celular.
@@ -664,7 +664,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
     if (!colsEscolhidas.length) { showToast?.("Selecione ao menos a coluna Atividade.", "warn"); return; }
     const folhas = exportA2Folhas === 2 ? 2 : 1;
     const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
-    const nomeObra = obrasComOrc.find(o => o.id === obraId)?.name || "Obra";
+    const nomeObra = (data.obras||[]).find(o => o.id === obraId)?.name || "Obra";
     const larguraTabelaMm = Math.min(175, Math.max(62, colsEscolhidas.reduce((a,c)=>a + ({atividade:70,inicio:24,fim:24,dias:15,custo:27,progresso:18,antecessora:38,sucessora:38}[c.id]||22),0)));
     const larguraGraficoMm = 574 - larguraTabelaMm;
     const total = Math.max(1, totalDias);
@@ -865,11 +865,15 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
     geral:     { l: "Marco",     c: C.muted  },
   };
 
+  // A obra vem da Obra em foco, no topo. O campo só aparece quando há obra fora da
+  // lista do topo (que mostra as ativas), para ela não ficar inacessível.
+  const seletorObra=!obraIdFixo&&obrasComOrc.some(obra=>obra.status==="done")
+    &&<Sel label="Obra" value={obraId} onChange={setObraId} options={obrasComOrc.map(obra=>({v:obra.id,l:obra.name}))}/>;
   // Sem obra planejável: orienta o usuário.
   if(syncIssue){
     return <div className="planning-workspace">
       <PageHeader headingLevel={obraIdFixo?2:1} className="workspace-header" title="Planejamento" description="Confira os vínculos antes de alterar este cronograma."/>
-      {!obraIdFixo&&<Sel label="Obra" value={obraId} onChange={setObraId} options={obrasComOrc.map(obra=>({v:obra.id,l:obra.name}))}/>}
+      {seletorObra}
       <Alert><AlertDescription>{syncIssue}</AlertDescription></Alert>
     </div>;
   }
@@ -888,17 +892,12 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
     <div className="anim planning-workspace" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
       <PageHeader headingLevel={obraIdFixo?2:1} className="workspace-header" title="Planejamento" description="Cronograma e acompanhamento da execução por obra." secondaryActions={<Btn v="secondary" onClick={()=>{setSupplyTaskId(current=>current||tarefas.find(t=>!t.titulo&&t.etapaId)?.id||"sem-etapa");requestAnimationFrame(()=>{const panel=document.querySelector(".planning-purchase-needs");panel?.scrollIntoView({block:"start"});panel?.focus({preventScroll:true});});}}>Materiais e compras</Btn>}/>
 
-      {/* Cabecalho: seletor de obra + progresso geral */}
-      {!obraIdFixo&&<div className="planning-toolbar" style={{ display: "flex", flexWrap: "wrap", gap: "var(--arcd-space-2)", alignItems: "flex-end" }}>
-        <div style={{ flex: 1, minWidth: 180 }}>
-          <Sel label="Obra" value={obraId} onChange={setObraId} options={obrasComOrc.map(obra=>({v:obra.id,l:obra.name}))}/>
-        </div>
-      </div>}
+      {seletorObra&&<div className="planning-toolbar"><div>{seletorObra}</div></div>}
       {needsBudgetSync&&tarefas.length>0&&<Alert variant="warning">
         <AlertDescription>
           {etapasNovas?`${contar(etapasNovas,"etapa do orçamento ainda não está","etapas do orçamento ainda não estão")} no cronograma.`:"A ordem ou a versão das etapas mudou no orçamento."} As tarefas existentes, suas datas e o progresso serão preservados.
         </AlertDescription>
-        {canSyncBudget&&<Button variant="secondary" onClick={syncBudget} disabled={!canSavePlan||syncingBudget}>
+        {canSyncBudget&&<Button variant="secondary" className="mt-2" onClick={syncBudget} disabled={!canSavePlan||syncingBudget}>
           {syncingBudget?"Atualizando cronograma…":"Atualizar cronograma pelo orçamento"}
         </Button>}
       </Alert>}
@@ -1037,7 +1036,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                   const a = tarefas.find(x=>x.id===id);
                   return a?.fim && t.inicio && t.inicio <= a.fim;
                 });
-                const selo = [situacoes.get(t.id)==="atrasada"&&"Atrasada",critico.criticas.includes(t.id)&&"Crítica"].filter(Boolean).join(" e ").replace("e C","e c");
+                const selo = [situacoes.get(t.id)==="atrasada"&&(t.progresso>=100?"Concluída com atraso":"Atrasada"),critico.criticas.includes(t.id)&&"Crítica"].filter(Boolean).join(" e ").replace("e C","e c");
                 const abrirTarefa = () => setTarefaModal({ modo:"editar", tarefa:t });
                 const estiloInput = {width:"100%",height:26,border:0,background:"transparent",color:C.text,
                   fontSize:"var(--arcd-type-label)",padding:"0 5px",outline:"none",fontFamily:"inherit"};
@@ -1052,7 +1051,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                       <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:t.orfa?"var(--arcd-danger-text)":conflitoVinculo?"var(--arcd-warning-text)":"var(--arcd-text-primary)",overflow:"hidden",
                                  textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{t.nome}</p>
                       <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
-                        {selo&&<b style={{color:"var(--arcd-danger-text)"}}>{selo} · </b>}
+                        {selo&&<b style={{color:t.progresso>=100?"var(--arcd-text-secondary)":"var(--arcd-danger-text)",display:isDesktop?"inline":"block"}}>{selo}{isDesktop&&" · "}</b>}
                         {planMostrarReal && (t.inicioReal || t.fimReal || t.custoReal>0) ? (
                           <>
                             <span style={{color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>Real: </span>
@@ -1224,7 +1223,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                       {/* Preenchimento do progresso */}
                       <div style={{ position: "absolute", left: 0, top: 0, bottom: 0,
                                     width: `${t.progresso}%`, background: "color-mix(in srgb, var(--arcd-text-inverse) 28%, transparent)" }} />
-                      <span style={{ position: "relative", fontSize:"var(--arcd-type-caption)", fontWeight:"var(--arcd-font-weight-semibold)",
+                      <span style={{ position: "relative", marginLeft:t.titulo?0:larguraAlca, fontSize:"var(--arcd-type-caption)", fontWeight:"var(--arcd-font-weight-semibold)",
                                      color: "var(--arcd-text-inverse)", background: "var(--arcd-text-primary)", padding: "var(--arcd-space-0) var(--arcd-space-2)", whiteSpace: "nowrap",
                                      overflow: "hidden", textOverflow: "ellipsis" }}>
                         {t.titulo ? t.nome : (t.progresso > 0 ? `${t.progresso}%` : "")}
@@ -1490,12 +1489,9 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
                 : (
                   <div>
                     <p style={{ fontSize:"var(--arcd-type-label)", color: "var(--arcd-text-secondary)", marginBottom: "var(--arcd-space-3)", lineHeight: "var(--arcd-line-height-normal)" }}>
-                      Avanço físico acumulado esperado ao longo do tempo (% do custo total).
+                      Custo acumulado por semana, em % do total. As barras mostram o peso de cada semana.{ffMensalReal.totalGeral>0&&" O realizado considera só o custo lançado nas tarefas, em % do que já foi lançado."}
                     </p>
                     <CurvaSGrafico dados={dadosS} real={ffMensalReal} />
-                    <p style={{ fontSize:"var(--arcd-type-label)", color:"var(--arcd-text-secondary)", marginTop:"var(--arcd-space-2)", lineHeight:"var(--arcd-line-height-normal)" }}>
-                      A linha dourada é o avanço financeiro <b>planejado</b> acumulado; a azul, o <b>realizado</b> (só o custo lançado nas tarefas). Quando a azul fica abaixo da dourada, a obra está mais lenta que o previsto. As barras claras mostram o peso de cada mês.
-                    </p>
                   </div>
                 )
             )}
@@ -2105,7 +2101,10 @@ function QuestionarioPlanejamento({ orc, plano, onGerar, onClose }) {
 // ao fundo e ponto interativo. Mais informacao, menos poluicao visual.
 function CurvaSGrafico({ dados, real }) {
   const [hover, setHover] = useState(null);
-  const W = 760, H = 196, padL = 40, padR = 16, padT = 14, padB = 36;
+  const { isDesktop, isMobile } = useBreakpoint();
+  // A largura do desenho acompanha a da tela, para o texto dos eixos não encolher.
+  const W = isDesktop ? 960 : isMobile ? 320 : 640, H = isDesktop ? 240 : 200, padL = 40, padR = 16, padT = 14, padB = 36;
+  const corPrev = "var(--arcd-chart-1)", corReal = "var(--arcd-chart-3)", corEixo = "var(--arcd-text-secondary)";
   const n = dados.length;
   if (!n) return null;
   const iw = W - padL - padR, ih = H - padT - padB;
@@ -2133,51 +2132,50 @@ function CurvaSGrafico({ dados, real }) {
   const bw = Math.max(3, Math.min(22, iw/n*0.5));
 
   return (
-    <div style={{ overflowX:"auto", position:"relative" }}>
+    <div>
       {/* legenda */}
       <div style={{ display:"flex", gap:"var(--arcd-space-4)", marginBottom:"var(--arcd-space-2)", fontSize:"var(--arcd-type-label)", flexWrap:"wrap" }}>
         <span style={{ display:"flex", alignItems:"center", gap:"var(--arcd-space-1)", color:"var(--arcd-text-secondary)" }}>
-          <span style={{ width:14, height:3, background:C.yellowD, borderRadius:"var(--arcd-radius-control)" }}/>Planejado
+          <span style={{ width:18, borderTop:`3px dashed ${corPrev}` }}/>Planejado
         </span>
         {temReal && <span style={{ display:"flex", alignItems:"center", gap:"var(--arcd-space-1)", color:"var(--arcd-text-secondary)" }}>
-          <span style={{ width:14, height:3, background:C.blue, borderRadius:"var(--arcd-radius-control)" }}/>Realizado
+          <span style={{ width:18, borderTop:`3px solid ${corReal}` }}/>Realizado
         </span>}
-        <span style={{color:"var(--arcd-text-secondary)"}}>Pontos semanais · valores por dia útil</span>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width:"100%", minWidth:420, height:"auto" }}
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Curva S do custo planejado e realizado" style={{ width:"100%", height:"auto" }}
            onMouseLeave={()=>setHover(null)}>
         {/* grade + eixo Y */}
         {[0,25,50,75,100].map(g => (
           <g key={g}>
-            <line x1={padL} y1={py(g)} x2={W-padR} y2={py(g)} stroke={C.line} strokeWidth="1" strokeDasharray={g===0?"":"3 3"}/>
-            <text x={padL-6} y={py(g)+3} textAnchor="end" fontSize="9" fill={C.muted}>{g}%</text>
+            <line x1={padL} y1={py(g)} x2={W-padR} y2={py(g)} stroke="var(--arcd-border-default)" strokeWidth="1"/>
+            <text x={padL-6} y={py(g)+3} textAnchor="end" fontSize="12" fill={corEixo}>{g}%</text>
           </g>
         ))}
         {/* Peso semanal discreto: referência de distribuição, sem competir com a curva. */}
         {dados.map((d,i) => {
           const bh = (d.pctMes/maxMes) * (ih*0.22);
           return <rect key={i} x={px(i)-bw/2} y={padT+ih-bh} width={bw} height={bh}
-                       fill={C.muted} opacity="0.16" rx="2"/>;
+                       fill={corEixo} opacity="0.25" rx="2"/>;
         })}
         {/* linha planejado */}
-        <polyline points={linhaPrev} fill="none" stroke={C.yellowD} strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"/>
+        <polyline points={linhaPrev} fill="none" stroke={corPrev} strokeWidth="2.5" strokeDasharray="7 5" strokeLinecap="round" strokeLinejoin="round"/>
         {/* linha realizado */}
-        {temReal && <polyline points={linhaReal} fill="none" stroke={C.blue} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1 0"/>}
+        {temReal && <polyline points={linhaReal} fill="none" stroke={corReal} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>}
         {/* pontos + interacao */}
         {dados.map((d,i) => (
           <g key={i}>
-            {temReal && <circle cx={px(i)} cy={py(serieReal[i])} r="3" fill={C.blue}/>}
-            <circle cx={px(i)} cy={py(d.pctAcum)} r="3.5" fill={C.yellowD}/>
+            {temReal && <circle cx={px(i)} cy={py(serieReal[i])} r="3" fill={corReal}/>}
+            <circle cx={px(i)} cy={py(d.pctAcum)} r="3.5" fill={corPrev}/>
             <rect x={px(i)-(iw/n)/2} y={padT} width={iw/n} height={ih} fill="transparent"
                   onMouseEnter={()=>setHover(i)} style={{ cursor:"pointer" }}/>
-            {i % Math.ceil(n/7 || 1) === 0 && (
-              <text x={px(i)} y={H-padB+16} textAnchor="middle" fontSize="8.5" fill={C.muted}>{d.periodo==="semana"?fmtDate(d.mes):fmtMesAno(d.mes+"-01")}</text>
+            {i % Math.ceil(n/(isMobile?4:7)) === 0 && (
+              <text x={px(i)} y={H-padB+16} textAnchor="middle" fontSize="12" fill={corEixo}>{d.periodo==="semana"?fmtDate(d.mes):fmtMesAno(d.mes+"-01")}</text>
             )}
           </g>
         ))}
         {/* linha-guia do hover */}
         {hover!==null && (
-          <line x1={px(hover)} y1={padT} x2={px(hover)} y2={padT+ih} stroke={C.muted} strokeWidth="1" strokeDasharray="3 3"/>
+          <line x1={px(hover)} y1={padT} x2={px(hover)} y2={padT+ih} stroke={corEixo} strokeWidth="1" strokeDasharray="3 3"/>
         )}
       </svg>
       {/* tooltip */}

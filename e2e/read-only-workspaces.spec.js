@@ -138,9 +138,7 @@ for (const width of [390, 1440]) test.describe(`${width}px`, () => {
     if (width < 600) {
       const rows = page.getByRole('button', { name: /^Abrir DRE de / });
       const first = data.obras.find(work => work.id === 'a');
-      await page.getByRole('textbox', { name: 'Pesquisar obra no resumo do DRE' }).fill(first.name);
-      await expect(rows).toHaveCount(1);
-      await rows.first().click();
+      await rows.filter({ hasText: first.name }).first().click();
       await expect(page.getByRole('combobox', { name: 'Obra em análise' })).toHaveValue(first.id);
       await expect(period).toHaveValue('q1');
       const details = page.locator('summary').filter({ hasText: /^Demonstrativo da obra$/ });

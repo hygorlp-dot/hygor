@@ -109,3 +109,13 @@ it("histórico mostra o evento em português", async () => {
   expect(document.querySelector('[role="dialog"]').textContent).toContain("Situação alterada: Manutenção");
   expect(document.querySelector('[role="dialog"]').textContent).not.toContain("ASSET_");
 });
+
+it("o aviso de bens sem documento leva à lista filtrada", async () => {
+  const semNota = { ...asset, invoice: null };
+  const comNota = { ...asset, id: "a2", name: "Betoneira", assetTag: "PAT-000002", documents: [{ id: "d1", name: "nota.pdf", fileId: "f1" }] };
+  await act(async () => root.render(<PatrimonioEmpresaView data={{ companyAssets: [semNota, comNota] }} showToast={vi.fn()} dispatchCommand={vi.fn()} />));
+  const aviso = botoes().find(b => /sem documento/.test(b.textContent));
+  await act(async () => aviso.click());
+  expect(container.textContent).toContain("Serra mármore 110mm");
+  expect(porRotulo("Abrir cadastro de Betoneira")).toBeUndefined();
+});

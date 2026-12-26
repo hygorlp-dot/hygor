@@ -59,3 +59,15 @@ it('mês sem demonstrativo é um vazio, não um erro, e aponta o que conferir',a
   expect(container.textContent).toContain('Conciliação está em dia');
   expect(botao('Conferir de novo')).toBeTruthy();
 });
+
+it('mês que ainda não começou diz isso e leva ao mês atual; o título vem antes da escolha da visão',async()=>{
+  api.consultarDreEmpresaCanonico.mockResolvedValue({status:200,source:'sincronizacao_pendente'});
+  await render(vi.fn());
+  const titulo=container.querySelector('h1'),visao=container.querySelector('[aria-label="Visão do DRE"]');
+  expect(titulo.compareDocumentPosition(visao)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(botao('Ver o mês anterior')).toBeTruthy();
+  await act(async()=>botao('Próximo mês').click());
+  expect(container.textContent).toContain('Este mês ainda não começou');
+  await act(async()=>botao('Ir para o mês atual').click());
+  expect(botao('Conferir de novo')).toBeTruthy();
+});

@@ -47,13 +47,13 @@ import {
   RENTAL_CHECKPOINT_TYPE, rentalDeliveryBalance, rentalDispatchBalance, rentalReturnBalance,
 } from "../rental-checkpoints";
 import { buildRentalPeriodicCharge } from "../rental-charges";
-import { CHECKPOINT_BY_STATE, CHECKPOINT_LABEL } from "../rental-actions";
+import { CHECKPOINT_BY_STATE, CHECKPOINT_LABEL, rentalRowActions } from "../rental-actions";
 import { navigateRentalCalendar } from "../rental-calendar-navigation.js";
 import { rentalCalendarRow } from "../rental-calendar.js";
 import RentalOperationsPanel from "./RentalOperationsPanel";
 import RentalDiscountRevisionDialog from "./RentalDiscountRevisionDialog.jsx";
 import { rentalInvoiceOpenCents, rentalWorkId } from "../rental-invoices.js";
-import { rentalDueStatus } from "../rental-operations.js";
+import { buildRentalRows, rentalDueStatus } from "../rental-operations.js";
 import { RecordAction } from "../../../design-system/primitives/RecordAction.jsx";
 import { RecordMore } from "../../../design-system/primitives/RecordMore.jsx";
 import { Button } from "../../../design-system/primitives/Button.jsx";
@@ -103,6 +103,26 @@ const PASSTHROUGH_HELP="Repasse: valor devido ao proprietário pelos equipamento
 const PEAK_HELP="Maior número de unidades ocupadas num mesmo dia do mês (locação, reserva, manutenção ou bloqueio), contando a frota toda.";
 const OCCUPANCY_HELP="Ocupação por unidade: soma dos dias em que cada unidade esteve locada, dividida pelos dias do mês vezes as unidades da frota.";
 
+const valorDigitado=valor=>Number(String(valor||"").replace(",","."));
+// Normaliza as quatro tarifas (cobradas e pagas) para número.
+const numTar=t=>Object.fromEntries(["dia","semana","quinzena","mes"].map(id=>[id,Math.max(0,Number(t?.[id]||0))]));
+// Campos obrigatórios de cada formulário: a mensagem aparece no campo que falta.
+const PENDENCIAS={
+  equipamento:f=>({nome:!f.nome&&"Informe o nome do equipamento.",
+    imagemUrl:f.imagemUrl&&!/^https:\/\//i.test(String(f.imagemUrl).trim())&&"A foto original precisa usar uma URL segura iniciada por https://."}),
+  proprietario:f=>({nome:!f.nome&&"Informe o nome do proprietário."}),
+  cliente:f=>({label:!f.label?.trim()&&"Informe o nome do cliente."}),
+  locacao:f=>({equipamentoId:!f.equipamentoId&&"Selecione o equipamento.",obraId:!f.obraId&&"Selecione a obra ou o cliente.",inicio:!f.inicio&&"Informe a data de início."}),
+  encerramento:f=>({data:!f.data&&"Informe a data de término."}),
+  manutencao:f=>({equipamentoId:!f.equipamentoId&&"Selecione o equipamento.",data:!f.data&&"Informe a data de início.",custo:!f.custo&&"Informe o custo."}),
+  reserva:f=>({equipmentId:!f.equipmentId&&"Selecione o equipamento.",startDate:!f.startDate&&"Informe a data de início.",
+    endDate:!f.endDate&&"Informe a data de término.",reason:!f.reason&&"Informe o motivo."}),
+  transferencia:f=>({equipamentoId:!f.equipamentoId&&"Selecione o equipamento.",paraObraId:!f.paraObraId&&"Selecione a obra de destino."}),
+  cobranca:f=>({description:!f.description&&"Descreva a cobrança.",quantity:!(valorDigitado(f.quantity)>0)&&"A quantidade precisa ser maior que zero.",
+    unit:!f.unit&&"Informe a unidade.",unitPrice:!(valorDigitado(f.unitPrice)>=0)&&"Informe um preço válido."}),
+  recebimento:f=>({transactionId:!f.transactionId&&"Selecione a transação bancária recebida.",amount:!(valorDigitado(f.amount)>0)&&"Informe um valor de recebimento válido."}),
+};
+
 export default function Equipamentos({ data: sourceData, update, showToast, currentUser, dispatchCommand, obraIdFixo="", contexto="engenharia" }) {
   const data=useMemo(()=>rentalOperationalView(sourceData),[sourceData]);
   const fleetTransferred=data.rentalCompanyTransfer?.status==="active"&&data.rentalCompanyTransfer?.role==="source";
@@ -149,6 +169,17 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
   const [carregandoSinapiEquip,setCarregandoSinapiEquip]=useState(false);
   const [avisoSinapiEquip,setAvisoSinapiEquip]=useState("");
   const [salvandoEquipamento,setSalvandoEquipamento]=useState("");
+  // Depois de uma tentativa de salvar, os erros acompanham o que é digitado; fora do payload.
+  const [tentativa,setTentativa]=useState(null);
+  const formularioAberto=[equipModal,donoModal,clienteModal,locModal,encerrarLocModal,manutModal,indispModal,transfModal,rentalChargeModal,rentalReceiptModal].map(Boolean).join();
+  useEffect(()=>setTentativa(null),[formularioAberto]);
+  const erroDe=(tipo,form,campo)=>(tentativa===tipo&&PENDENCIAS[tipo](form)[campo])||"";
+  const temPendencia=(tipo,form)=>{
+    if(!Object.values(PENDENCIAS[tipo](form)).some(Boolean))return false;
+    setTentativa(tipo);
+    requestAnimationFrame(()=>document.querySelector('[role="dialog"] [aria-invalid="true"]')?.focus());
+    return true;
+  };
 
   const obraName = id => rentalProjectOptions(data).find(o=>o.id===id)?.name || "—";
   const donoName = id => id ? ((data.proprietariosEquip||[]).find(p=>p.id===id)?.nome || "Terceiro") : "Empresa";
@@ -281,16 +312,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
 
   // ---- Ações de gravação ----
   const salvarEquip = async(f) => {
-    if(!f.nome){ showToast("Informe o nome do equipamento.","error"); return; }
-    if(f.imagemUrl&&!/^https:\/\//i.test(String(f.imagemUrl).trim())){
-      showToast("A foto original precisa usar uma URL segura iniciada por https://.","error");
-      return;
-    }
-    // Normaliza as quatro tarifas (cobradas e pagas) para numero.
-    const numTar = (t) => ({
-      dia:Math.max(0,Number(t?.dia||0)), semana:Math.max(0,Number(t?.semana||0)),
-      quinzena:Math.max(0,Number(t?.quinzena||0)), mes:Math.max(0,Number(t?.mes||0)),
-    });
+    if(temPendencia("equipamento",f))return;
     const tarifas = numTar(f.tarifas);
     const tarifasCusto = numTar(f.tarifasCusto);
     const eq = { ...f, tarifas, tarifasCusto,
@@ -399,7 +421,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
   };
 
   const salvarDono = async(f) => {
-    if(!f.nome){ showToast("Informe o nome do proprietário.","error"); return; }
+    if(temPendencia("proprietario",f))return;
     const id=f.id||uid(),isEdit=!!f.id;
     setSalvandoEquipamento("proprietario");
     try{
@@ -419,7 +441,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
   };
 
   const salvarCliente = async(f) => {
-    if(!f.label?.trim()){ showToast("Informe o nome do cliente.","error"); return; }
+    if(temPendencia("cliente",f))return;
     const id=f.id; // criado ao abrir: repetir após resposta perdida reenvia o mesmo comando
     setSalvandoEquipamento("cliente");
     try{
@@ -452,8 +474,6 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
 
   const salvarCondicoesComerciais = async form => {
     if(currentUser?.role!=="admin"){showToast("Somente administradores podem substituir as condições comerciais.","error");return;}
-    const numTar=t=>({dia:Math.max(0,Number(t?.dia||0)),semana:Math.max(0,Number(t?.semana||0)),
-      quinzena:Math.max(0,Number(t?.quinzena||0)),mes:Math.max(0,Number(t?.mes||0))});
     setSalvandoEquipamento(`condicoes-comerciais-${form.rentalId}`);
     try{
       const result=await dispatchCommand?.(atual=>{
@@ -481,11 +501,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
   };
 
   const salvarLoc = async(f) => {
-    if(!f.equipamentoId||!f.obraId||!f.inicio){ showToast("Escolha equipamento, obra e data de início.","error"); return; }
-    const numTar = (t) => ({
-      dia:Math.max(0,Number(t?.dia||0)), semana:Math.max(0,Number(t?.semana||0)),
-      quinzena:Math.max(0,Number(t?.quinzena||0)), mes:Math.max(0,Number(t?.mes||0)),
-    });
+    if(temPendencia("locacao",f))return;
     const loc = { ...f,
       quantidade: Math.max(1, Number(f.quantidade || 1)),
       equipmentUnitIds:Array.isArray(f.equipmentUnitIds)?f.equipmentUnitIds:[],
@@ -513,7 +529,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
   const encerrarLoc = (l) => setEncerrarLocModal({locacao:l, data:today()});
   const confirmarEncerrarLoc = async () => {
     const {locacao:l, data:fim} = encerrarLocModal;
-    if(!fim){showToast("Informe a data de término.","error");return;}
+    if(temPendencia("encerramento",encerrarLocModal))return;
     setSalvandoEquipamento(`encerrar-${l.id}`);
     try{
       const result=await dispatchCommand?.(atual=>{
@@ -665,9 +681,9 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
     finally{setSalvandoEquipamento("");}
   };
   const salvarLinhaCobranca=async form=>{
-    const quantity=Number(String(form.quantity||"").replace(",",".")),unitPrice=Number(String(form.unitPrice||"").replace(",","."));
-    const discount=Number(String(form.discountAmount||0).replace(",",".")),tax=Number(String(form.taxAmount||0).replace(",","."));
-    if(!form.description||!form.unit||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(unitPrice)||unitPrice<0){showToast("Preencha descrição, quantidade, unidade e preço.","error");return;}
+    const quantity=valorDigitado(form.quantity),unitPrice=valorDigitado(form.unitPrice);
+    const discount=valorDigitado(form.discountAmount),tax=valorDigitado(form.taxAmount);
+    if(temPendencia("cobranca",form))return;
     const id=uid();setSalvandoEquipamento(`cobranca-${form.rentalId}`);
     try{const result=await dispatchCommand?.(atual=>({type:OPERATIONAL_COMMAND.EQUIPMENT_RENTAL_CHARGE_ITEM_SAVED,
       idempotencyKey:`locacao-cobranca-${id}`,expectedVersion:0,actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
@@ -730,9 +746,8 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
       paymentDate:today(),notes:""});
   };
   const salvarRecebimentoFatura=async form=>{
-    const amount=Number(String(form.amount||"").replace(",","."));
-    if(!form.transactionId){showToast("Selecione a transação bancária recebida.","error");return;}
-    if(!Number.isFinite(amount)||amount<=0){showToast("Informe um valor de recebimento válido.","error");return;}
+    const amount=valorDigitado(form.amount);
+    if(temPendencia("recebimento",form))return;
     setSalvandoEquipamento(`recebimento-${form.invoiceId}`);
     try{
       const result=await dispatchCommand?.(atual=>{
@@ -780,7 +795,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
   };
 
   const salvarManut = async(f) => {
-    if(!f.equipamentoId||!f.data||!f.custo){ showToast("Preencha equipamento, data e custo.","error"); return; }
+    if(temPendencia("manutencao",f))return;
     const m = { ...f, custo:Number(f.custo||0) };
     const id=f.id||uid();
     setSalvandoEquipamento("manutencao");
@@ -828,7 +843,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
   };
 
   const salvarIndisponibilidade=async(f)=>{
-    if(!f.equipmentId||!f.startDate||!f.endDate||!f.reason){showToast("Preencha equipamento, período e motivo.","error");return;}
+    if(temPendencia("reserva",f))return;
     const id=f.id||uid();
     const isReservation=f.type==="reservation";
     setSalvandoEquipamento("indisponibilidade");
@@ -878,7 +893,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
   };
 
   const salvarTransf = async(f) => {
-    if(!f.equipamentoId||!f.paraObraId){ showToast("Escolha o equipamento e a obra de destino.","error"); return; }
+    if(temPendencia("transferencia",f))return;
     const id=uid();
     setSalvandoEquipamento("transferencia");
     try{
@@ -895,6 +910,13 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
     }finally{
       setSalvandoEquipamento("");
     }
+  };
+
+  // Devolução da locação atrasada, só quando ela é a próxima etapa do ciclo e o perfil pode registrá-la.
+  const devolucaoDe=rental=>{
+    const row=buildRentalRows(data,{hoje:today(),periodo:{inicio:today(),fim:today()}}).find(item=>item.id===String(rental.id));
+    const action=row&&rentalRowActions(row,currentUser).find(item=>item.nextState==="returned"||(item.kind==="encerrar"&&!rental.lifecycleState));
+    return action&&(()=>executarAcaoLocacao(action,row));
   };
 
   // ---- Formulários vazios ----
@@ -983,11 +1005,13 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
               const proprio = !e.proprietarioId;
               const fin = calcEquipMes(data, e.id, ym);
               const eventosEquip=eventsByEquipment.get(String(e.id))||[];
-              const selo=fleetAvailabilityBadge(e,disponibilidadeHoje(e));
+              const hojeNaFrota=disponibilidadeHoje(e);
+              const selo=fleetAvailabilityBadge(e,hojeNaFrota);
               const atrasos=devolucoesAtrasadas.filter(({rental})=>rental.equipamentoId===e.id);
+              const devolucao=atrasos.length>0&&devolucaoDe(atrasos[0].rental);
               const dp = picoUsoNoPeriodo(data,e,fleetPeriodDays,eventosEquip);
               const tf = e.tarifas || {};
-              const tarifas = PACOTES_TARIFA.filter(p=>Number(tf[p.id]||0)>0).map(p=>`${p.label} ${fmt(tf[p.id])}`).join(" · ");
+              const tarifas = PACOTES_TARIFA.filter(p=>Number(tf[p.id]||0)>0).map(p=>`${fmt(tf[p.id])} por ${p.label}`).join(" · ");
               const temCusto=fin.custo>0;
               return (
                 <article key={e.id} className="equipment-fleet-card" data-status={e.status||"disponivel"} data-compact={isMobile||undefined}>
@@ -1021,6 +1045,9 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                   })()}
                   </TaskDisclosure>}
                   <div className="equipment-card-actions">
+                    {atrasos.length>0&&(devolucao
+                      ?<Btn size="sm" v="secondary" onClick={devolucao}>Registrar devolução</Btn>
+                      :<Btn size="sm" v="secondary" onClick={()=>setLocModal(atrasos[0].rental)}>Ver locação</Btn>)}
                     <Btn size="sm" v="secondary" onClick={()=>setLocModal({...locVazio, equipamentoId:e.id, valorDiaria:e.valorDiaria, custoDiaria:e.custoDiaria, obraId:e.obraAtualId})}>Locar</Btn>
                     <Btn size="sm" v="secondary" onClick={()=>{
                       const lot=physicalRegistry.lots.find(item=>String(item.legacySourceId||item.sourceEquipmentId||"")===String(e.id));
@@ -1030,6 +1057,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                       setTransfModal({...transfVazio,equipamentoId:e.id,equipmentLotId:lot?.id||"",equipmentUnitIds:unit?[unit.id]:[],deLocationId:position?.locationId||"depot"});
                     }}>Transferir</Btn>
                     <Btn size="sm" v="secondary" onClick={()=>setManutModal({...manutVazio, equipamentoId:e.id})}>Manutenção</Btn>
+                    {hojeNaFrota.livre<=0&&<span className="equipment-fleet-card__meta">Sem unidade livre hoje</span>}
                   </div>
                   </div>
                 </article>
@@ -1152,11 +1180,12 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
             <Inp label="Pesquisar equipamento" value={busca} onChange={setBusca} placeholder="Nome ou patrimônio"/>
           </div>
 
+          <TaskDisclosure enabled={isMobile} summary="Indicadores do mês">
           <dl className="mrc-kpi-strip mrc-kpi-strip--summary equipment-kpis" aria-label={`Indicadores de ${mesLabel}`}>
             <div className="mrc-kpi-strip__item">
               <dt className="mrc-kpi__label"><TermHelp label="Ocupação no mês" help={OCCUPANCY_HELP}/></dt>
-              <dd className="mrc-kpi__value">{ocupacaoTexto}</dd>
-              <dd className="mrc-kpi__detail">{resumo.unidadeDiasLocados} de {resumo.unidadeDiasPossiveis} diárias de unidade locadas</dd>
+              <dd className="mrc-kpi__value">{resumo.unidadeDiasPossiveis?ocupacaoTexto:"—"}</dd>
+              <dd className="mrc-kpi__detail">{resumo.unidadeDiasPossiveis?`${resumo.unidadeDiasLocados} de ${resumo.unidadeDiasPossiveis} diárias de unidade locadas`:"Sem diárias no período"}</dd>
             </div>
             <div className="mrc-kpi-strip__item" data-tone={periodPeak&&periodPeak.total>0&&periodPeak.freeAtPeak===0?"warning":undefined}>
               <dt className="mrc-kpi__label"><TermHelp label="Em uso no pico" help={PEAK_HELP}/></dt>
@@ -1174,6 +1203,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
               <dd className="mrc-kpi__detail">{resumo.repasse>0?`Após repasse: ${fmt(resumo.resultadoAposRepasse)}`:"Sem equipamento de terceiro locado"}</dd>
             </div>
           </dl>
+          </TaskDisclosure>
 
           {atrasadas.length>0&&<div role="status" className="flex flex-wrap items-center gap-2">
             <StatusPill tone="danger">{contar(atrasadas.length,"devolução atrasada","devoluções atrasadas")}</StatusPill>
@@ -1185,6 +1215,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
             {Object.entries(siglaTipo).filter(([type])=>siglasEmUso.has(type)).map(([type,sigla])=><li key={type}><span className="equipment-calendar-swatch" data-state={type} aria-hidden="true">{sigla}</span>{EQUIPMENT_UNAVAILABILITY_LABEL[type]}</li>)}
             <li><span className="equipment-calendar-swatch" aria-hidden="true">—</span>Livre</li>
             {siglasEmUso.has("conflict")&&<li><span className="equipment-calendar-swatch" data-state="conflict" aria-hidden="true">!</span>Alocado além da frota</li>}
+            {linhas.some(({eq})=>Number(eq.quantidadeTotal||1)>1)&&<li>Com várias unidades: L2 = 2 locadas; o número abaixo = unidades livres na frota</li>}
           </ul>}
 
           {!equipamentosAtivos.length?semFrota:linhas.length===0
@@ -1264,7 +1295,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
               </table>
             </div>}
           {linhas.length>0&&<p id={calendarHelpId} className="equipment-calendar-help">
-            A sigla mostra o que ocupa o dia e quantas unidades; o número abaixo, as unidades livres na frota toda. Valores seguem a obra filtrada. Role a grade para o lado para ver todos os dias; setas navegam e Enter abre o registro.
+            Valores seguem a obra filtrada. Role a grade para o lado para ver todos os dias; setas navegam e Enter abre o registro.
           </p>}
         </>);
       })()}
@@ -1401,7 +1432,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                   <Sel label="Ilustração" value={equipModal.imagemTipo||"auto"}
                     onChange={v=>setEquipModal(f=>({...f,imagemTipo:v}))}
                     options={EQUIPMENT_IMAGE_OPTIONS}/>
-                  <Inp label="URL da foto original (opcional)" type="url" value={equipModal.imagemUrl||""}
+                  <Inp label="URL da foto original (opcional)" type="url" value={equipModal.imagemUrl||""} error={erroDe("equipamento",equipModal,"imagemUrl")}
                     onChange={v=>setEquipModal(f=>({...f,imagemUrl:v}))}
                     placeholder="https://.../equipamento.webp"/>
                 </div>
@@ -1410,7 +1441,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                 </Btn>}
               </div>
             </section>
-            <Inp label="Nome *" value={equipModal.nome} onChange={v=>setEquipModal(f=>({...f,nome:v}))} placeholder="Ex.: Betoneira 400L"/>
+            <Inp label="Nome *" value={equipModal.nome} error={erroDe("equipamento",equipModal,"nome")} onChange={v=>setEquipModal(f=>({...f,nome:v}))} placeholder="Ex.: Betoneira 400L"/>
             <Inp label="Categoria" value={equipModal.categoria} onChange={v=>setEquipModal(f=>({...f,categoria:v}))} placeholder="Concretagem, Elevação..."/>
             <Inp label="Patrimônio / série" value={equipModal.patrimonio} onChange={v=>setEquipModal(f=>({...f,patrimonio:v}))}/>
             <Inp label="Quantidade que a empresa tem" type="number" min="1"
@@ -1475,7 +1506,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
       {donoModal && (
         <Modal title={donoModal.id?"Editar proprietário":"Novo proprietário (terceiro)"} onClose={()=>setDonoModal(null)}>
           <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
-            <Inp label="Nome *" value={donoModal.nome} onChange={v=>setDonoModal(f=>({...f,nome:v}))}/>
+            <Inp label="Nome *" value={donoModal.nome} error={erroDe("proprietario",donoModal,"nome")} onChange={v=>setDonoModal(f=>({...f,nome:v}))}/>
             <CampoCNPJ label="CNPJ (busca) / CPF" value={donoModal.documento} onChange={v=>setDonoModal(f=>({...f,documento:v}))}
               onEncontrado={d=>setDonoModal(f=>({...f, nome:f.nome||d.nome, telefone:f.telefone||d.telefone, email:f.email||d.email }))}/>
             <Inp label="Telefone" value={donoModal.telefone} onChange={v=>setDonoModal(f=>({...f,telefone:v}))}/>
@@ -1492,7 +1523,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
         <Modal title="Novo cliente da locadora" onClose={()=>setClienteModal(null)}>
           <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
             <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",margin:0}}>Para alugar a quem não é obra da empresa nem da ARCD. O cliente aparece em Obra ou cliente; a locação entra como receita da empresa e não lança custo em obra.</p>
-            <Inp label="Nome do cliente *" value={clienteModal.label} onChange={v=>setClienteModal(f=>({...f,label:v}))}/>
+            <Inp label="Nome do cliente *" value={clienteModal.label} error={erroDe("cliente",clienteModal,"label")} onChange={v=>setClienteModal(f=>({...f,label:v}))}/>
             <CampoCNPJ label="CNPJ (busca) / CPF" value={clienteModal.documento} onChange={v=>setClienteModal(f=>({...f,documento:v}))}
               onEncontrado={d=>setClienteModal(f=>({...f, label:f.label||d.nome, telefone:f.telefone||d.telefone, email:f.email||d.email }))}/>
             <Inp label="Endereço da obra" value={clienteModal.endereco} onChange={v=>setClienteModal(f=>({...f,endereco:v}))}/>
@@ -1540,9 +1571,9 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
       {rentalReceiptModal&&(()=>{const invoice=(data.rentalInvoices||[]).find(item=>item.id===rentalReceiptModal.invoiceId);const rental=(data.locacoesEquip||[]).find(item=>item.id===rentalReceiptModal.rentalId);const candidates=(data.transacoes||[]).filter(t=>Number(t.valor)>0).slice().sort((a,b)=>(b.data||"").localeCompare(a.data||"")).slice(0,80);return <Modal title={`Vincular recebimento · ${invoice?.number||""}`} onClose={()=>setRentalReceiptModal(null)}>
         <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
           <div style={{gridColumn:"1/-1",padding:"var(--arcd-space-2) var(--arcd-space-3)",border:`var(--arcd-border-width) solid var(--arcd-success-border)`,borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-success-surface)"}}><p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-success-text)"}}>RECEBIMENTO · CONCILIAÇÃO BANCÁRIA</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{equipName(rental?.equipamentoId)} · saldo em aberto {fmt(rentalInvoiceOpenCents(invoice)/100)}</p></div>
-          <div style={{gridColumn:"1/-1"}}><Sel label="Transação bancária recebida *" value={rentalReceiptModal.transactionId} onChange={v=>setRentalReceiptModal(form=>({...form,transactionId:v}))}
+          <div style={{gridColumn:"1/-1"}}><Sel label="Transação bancária recebida *" value={rentalReceiptModal.transactionId} error={erroDe("recebimento",rentalReceiptModal,"transactionId")} onChange={v=>setRentalReceiptModal(form=>({...form,transactionId:v}))}
             options={[{v:"",l:"Selecione..."},...candidates.map(t=>({v:t.id,l:`${fmtDate(t.data)} · ${fmt(Number(t.valor||0))} · ${t.descricao||"Entrada bancária"}`}))]}/></div>
-          <Inp label="Valor recebido (R$) *" value={rentalReceiptModal.amount} onChange={v=>setRentalReceiptModal(form=>({...form,amount:v}))}/>
+          <Inp label="Valor recebido (R$) *" value={rentalReceiptModal.amount} error={erroDe("recebimento",rentalReceiptModal,"amount")} onChange={v=>setRentalReceiptModal(form=>({...form,amount:v}))}/>
           <Inp label="Data do recebimento *" type="date" value={rentalReceiptModal.paymentDate} onChange={v=>setRentalReceiptModal(form=>({...form,paymentDate:v}))}/>
           <div style={{gridColumn:"1/-1"}}><Inp label="Observação" value={rentalReceiptModal.notes} onChange={v=>setRentalReceiptModal(form=>({...form,notes:v}))}/></div>
           <div style={{gridColumn:"1/-1",display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)"}}><Btn v="secondary" full onClick={()=>setRentalReceiptModal(null)}>Cancelar</Btn><Btn full disabled={!!salvandoEquipamento||!rentalReceiptModal.transactionId} loading={salvandoEquipamento===`recebimento-${rentalReceiptModal.invoiceId}`} onClick={()=>salvarRecebimentoFatura(rentalReceiptModal)}>Vincular recebimento</Btn></div>
@@ -1566,10 +1597,10 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
           <div style={{gridColumn:"1/-1",padding:"var(--arcd-space-2) var(--arcd-space-3)",border:`var(--arcd-border-width) solid var(--arcd-warning-border)`,borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-warning-surface)"}}><p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-warning-text)"}}>LINHA PREPARADA · NÃO FATURADA</p><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{obraName(rental?.obraId)} · esta inclusão não gera título nem lançamento bancário.</p></div>
           <Sel label="Tipo *" value={rentalChargeModal.type} onChange={v=>setRentalChargeModal(form=>({...form,type:v}))} options={[{v:"rental",l:"Locação"},{v:"mobilization",l:"Mobilização"},{v:"demobilization",l:"Desmobilização"},{v:"freight",l:"Frete"},{v:"operator",l:"Operador"},{v:"fuel",l:"Combustível"},{v:"cleaning",l:"Limpeza"},{v:"insurance",l:"Seguro"},{v:"accessory",l:"Acessório"},{v:"overtime",l:"Hora excedente"},{v:"late_fee",l:"Atraso"},{v:"damage",l:"Avaria"},{v:"lost_item",l:"Item perdido"},{v:"adjustment",l:"Ajuste"},{v:"discount",l:"Desconto"},{v:"reversal",l:"Estorno"}]}/>
           <Inp label="Competência *" type="month" value={rentalChargeModal.competence} onChange={v=>setRentalChargeModal(form=>({...form,competence:v}))}/>
-          <div style={{gridColumn:"1/-1"}}><Inp label="Descrição *" value={rentalChargeModal.description} onChange={v=>setRentalChargeModal(form=>({...form,description:v}))}/></div>
-          <Inp label="Quantidade *" value={rentalChargeModal.quantity} onChange={v=>setRentalChargeModal(form=>({...form,quantity:v}))}/>
-          <Inp label="Unidade *" value={rentalChargeModal.unit} onChange={v=>setRentalChargeModal(form=>({...form,unit:v}))}/>
-          <Inp label="Preço unitário (R$) *" value={rentalChargeModal.unitPrice} onChange={v=>setRentalChargeModal(form=>({...form,unitPrice:v}))}/>
+          <div style={{gridColumn:"1/-1"}}><Inp label="Descrição *" value={rentalChargeModal.description} error={erroDe("cobranca",rentalChargeModal,"description")} onChange={v=>setRentalChargeModal(form=>({...form,description:v}))}/></div>
+          <Inp label="Quantidade *" value={rentalChargeModal.quantity} error={erroDe("cobranca",rentalChargeModal,"quantity")} onChange={v=>setRentalChargeModal(form=>({...form,quantity:v}))}/>
+          <Inp label="Unidade *" value={rentalChargeModal.unit} error={erroDe("cobranca",rentalChargeModal,"unit")} onChange={v=>setRentalChargeModal(form=>({...form,unit:v}))}/>
+          <Inp label="Preço unitário (R$) *" value={rentalChargeModal.unitPrice} error={erroDe("cobranca",rentalChargeModal,"unitPrice")} onChange={v=>setRentalChargeModal(form=>({...form,unitPrice:v}))}/>
           <Inp label="Desconto (R$)" value={rentalChargeModal.discountAmount} onChange={v=>setRentalChargeModal(form=>({...form,discountAmount:v}))}/>
           <Inp label="Imposto (R$)" value={rentalChargeModal.taxAmount} onChange={v=>setRentalChargeModal(form=>({...form,taxAmount:v}))}/>
           <div style={{display:"flex",alignItems:"end",justifyContent:"flex-end",fontSize:"var(--arcd-type-body)",fontWeight:600,color:["discount","reversal"].includes(rentalChargeModal.type)?"var(--arcd-danger-text)":"var(--arcd-success-text)"}}>Líquido previsto: {fmt(["discount","reversal"].includes(rentalChargeModal.type)?-Math.max(0,preview):Math.max(0,preview))}</div>
@@ -1631,14 +1662,14 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
       {locModal && (
         <Modal title={locModal.id?"Editar locação":"Nova locação"} onClose={()=>setLocModal(null)} wide>
           <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
-            <Sel label="Equipamento *" value={locModal.equipamentoId} onChange={v=>{
+            <Sel label="Equipamento *" value={locModal.equipamentoId} error={erroDe("locacao",locModal,"equipamentoId")} onChange={v=>{
               const e=(data.equipamentos||[]).find(x=>x.id===v);
               const lot=physicalRegistry.lots.find(item=>String(item.legacySourceId||item.sourceEquipmentId||"")===String(v));
               setLocModal(f=>({...f,equipamentoId:v,equipmentLotId:lot?.id||"",equipmentUnitIds:[],quantidade:1,
                 valorDiaria:f.valorDiaria||e?.valorDiaria||"",custoDiaria:f.custoDiaria||e?.custoDiaria||""}));
             }} options={equipOpts}/>
-            <Sel label="Obra ou cliente *" value={locModal.obraId} onChange={v=>setLocModal(f=>({...f,obraId:v}))} options={obraOpts}/>
-            <Inp label="Início *" type="date" value={locModal.inicio} onChange={v=>setLocModal(f=>({...f,inicio:v}))}/>
+            <Sel label="Obra ou cliente *" value={locModal.obraId} error={erroDe("locacao",locModal,"obraId")} onChange={v=>setLocModal(f=>({...f,obraId:v}))} options={obraOpts}/>
+            <Inp label="Início *" type="date" value={locModal.inicio} error={erroDe("locacao",locModal,"inicio")} onChange={v=>setLocModal(f=>({...f,inicio:v}))}/>
             <Inp label="Término (vazio = em andamento)" type="date" value={locModal.fim} onChange={v=>setLocModal(f=>({...f,fim:v}))}/>
 
             {/* QUANTIDADE: itens de lote (andaime, plataforma) vao varios para
@@ -1833,11 +1864,11 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
       {manutModal && (
         <Modal title={manutModal.id?"Editar manutenção":"Nova manutenção"} onClose={()=>setManutModal(null)} wide>
           <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
-            <Sel label="Equipamento *" value={manutModal.equipamentoId} onChange={v=>{
+            <Sel label="Equipamento *" value={manutModal.equipamentoId} error={erroDe("manutencao",manutModal,"equipamentoId")} onChange={v=>{
               const lot=physicalRegistry.lots.find(item=>String(item.legacySourceId||item.sourceEquipmentId||"")===String(v));
               setManutModal(f=>({...f,equipamentoId:v,equipmentLotId:lot?.id||"",equipmentUnitIds:[],quantidade:1}));
             }} options={equipOpts}/>
-            <Inp label="Início *" type="date" value={manutModal.inicio||manutModal.data} onChange={v=>setManutModal(f=>({...f,inicio:v,data:v}))}/>
+            <Inp label="Início *" type="date" value={manutModal.inicio||manutModal.data} error={erroDe("manutencao",manutModal,"data")} onChange={v=>setManutModal(f=>({...f,inicio:v,data:v}))}/>
             <Inp label="Término (vazio = prazo indeterminado)" type="date" value={manutModal.fim||""} onChange={v=>setManutModal(f=>({...f,fim:v}))}/>
             <Inp label="Unidades indisponíveis *" type="number" min="1"
               disabled={physicalRegistry.units.some(item=>String(item.legacySourceId||item.sourceEquipmentId||"")===String(manutModal.equipamentoId))}
@@ -1856,7 +1887,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
               </div>;
             })()}
             <Sel label="Tipo" value={manutModal.tipo} onChange={v=>setManutModal(f=>({...f,tipo:v}))} options={[{v:"corretiva",l:"Corretiva"},{v:"preventiva",l:"Preventiva"}]}/>
-            <Inp label="Custo (R$) *" type="number" value={manutModal.custo} onChange={v=>setManutModal(f=>({...f,custo:v}))}/>
+            <Inp label="Custo (R$) *" type="number" value={manutModal.custo} error={erroDe("manutencao",manutModal,"custo")} onChange={v=>setManutModal(f=>({...f,custo:v}))}/>
             <Sel label="Pago por" value={manutModal.pagoPor} onChange={v=>setManutModal(f=>({...f,pagoPor:v}))} options={[{v:"empresa",l:"Empresa"},{v:"proprietario",l:"Proprietário (terceiro)"}]}/>
             <Inp label="Fornecedor / oficina" value={manutModal.fornecedor} onChange={v=>setManutModal(f=>({...f,fornecedor:v}))}/>
             <div style={{gridColumn:"1/-1"}}><Inp label="Descrição" value={manutModal.descricao} onChange={v=>setManutModal(f=>({...f,descricao:v}))} multiline/></div>
@@ -1868,16 +1899,16 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
       {indispModal && (
         <Modal title={indispModal.id?"Editar indisponibilidade":"Reservar ou bloquear equipamento"} onClose={()=>setIndispModal(null)} wide>
           <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
-            <Sel label="Equipamento *" value={indispModal.equipmentId} onChange={v=>setIndispModal(f=>({...f,equipmentId:v}))} options={equipOpts}/>
+            <Sel label="Equipamento *" value={indispModal.equipmentId} error={erroDe("reserva",indispModal,"equipmentId")} onChange={v=>setIndispModal(f=>({...f,equipmentId:v}))} options={equipOpts}/>
             <Sel label="Tipo *" value={indispModal.type} onChange={v=>setIndispModal(f=>({...f,type:v}))} options={[
               {v:"reservation",l:"Reserva"},{v:"inspection",l:"Inspeção"},{v:"transport",l:"Transporte"},
               {v:"damage",l:"Avaria"},{v:"administrative_block",l:"Bloqueio administrativo"},{v:"quarantine",l:"Quarentena"},
             ]}/>
-            <Inp label="Início *" type="date" value={indispModal.startDate} onChange={v=>setIndispModal(f=>({...f,startDate:v}))}/>
-            <Inp label="Término *" type="date" value={indispModal.endDate} onChange={v=>setIndispModal(f=>({...f,endDate:v}))}/>
+            <Inp label="Início *" type="date" value={indispModal.startDate} error={erroDe("reserva",indispModal,"startDate")} onChange={v=>setIndispModal(f=>({...f,startDate:v}))}/>
+            <Inp label="Término *" type="date" value={indispModal.endDate} error={erroDe("reserva",indispModal,"endDate")} onChange={v=>setIndispModal(f=>({...f,endDate:v}))}/>
             <Inp label="Quantidade *" type="number" min="1" value={indispModal.quantity||1} onChange={v=>setIndispModal(f=>({...f,quantity:v}))}/>
             <Sel label="Obra (opcional)" value={indispModal.workId||""} onChange={v=>setIndispModal(f=>({...f,workId:v}))} options={obraOpts}/>
-            <div style={{gridColumn:"1/-1"}}><Inp label="Motivo *" value={indispModal.reason} onChange={v=>setIndispModal(f=>({...f,reason:v}))} multiline/></div>
+            <div style={{gridColumn:"1/-1"}}><Inp label="Motivo *" value={indispModal.reason} error={erroDe("reserva",indispModal,"reason")} onChange={v=>setIndispModal(f=>({...f,reason:v}))} multiline/></div>
             <div style={{gridColumn:"1/-1",display:"flex",gap:"var(--arcd-space-2)",justifyContent:"flex-end"}}>
               {indispModal.id&&isActiveUnavailability(indispModal)&&<Btn v="destructive" disabled={!!salvandoEquipamento} onClick={()=>cancelarIndisponibilidade(indispModal)}><Ic n="trash"/> Cancelar</Btn>}
               <Btn disabled={!!salvandoEquipamento} onClick={()=>salvarIndisponibilidade(indispModal)}><Ic n="check"/> {salvandoEquipamento==="indisponibilidade"?"Salvando...":"Salvar"}</Btn>
@@ -1889,7 +1920,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
       {transfModal && (
         <Modal title="Transferir equipamento" onClose={()=>setTransfModal(null)}>
           <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
-            <Sel label="Equipamento *" value={transfModal.equipamentoId} onChange={v=>{
+            <Sel label="Equipamento *" value={transfModal.equipamentoId} error={erroDe("transferencia",transfModal,"equipamentoId")} onChange={v=>{
               const lot=physicalRegistry.lots.find(item=>String(item.legacySourceId||item.sourceEquipmentId||"")===String(v));
               const position=physicalRegistry.allocations.find(item=>item.lotId===lot?.id);
               setTransfModal(f=>({...f,equipamentoId:v,equipmentLotId:lot?.id||"",equipmentUnitIds:[],quantidade:1,deLocationId:position?.locationId||"depot"}));
@@ -1908,7 +1939,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
                 <Sel label="Origem física" value={transfModal.deLocationId||locationOptions[0]?.v||"depot"} onChange={v=>setTransfModal(form=>({...form,deLocationId:v}))} options={locationOptions.length?locationOptions:[{v:"depot",l:"Depósito"}]}/>
               </div>;
             })()}
-            <Sel label="Para a obra *" value={transfModal.paraObraId} onChange={v=>setTransfModal(f=>({...f,paraObraId:v}))} options={obraOpts}/>
+            <Sel label="Para a obra *" value={transfModal.paraObraId} error={erroDe("transferencia",transfModal,"paraObraId")} onChange={v=>setTransfModal(f=>({...f,paraObraId:v}))} options={obraOpts}/>
             <Inp label="Data" type="date" value={transfModal.data} onChange={v=>setTransfModal(f=>({...f,data:v}))}/>
             <Inp label="Responsável" value={transfModal.responsavel} onChange={v=>setTransfModal(f=>({...f,responsavel:v}))}/>
             <Inp label="Observações" value={transfModal.obs} onChange={v=>setTransfModal(f=>({...f,obs:v}))} multiline/>
@@ -1938,7 +1969,7 @@ export default function Equipamentos({ data: sourceData, update, showToast, curr
             <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-muted)",lineHeight:1.5}}>
               {equipName(encerrarLocModal.locacao.equipamentoId)} · {obraName(encerrarLocModal.locacao.obraId)}
             </p>
-            <Inp label="Data de término" type="date" value={encerrarLocModal.data}
+            <Inp label="Data de término" type="date" value={encerrarLocModal.data} error={erroDe("encerramento",encerrarLocModal,"data")}
               onChange={v=>setEncerrarLocModal(f=>({...f,data:v}))}/>
             <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
               <Btn v="secondary" onClick={()=>setEncerrarLocModal(null)} style={{flex:1}}>Cancelar</Btn>

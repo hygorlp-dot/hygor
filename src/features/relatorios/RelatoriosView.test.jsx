@@ -6,6 +6,7 @@ const xlsx = vi.hoisted(() => ({ carregar: vi.fn() }));
 vi.mock('../../legacy/files.js', async importOriginal => ({ ...await importOriginal(), carregarXLSX: xlsx.carregar }));
 vi.mock('../../components/charts/RelatoriosChartPanel.jsx', () => ({ default: () => null }));
 import RelatoriosView from './RelatoriosView.jsx';
+import { WorkflowContext } from '../workflow/WorkflowNavigation.jsx';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let container, root;
@@ -23,6 +24,20 @@ it('a obra é destacada por um botão que também desfaz o destaque', async () =
   expect(botao('Alameda').getAttribute('aria-pressed')).toBe('false');
   expect(container.textContent).toContain('Faltas e dias sem ponto');
   expect(container.textContent).not.toContain('Registros críticos');
+});
+
+it('a obra destacada leva ao DRE e ao ponto dela, no mês do relatório', async () => {
+  const navigate = vi.fn();
+  await act(async () => root.render(<WorkflowContext.Provider value={{ navigate, scopes: {}, intent: null }}>
+    <RelatoriosView data={data} showToast={vi.fn()} currentUser={{ id: 'a', role: 'admin' }}/></WorkflowContext.Provider>));
+  // O título vem antes das áreas: a projeção é uma aba da mesma tela.
+  expect(container.textContent.indexOf('Relatórios')).toBeLessThan(container.textContent.indexOf('Projeção de mão de obra'));
+  expect(botao('Abrir DRE da obra')).toBeUndefined();
+  await act(async () => botao('Alameda').click());
+  await act(async () => botao('Abrir DRE da obra').click());
+  expect(navigate).toHaveBeenCalledWith('dre', expect.objectContaining({ obraId: 'o1' }));
+  expect(botao('Abrir ponto')).toBeTruthy();
+  expect(container.textContent).not.toContain('0 meios períodos');
 });
 
 it('exportar mostra andamento, ignora o segundo clique e avisa quando falha', async () => {

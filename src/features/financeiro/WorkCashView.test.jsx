@@ -43,3 +43,19 @@ it('cancelar lançamento sem motivo não grava, e o motivo vai com a versão que
   expect(sent.command).toMatchObject({expectedVersion:2,payload:{reason:'Lançado em dobro'}});
   prompt.mockRestore();
 });
+
+it('o extrato filtra por mês sem mudar o saldo, e o cancelamento fica no menu do lançamento',()=>{
+  const data={obras:[{id:'o',name:'Obra A',hasCaixa:true}],caixaObra:[
+    {id:'a',obraId:'o',tipo:'aporte',valor:200,data:'2026-10-01',descricao:'Envio'},
+    {id:'m',obraId:'o',tipo:'despesa',categoria:'material',valor:50,data:'2026-11-10',descricao:'Pregos'}]};
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<WorkflowContext.Provider value={{navigate:vi.fn(),intent:null,scopes:{}}}><WorkCashView data={data} currentUser={{id:'u',role:'admin'}} showToast={()=>{}}/></WorkflowContext.Provider>));
+  const titulos=()=>[...container.querySelectorAll('.work-cash__movement h3')].map(h=>h.textContent).sort();
+  const saldo=()=>container.querySelector('.mrc-kpi__value').textContent;
+  expect(titulos()).toEqual(['Envio','Pregos']);
+  expect(container.querySelector('summary[aria-label="Mais ações de Pregos"]')).toBeTruthy();
+  const antes=saldo(),mes=[...container.querySelectorAll('select')].find(s=>s.labels[0]?.textContent.includes('Mês do extrato'));
+  act(()=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(mes,'2026-11');mes.dispatchEvent(new Event('change',{bubbles:true}));});
+  expect(titulos()).toEqual(['Pregos']);
+  expect(saldo()).toBe(antes);
+});

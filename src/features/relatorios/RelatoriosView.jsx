@@ -2,9 +2,11 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { obterProjecaoMaoObra } from "../../api.js";
 import { contar } from "../../design-system/copy.js";
+import { EmptyState } from "../../design-system/patterns/FeedbackState.jsx";
 import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
 import { Termo } from "../../design-system/patterns/Termo.jsx";
 import { RecordAction } from "../../design-system/primitives/RecordAction.jsx";
+import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
 import { origemPagamentoLabel, statusPagamentoPedido } from "../../domains/compras/calculations.js";
 import { calcObraLaborCost, calcProjecaoContratoObra, calcRelatorioMensal } from "../../domains/financeiro/legacy-calculations.js";
 import { calculateWorkCash as calcCaixaObra } from "../../domains/financeiro/work-cash.js";
@@ -15,7 +17,7 @@ import LaborProjectionReport from "../../domains/ponto/components/LaborProjectio
 import { calculateAttendanceDayCost } from "../../domains/ponto/payroll.js";
 import { resolveEmployeeAttendanceObraId, resolveHolidayObraId } from "../../domains/ponto/permissions.js";
 import { RESCISSION_TYPE_LABEL as rescissionLabels } from "../../domains/rh/rescission-calculations.js";
-import { FlowTabs } from "../workflow/WorkflowNavigation.jsx";
+import { FlowTabs, useWorkflow } from "../workflow/WorkflowNavigation.jsx";
 import { useSyncedWorkObra } from "../workflow/work-context.js";
 import { carregarXLSX } from "../../legacy/files.js";
 import { escapeHtml, fmt, fmtDate, fmtDateFull, fullMonth, pct1, today } from "../../legacy/format.js";
@@ -54,7 +56,7 @@ const LazyRelatoriosChartPanel = lazy(() => import("../../components/charts/Rela
  *   rescDetalhes:{id:string, tipo:string, empName?:string, empCPF?:string, admissao:string, demissao:string, totalLiquido:number}[],
  *   recDetalhes:{date:string, amount:number, description?:string}[]}} MonthlyRow
  */
-/** @typedef {[label:string,value:number,color:string,skip?:boolean]} SummaryRow */
+/** @typedef {[label:string,value:number,skip?:boolean]} SummaryRow */
 /** @type {Record<string, string|undefined>} */
 const CONTRACT_LABELS = contractLabels;
 /** @type {Record<string, string|undefined>} */
@@ -89,11 +91,7 @@ function RelatorioCaixaObra({ data, showToast }) {
   const totalSaldo    = linhas.reduce((s,l)=>s+l.saldo,0);
 
   if (!obrasComCaixa.length) {
-    return (
-      <div style={{padding:"var(--arcd-space-6)",textAlign:"center",border:`var(--arcd-border-width) dashed var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-label)"}}>
-        Nenhuma obra com caixa ativado. Ative em <strong>Obras</strong> · "Esta obra possui caixa de obra".
-      </div>
-    );
+    return <EmptyState title="Nenhuma obra com caixa ativado" description="Abra Obras, edite a obra e marque Esta obra possui caixa de obra."/>;
   }
 
   return (
@@ -106,7 +104,7 @@ function RelatorioCaixaObra({ data, showToast }) {
       ]}/>
       <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
         {linhas.map(l => (
-          <div key={l.obra.id} style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3) var(--arcd-space-3)",display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}>
+          <div key={l.obra.id} className="mrc-box mrc-box--padded" style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}>
             <div>
               <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-text-primary)"}}>{l.obra.name}</p>
               <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{contar(l.movimentos.length,"lançamento","lançamentos")} · entradas {fmt(l.totalAportes)} · despesas {fmt(l.totalDespesas)} · devoluções {fmt(l.totalDevolucoes)}</p>
@@ -387,9 +385,9 @@ function RelatorioAdministracao({ data, year, month, showToast }) {
             <td style={{...CELULA,textAlign:"right"}}>{celulaCategoria(l.materialCost,l.incluiMateriais)}</td>
             <td style={{...CELULA,textAlign:"right"}}>{celulaCategoria(l.tercCost,l.incluiTerceirizados)}</td>
             <td style={{...CELULA,textAlign:"right",fontWeight:600}}>{fmt(l.adminBase)}</td>
-            <td style={{...CELULA,fontWeight:600,textAlign:"right",color:C.purple}}>{fmt(l.valorAdmin)}</td>
-            <td style={{...CELULA,textAlign:"right",color:C.green}}>{fmt(l.jaFechado)}</td>
-            <td style={{...CELULA,textAlign:"right",fontWeight:600,color:l.pendente>0?C.orange:C.green}}>{fmt(l.pendente)}</td>
+            <td style={{...CELULA,fontWeight:600,textAlign:"right"}}>{fmt(l.valorAdmin)}</td>
+            <td style={{...CELULA,textAlign:"right"}}>{fmt(l.jaFechado)}</td>
+            <td style={{...CELULA,textAlign:"right",fontWeight:600,color:l.pendente>0?C.orange:undefined}}>{fmt(l.pendente)}</td>
             <td style={{padding:"var(--arcd-space-2) var(--arcd-space-2)"}}><Btn size="sm" v="ghost" onClick={()=>gerarRelatorioCobrancaAdministracaoPDF(data,{l,period},showToast)}><Ic n="download" s={11}/> Cobrança</Btn></td>
           </tr>)}</tbody>
         </table>
@@ -403,17 +401,19 @@ function RelatorioAdministracao({ data, year, month, showToast }) {
 export default function Relatorios({ data, showToast, currentUser }) {
   const [section,setSection]=useState("monthly");
   const canViewProjection=["admin","rh","financeiro"].includes(currentUser?.role ?? "");
-  return <div>
+  return <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
+    <PageHero title="Relatórios" description="Consulte custos, presença, caixa e compras."/>
     {canViewProjection&&<FlowTabs label="Relatórios de mão de obra" active={section} onChange={setSection}
       steps={[{id:"monthly",label:"Relatórios mensais"},{id:"projection",label:"Projeção de mão de obra"}]}/>}
     {section==="projection"&&canViewProjection
       ?<LaborProjectionReport requestReport={obterProjecaoMaoObra} onOpenPending={undefined}/>
-      :<RelatoriosMensais data={data} showToast={showToast}/>}
+      :<RelatoriosMensais data={data} showToast={showToast} currentUser={currentUser}/>}
   </div>;
 }
 
-/** @param {ReportProps} props */
-function RelatoriosMensais({ data, showToast }) {
+/** @param {ReportProps & {currentUser?:{role?:string}}} props */
+function RelatoriosMensais({ data, showToast, currentUser }) {
+  const { navigate } = /** @type {{navigate: null | ((tabId: string, scope: object) => void)}} */ (useWorkflow());
   const [year, setYear] = useState(new Date().getFullYear());
   const [month, setMonth] = useState(new Date().getMonth());
   const [filterObra, setFilterObra] = useState("all");
@@ -642,11 +642,6 @@ function RelatoriosMensais({ data, showToast }) {
 
   return (
     <div className="anim" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
-      <PageHero
-        title="Relatórios"
-        description="Consulte custos, presença, caixa e compras."
-      />
-
       <TabRow tabs={[["custos","Painel analítico"],["relatorio","Relatório executivo"],["caixa","Caixa de obra"],["compras","Relatório de compras"],["administracao","Recebimento por administração"]]} active={view} onChange={setView}/>
       {usesMonthlyPeriod && <div className="no-print" style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-2)",alignItems:"end"}}>
         {/* Mês e ano num seletor só (VG-9): no celular eram dois seletores a mais na pilha. */}
@@ -675,12 +670,10 @@ function RelatoriosMensais({ data, showToast }) {
 
       {/*  INDICADORES (view padrão)  */}
       {view === "custos" && <>
-      <ScopeNote title="Indicadores e exportação">{filterObra === "all" ? "Todas as obras" : obraName(filterObra)} · {fullMonth(month)} {year}.</ScopeNote>
-
       <Indicadores itens={[
         { label:"Custo total de mão de obra", value:fmt(totals.totalCost), detail:totals.benefitCost ? <>{fmt(totals.laborCost)} de mão de obra e {fmt(totals.benefitCost)} de <Termo dica="Vale-transporte e vale-refeição pagos à equipe no mês.">VT/VR</Termo></> : contar(totals.trabalhadores,"profissional ativo","profissionais ativos") },
         { label:"Mão de obra por m²", value:totals.areaM2>0?fmt(totalLaborCostPerM2):"Sem área", detail:`${totals.areaM2.toLocaleString("pt-BR")} m² analisados, sem VT/VR` },
-        { label:"Faltas e dias sem ponto", value:totals.faltas+totals.semRegistro, detail:`${contar(totals.faltas,"falta","faltas")} · ${contar(totals.semRegistro,"dia sem ponto","dias sem ponto")}` },
+        { label:"Faltas e dias sem ponto", value:totals.faltas+totals.semRegistro, detail:`${contar(totals.faltas,"falta","faltas")} · ${contar(totals.semRegistro,"dia sem ponto","dias sem ponto")}, contando os que ainda não chegaram` },
       ]}/>
 
       <Suspense fallback={<LoadingState label="gráfico"/>}>
@@ -688,22 +681,25 @@ function RelatoriosMensais({ data, showToast }) {
       </Suspense>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-2)" }}>
-        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"var(--arcd-space-2)"}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-text-secondary)"}}>Custo e presença por obra</p>{highlightObra&&filteredRows.length>1&&<Btn size="sm" v="ghost" onClick={()=>setHighlightObra("")}>Limpar destaque</Btn>}</div>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"var(--arcd-space-2)"}}><h3 style={{ fontFamily:FONT_DISPLAY }}>Custo e presença por obra</h3>{highlightObra&&filteredRows.length>1&&<Btn size="sm" v="ghost" onClick={()=>setHighlightObra("")}>Limpar destaque</Btn>}</div>
         {[...filteredRows].sort((a,b)=>Number(b.id===highlightObra)-Number(a.id===highlightObra)).map(r => (
           <div key={r.id} className="mrc-box mrc-box--padded"><RecordAction className="w-full" aria-pressed={highlightObra===r.id} onClick={()=>setHighlightObra(atual=>atual===r.id?"":r.id)}>
             <span style={{ display:"flex",flexWrap:"wrap",justifyContent:"space-between",gap:"var(--arcd-space-2)",width:"100%",textAlign:"start" }}>
               <span className="grid gap-1">
                 <strong>{r.name}</strong>
                 <span>{r.areaM2 > 0 ? `${r.areaM2.toLocaleString("pt-BR")} m²` : "Área não cadastrada"} · {contar(r.trabalhadores,"trabalhador","trabalhadores")}</span>
-                <span>{contar(r.presentes,"presença","presenças")} · {contar(r.meiodia,"meio período","meios períodos")} · {contar(r.faltas,"falta","faltas")} · {contar(r.semRegistro,"dia sem ponto","dias sem ponto")}</span>
+                <span>{[contar(r.presentes,"presença","presenças"),r.meiodia&&contar(r.meiodia,"meio período","meios períodos"),r.faltas&&contar(r.faltas,"falta","faltas"),r.semRegistro&&contar(r.semRegistro,"dia sem ponto","dias sem ponto")].filter(Boolean).join(" · ")}</span>
               </span>
-              <span className="grid gap-1" style={{ textAlign:"end" }}>
+              <span className="grid gap-1 sm:text-end">
                 <strong>{fmt(r.totalCost)}</strong>
                 <span>{r.areaM2 > 0 ? `${fmt(r.laborCostPerM2)}/m² de mão de obra` : "Sem área para calcular o m²"}</span>
                 {(r.benefitCost>0||r.holidayPay>0)&&<span>{[r.benefitCost>0&&`${fmt(r.benefitCost)} de VT/VR`,r.holidayPay>0&&`${fmt(r.holidayPay)} de feriados`].filter(Boolean).join(" · ")}</span>}
               </span>
             </span>
-          </RecordAction></div>
+          </RecordAction>
+          {highlightObra===r.id&&navigate&&<div style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-2)"}}>
+            {[["dre","Abrir DRE da obra"],["ponto","Abrir ponto"]].filter(([tela])=>podeAcessarAba(currentUser,tela)).map(([tela,rotulo])=><Btn key={tela} size="sm" v="secondary" onClick={()=>navigate(tela,{obraId:r.id,year,month})}>{rotulo}</Btn>)}
+          </div>}</div>
         ))}
       </div>
 
@@ -931,27 +927,27 @@ function RelatorioMensal({ data, year, month, showToast }) {
               {/* Receitas */}
               <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-text-secondary)",marginBottom:"var(--arcd-space-1)"}}>Receitas</p>
               {/** @type {SummaryRow[]} */ ([
-                ["Recebido no mês",  r.received,         C.green],
-                ["Esperado (contrato)", r.revenueEsperada, C.subtle],
-              ]).map(([l,v,c])=>(
+                ["Recebido no mês",  r.received],
+                ["Esperado (contrato)", r.revenueEsperada],
+              ]).map(([l,v])=>(
                 <div key={l} style={{display:"flex",justifyContent:"space-between",padding:"var(--arcd-space-half) 0",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)44`}}>
-                  <p style={{fontSize:"var(--arcd-type-body)",color:c}}>{l}</p>
-                  <p style={{fontSize:"var(--arcd-type-body)",color:c,fontWeight:600}}>{fmt(v)}</p>
+                  <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)"}}>{l}</p>
+                  <p style={{fontSize:"var(--arcd-type-body)",fontWeight:600}}>{fmt(v)}</p>
                 </div>
               ))}
 
               {/* Despesas */}
               <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-2)",marginBottom:"var(--arcd-space-1)"}}>Despesas</p>
               {/** @type {SummaryRow[]} */ ([
-                ["(-) Mão de obra própria",       r.moData.laborCost,   C.orange],
-                ["(-) Benefícios VT/VR", r.moData.benefitCost, C.muted],
-                ["(-) Terceirizados",    r.tercCost,           C.purple, r.tercCost===0],
-                ["(-) Rescisões",        r.rescTotal,          C.red,    r.rescTotal===0],
-                ["(-) Adiantamentos",    r.adiantTotal,        C.muted,  r.adiantTotal===0],
-              ]).filter(([,,, skip])=>!skip).map(([l,v,c])=>(
+                ["(-) Mão de obra própria",       r.moData.laborCost],
+                ["(-) Benefícios VT/VR", r.moData.benefitCost],
+                ["(-) Terceirizados",    r.tercCost, r.tercCost===0],
+                ["(-) Rescisões",        r.rescTotal, r.rescTotal===0],
+                ["(-) Adiantamentos",    r.adiantTotal, r.adiantTotal===0],
+              ]).filter(([,, skip])=>!skip).map(([l,v])=>(
                 <div key={l} style={{display:"flex",justifyContent:"space-between",padding:"var(--arcd-space-half) 0",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)44`}}>
                   <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)"}}>{l}</p>
-                  <p style={{fontSize:"var(--arcd-type-body)",color:c,fontWeight:600}}>{fmt(v)}</p>
+                  <p style={{fontSize:"var(--arcd-type-body)",fontWeight:600}}>{fmt(v)}</p>
                 </div>
               ))}
 
@@ -959,7 +955,7 @@ function RelatorioMensal({ data, year, month, showToast }) {
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>
                 <div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,padding:"var(--arcd-space-2) var(--arcd-space-2)",borderRadius:"var(--arcd-box-radius)"}}>
                   <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:600}}>Total despesas</p>
-                  <p style={{fontSize:"var(--arcd-type-card-title)",color:C.red,fontWeight:600,marginTop:"var(--arcd-space-half)"}}>{fmt(r.totalDespesas)}</p>
+                  <p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:600,marginTop:"var(--arcd-space-half)"}}>{fmt(r.totalDespesas)}</p>
                 </div>
                 <div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid ${margemColor}44`,padding:"var(--arcd-space-2) var(--arcd-space-2)",borderRadius:"var(--arcd-box-radius)"}}>
                   <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:600}}>Margem esperada</p>
@@ -970,22 +966,22 @@ function RelatorioMensal({ data, year, month, showToast }) {
               {/* Detalhe terceiros/rescisões se houver */}
               {r.tercDetalhes.length>0&&(
                 <div style={{marginTop:"var(--arcd-space-2)"}}>
-                  <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:C.purple,marginBottom:"var(--arcd-space-half)"}}>Terceiros pagos</p>
+                  <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,marginBottom:"var(--arcd-space-half)"}}>Terceiros pagos</p>
                   {r.tercDetalhes.map(p=>(
                     <div key={p.id} style={{display:"flex",justifyContent:"space-between",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",padding:"var(--arcd-space-half) 0"}}>
                       <span>{p.tercName||"-"} <span style={{color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-label)"}}>({fmtDateFull(p.date)})</span></span>
-                      <span style={{color:C.purple,fontWeight:600}}>{fmt(p.amount)}</span>
+                      <span style={{fontWeight:600}}>{fmt(p.amount)}</span>
                     </div>
                   ))}
                 </div>
               )}
               {r.rescDetalhes.length>0&&(
                 <div style={{marginTop:"var(--arcd-space-2)"}}>
-                  <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:C.red,marginBottom:"var(--arcd-space-half)"}}>Rescisões</p>
+                  <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600,marginBottom:"var(--arcd-space-half)"}}>Rescisões</p>
                   {r.rescDetalhes.map(rc=>(
                     <div key={rc.id} style={{display:"flex",justifyContent:"space-between",fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",padding:"var(--arcd-space-half) 0"}}>
                       <span>{rc.empName||"-"} <span style={{color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-label)"}}>({TIPO_LABEL[rc.tipo]||rc.tipo})</span></span>
-                      <span style={{color:C.red,fontWeight:600}}>{fmt(rc.totalLiquido)}</span>
+                      <span style={{fontWeight:600}}>{fmt(rc.totalLiquido)}</span>
                     </div>
                   ))}
                 </div>
@@ -996,22 +992,22 @@ function RelatorioMensal({ data, year, month, showToast }) {
       })}
 
       {/* Totais finais */}
-      <div style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3) var(--arcd-space-4)"}}>
+      <div className="mrc-box mrc-box--padded">
         <p style={{fontFamily:FONT_DISPLAY,fontWeight:600,fontSize:"var(--arcd-type-card-title)",marginBottom:"var(--arcd-space-2)"}}>Consolidado geral · {fullMonth(month)} {year}</p>
         {/** @type {SummaryRow[]} */ ([
-          ["Receita recebida",  tot.received,          C.green],
-          ["Receita esperada",  tot.revenueEsp,        C.subtle],
-          ["Mão de obra própria", tot.laborCost,       C.orange],
-          ["Benefícios",        tot.benefitCost,       C.muted],
-          ["Terceirizados",     tot.tercCost,          C.purple],
-          ["Rescisões",         tot.rescTotal,         C.red],
-          ["Adiantamentos",     tot.adiantTotal,       C.muted],
-          ["Total despesas",    tot.totalDespesas,     C.red],
-          ["Margem global",     tot.margem,            (tot.margem>0?C.green:tot.margem<0?C.red:C.muted)],
-        ]).map(([l,v,c])=>(
+          ["Receita recebida",  tot.received],
+          ["Receita esperada",  tot.revenueEsp],
+          ["Mão de obra própria", tot.laborCost],
+          ["Benefícios",        tot.benefitCost],
+          ["Terceirizados",     tot.tercCost],
+          ["Rescisões",         tot.rescTotal],
+          ["Adiantamentos",     tot.adiantTotal],
+          ["Total despesas",    tot.totalDespesas],
+          ["Margem global",     tot.margem],
+        ]).map(([l,v])=>(
           <div key={l} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"var(--arcd-space-1) 0",borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)44`}}>
             <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)"}}>{l}</p>
-            <p style={{fontSize:"var(--arcd-type-body)",color:c,fontWeight:600}}>{fmt(v)}</p>
+            <p style={{fontSize:"var(--arcd-type-body)",color:v<0?C.red:undefined,fontWeight:600}}>{fmt(v)}</p>
           </div>
         ))}
       </div>

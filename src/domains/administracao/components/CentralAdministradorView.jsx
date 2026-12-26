@@ -34,12 +34,14 @@ const TIPO_EVENTO={created:"Cadastro de funcionário",transfer:"Transferência d
 const tipoEvento=tipo=>TIPO_EVENTO[tipo]||`Outra alteração${tipo?` (${String(tipo).replaceAll("_"," ").toLowerCase()})`:""}`;
 const diasAtras=dias=>new Date(Date.now()-dias*86400000).toISOString().slice(0,10);
 
+const secaoDoAtalho=intent=>intent?.tabId==="admin_central"&&{"open-users":"usuarios","open-approvals":"aprovacoes"}[intent.action];
+
 export default function CentralAdministrador({data,update,showToast,currentUser}){
   const {cols,isDesktop}=useBreakpoint();
   const {intent}=useWorkflow();
   // "Cadastrar engenheiro" (Comunicação) e o atalho de Ajustes abrem direto a área de usuários.
-  const [secao,setSecao]=useState(()=>intent?.tabId==="admin_central"&&intent.action==="open-users"?"usuarios":"auditoria");
-  useEffect(()=>{if(intent?.tabId==="admin_central"&&intent.action==="open-users")setSecao("usuarios");},[intent?.sequence]);
+  const [secao,setSecao]=useState(()=>secaoDoAtalho(intent)||"auditoria");
+  useEffect(()=>{const alvo=secaoDoAtalho(intent);if(alvo)setSecao(alvo);},[intent?.sequence]);
   const [usuario,setUsuario]=useWorkspaceState("admin_central","usuario","todos");
   const [obra,setObra]=useWorkspaceState("admin_central","obra","todas");
   const [tipo,setTipo]=useWorkspaceState("admin_central","tipo","todos");
@@ -68,7 +70,7 @@ export default function CentralAdministrador({data,update,showToast,currentUser}
   const activeFilters=[usuario!=="todos",obra!=="todas",tipo!=="todos",inicio,fim].filter(Boolean).length;
   const filtroAtivo=activeFilters>0||Boolean(busca.trim());
   const limparFiltros=()=>{setUsuario("todos");setObra("todas");setTipo("todos");setInicio("");setFim("");setBusca("");};
-  const motivoResumoIndisponivel=!filtrados.length?"Não há alterações no recorte para resumir.":iaConfigurada===false?"A IA generativa não está configurada. Configure em Administração › Integração de IA.":"";
+  const motivoResumoIndisponivel=!filtrados.length?"Não há alterações para resumir ou exportar.":iaConfigurada===false?"A IA generativa não está configurada. Configure em Administração › Integração de IA.":"";
   const erroPeriodo=inicio&&fim&&inicio>fim?"A data final vem antes da inicial.":"";
   const tipos=useMemo(()=>[...new Set(eventos.map(e=>e.type).filter(Boolean))].sort(),[eventos]);
   const hojeIso=today();
@@ -85,7 +87,7 @@ export default function CentralAdministrador({data,update,showToast,currentUser}
   const exportar=()=>{const linhas=[["Data/hora","Usuário","Perfil","Obra","Tipo","Alteração"],...filtrados.map(e=>[e._at,e._operador,usuariosPorId.get(e._operadorId)?.role||"",e._obra,e.type||"",e.message||""])];const csv=linhas.map(l=>l.map(v=>`"${String(v||"").replaceAll('"','""')}"`).join(";")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download=`auditoria-arcd-${today()}.csv`;a.click();URL.revokeObjectURL(a.href);showToast("Auditoria exportada.");};
   const copiarResumo=()=>navigator.clipboard.writeText(resumoIA.texto).then(()=>showToast("Resumo copiado.")).catch(()=>showToast("Não foi possível copiar o resumo.","error"));
   if(currentUser?.role!=="admin")return <div style={{padding:"var(--arcd-space-8)",textAlign:"center",color:C.red}}>Acesso exclusivo da administração.</div>;
-  const indicadores=(<dl className="mrc-kpi-strip mrc-kpi-strip--summary" aria-label="Indicadores da auditoria" style={{display:"grid",gridTemplateColumns:cols(2,4,4)}}>{[["Alterações hoje",metricas.hoje],["Últimos 7 dias",metricas.semana],["Operadores com alterações",metricas.usuarios],["Exclusões e cancelamentos",metricas.exclusoes,metricas.exclusoes?"warning":undefined]].map(([l,v,tone])=><div key={l} className="mrc-kpi-strip__item" data-tone={tone}><dt className="mrc-kpi__label">{l}</dt><dd className="mrc-kpi__value">{v}</dd></div>)}</dl>);
+  const indicadores=(<dl className="mrc-kpi-strip mrc-kpi-strip--summary" aria-label="Indicadores da auditoria" style={{display:"grid",gridTemplateColumns:cols(2,4,4)}}>{[["Alterações hoje",metricas.hoje],["Últimos 7 dias",metricas.semana],["Usuários com alterações",metricas.usuarios],["Exclusões e cancelamentos",metricas.exclusoes,metricas.exclusoes?"warning":undefined]].map(([l,v,tone])=><div key={l} className="mrc-kpi-strip__item" data-tone={tone}><dt className="mrc-kpi__label">{l}</dt><dd className="mrc-kpi__value">{v}</dd></div>)}</dl>);
   const filtros=(
         <div style={{display:"grid",gridTemplateColumns:cols(1,3,3),gap:"var(--arcd-space-2)"}}>
           <Sel label="Usuário" value={usuario} onChange={setUsuario} options={[{v:"todos",l:"Todos os usuários"},...(data.usuarios||[]).map(u=>({v:u.id,l:u.nome}))]}/>
@@ -101,11 +103,11 @@ export default function CentralAdministrador({data,update,showToast,currentUser}
   return <div className="anim" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
     <PageHero
       title="Central do administrador"
-      description="Consulte membros, acessos de clientes, aprovações e auditoria."
+      description="Consulte usuários, acessos de clientes, aprovações e auditoria."
     />
     <FlowTabs label="Áreas da administração" active={secao} onChange={setSecao} steps={[
       {id:"auditoria",label:"Auditoria e resumo por IA",description:"Consulte quem alterou cada registro e sua origem."},
-      {id:"usuarios",label:"Usuários e permissões",description:"Confira o perfil e o escopo do operador antes de conceder acesso."},
+      {id:"usuarios",label:"Usuários e permissões",description:"Confira o perfil e o escopo do usuário antes de conceder acesso."},
       {id:"clientes",label:"Acessos de clientes",description:"Cadastre login, senha e vínculo à obra para o portal do cliente."},
       {id:"aprovacoes",label:"Aprovações",description:"Acompanhe as decisões que aguardam autorização."},
     ]} tools={[{id:"bases",label:"Bases de preço"},{id:"nucleo",label:"Base de dados"},{id:"financeiro",label:"Cálculo financeiro"}]} toolsLabel="Ferramentas técnicas"/>
@@ -116,17 +118,17 @@ export default function CentralAdministrador({data,update,showToast,currentUser}
     :secao==="nucleo"?<NucleoRelacionalAdmin currentUser={currentUser}/>
     :secao==="financeiro"?<FinanceiroCanonicoAdmin currentUser={currentUser}/>
     :<>
-      <Inp label="Pesquisar" value={busca} onChange={setBusca} placeholder="Ação, usuário ou obra"/>
+      {eventos.length>0&&<><Inp label="Pesquisar" value={busca} onChange={setBusca} placeholder="Ação, usuário ou obra"/>
       {isDesktop?filtros:<TaskDisclosure summary={activeFilters?`Filtros (${activeFilters})`:"Filtros"}>{filtros}</TaskDisclosure>}
       {filtroAtivo&&filtrados.length>0&&<div className="flex flex-wrap items-center gap-2"><span role="status">{contar(filtrados.length,"alteração encontrada","alterações encontradas")}</span><Btn size="sm" v="quiet" onClick={limparFiltros}>Limpar filtros</Btn></div>}
       <TaskDisclosure summary="Indicadores e ferramentas da auditoria" defaultOpen={isDesktop}>
         {indicadores}
         <div className="flex flex-wrap gap-2">
           <Btn v="secondary" onClick={gerarResumo} disabled={Boolean(motivoResumoIndisponivel)} disabledReason={motivoResumoIndisponivel} loading={analisando&&"Analisando…"}><Ic n="ia"/> Gerar resumo por IA</Btn>
-          <Btn v="secondary" onClick={exportar} disabled={!filtrados.length} disabledReason="Não há alterações no recorte para exportar."><Ic n="download"/> Exportar auditoria</Btn>
+          <Btn v="secondary" onClick={exportar} disabled={!filtrados.length} disabledReason={motivoResumoIndisponivel}><Ic n="download"/> Exportar auditoria</Btn>
         </div>
         {motivoResumoIndisponivel&&<p className="arcd-body-muted">{motivoResumoIndisponivel}</p>}
-      </TaskDisclosure>
+      </TaskDisclosure></>}
       {filtrados.length>0&&<RecordListPagination pagination={auditPage} label="alterações"/>}
       {resumoIA&&<div className="mrc-box mrc-box--padded"><div className="flex flex-wrap items-center gap-2"><h2 className="arcd-heading-card" style={{marginInlineEnd:"auto"}}>{resumoIA.local?"Resumo automático (a IA não respondeu)":"Resumo executivo por IA"}</h2>{resumoIA.local&&<Btn size="sm" v="secondary" onClick={gerarResumo} loading={analisando&&"Analisando…"}>Tentar com IA</Btn>}<Btn size="sm" v="secondary" onClick={copiarResumo}>Copiar</Btn></div><div style={{whiteSpace:"pre-wrap",fontSize:"var(--arcd-type-label)",lineHeight:1.65,color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-2)"}}>{resumoIA.texto}</div><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-2)"}}>Resumo de apoio gerencial. Confirme decisões sensíveis nos registros detalhados abaixo.</p></div>}
       {!filtrados.length?(filtroAtivo

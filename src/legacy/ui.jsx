@@ -155,7 +155,7 @@ export function Ic({ n, s = 16, color }) {
     return (
       <span aria-hidden="true" style={{
         width:s+4, height:s+4, display:"inline-flex", alignItems:"center",
-        justifyContent:"center", color: color || `var(--ic-color, ${C.yellow})`,
+        justifyContent:"center", color: color || "var(--ic-color, currentColor)",
       }}>
         <svg width={s*0.4} height={s*0.4} viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="currentColor"/></svg>
       </span>
@@ -164,7 +164,7 @@ export function Ic({ n, s = 16, color }) {
   return (
     <span aria-hidden="true" className="arcd-icon" data-icon-size={s<=13?"sm":s>=20?"lg":"md"} style={{
       width:s+4, height:s+4, display:"inline-flex", alignItems:"center",
-      justifyContent:"center", color: color || `var(--ic-color, ${C.yellow})`,
+      justifyContent:"center", color: color || "var(--ic-color, currentColor)",
       flexShrink:0,
     }}>
       <svg width={s} height={s} viewBox="0 0 24 24" fill="none"

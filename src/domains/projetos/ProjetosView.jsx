@@ -39,6 +39,9 @@ export default function ProjetosView({ data, currentUser, dispatchCommand, showT
   const [error, setError] = useState("");
   const [now, setNow] = useState(Date.now());
   const pending = useRef(false);
+  // O aviso fica no topo; quem salvou no fim de um formulário precisa vê-lo.
+  const errorAlert = useRef(null);
+  useEffect(() => { if (error) errorAlert.current?.scrollIntoView?.({ block: "center" }); }, [error]);
   const retry = useRef(null);
   // Trocar de aba ou de projeto com um formulário preenchido pergunta antes; Cancelar e Salvar saem direto.
   const edited = useRef(false);
@@ -81,7 +84,7 @@ export default function ProjetosView({ data, currentUser, dispatchCommand, showT
   async function refresh() {
     if (pending.current) return;
     pending.current = true; setBusy(true); setError("");
-    try { await onRefresh(); setNow(Date.now()); }
+    try { await onRefresh(); setNow(Date.now()); showToast?.("Dados atualizados."); }
     catch { setError("Não foi possível atualizar. Verifique a conexão e tente novamente."); }
     finally { pending.current = false; setBusy(false); }
   }
@@ -91,11 +94,12 @@ export default function ProjetosView({ data, currentUser, dispatchCommand, showT
   }
   const visible = projects.filter(project => (!status || project.status === status) && (!obraId || project.obraId === obraId) && (!responsibleId || project.responsibleId === responsibleId) && (!search || `${project.name} ${project.client} ${project.discipline}`.toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR"))));
   const newProject = () => leaveForm(() => setEditing({ id: crypto.randomUUID(), project: null }));
+  const createButton = <Button disabled={busy} onClick={newProject}><Plus data-icon="inline-start" size={16} />Novo projeto</Button>;
   const clearFilters = () => { setSearch(""); setStatus(""); setObraId(""); setResponsibleId(""); };
   const userNames = new Map((data.usuarios || []).map(user => [user.id, user.nome]));
   return <div className="engineering-workspace">
-    <PageHeader title="Projetos" description="Engenharia e arquitetura: entregas, revisões e horas em um só lugar." primaryAction={<Button disabled={busy} onClick={newProject}><Plus data-icon="inline-start" size={16} />Novo projeto</Button>} secondaryActions={<Button variant="secondary" disabled={busy} onClick={refresh}><RefreshCw data-icon="inline-start" size={16} />Atualizar dados</Button>} />
-    {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+    <PageHeader title="Projetos" description="Engenharia e arquitetura: entregas, revisões e horas em um só lugar." primaryAction={projects.length>0&&createButton} secondaryActions={projects.length>0&&<Button variant="secondary" disabled={busy} onClick={refresh}><RefreshCw data-icon="inline-start" size={16} />Atualizar dados</Button>} />
+    {error && <Alert ref={errorAlert} variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     {active && (!selected || active.project.id !== selected.id || editing) && <div className="engineering-active"><div><strong>Cronômetro ativo em {active.project.name}</strong><p>Pause antes de iniciar trabalho em outro projeto.</p></div><Button variant="secondary" disabled={busy} onClick={() => leaveForm(() => { setSelectedId(active.project.id); setEditing(null); })}>Abrir projeto ativo</Button><Button disabled={busy} onClick={() => send(CMD.ENG_TIMER_STOPPED, active.project.id, { sessionId: active.session.id })}><Pause data-icon="inline-start" size={16} />Pausar cronômetro</Button></div>}
     {editing ? <ProjectForm key={`${editing.id}-${editing.project?.version || 0}`} project={editing.project} data={data} currentUser={currentUser} busy={busy} onEdited={onEdited} onSave={saveProject} onCancel={() => leaveForm(() => setEditing(null), true)} /> : selected ? <>
       <Button variant="quiet" onClick={() => leaveForm(() => setSelectedId(""))} disabled={busy}><ArrowLeft data-icon="inline-start" size={16} />Todos os projetos</Button>
@@ -105,7 +109,7 @@ export default function ProjetosView({ data, currentUser, dispatchCommand, showT
       <Select label="Visualização da carteira" value={portfolioView} onChange={event=>setPortfolioView(event.target.value)} options={[{value:"board",label:"Quadro por etapa"},{value:"list",label:"Lista"}]} />
       </FilterBar>}
       {projects.length>0&&<p className="engineering-help">{contar(visible.length,"projeto","projetos")} · {formatDuration(visible.reduce((total, project) => total + projectSeconds(project, now), 0))} de trabalho registrado</p>}
-      {!visible.length ? <EmptyState title={projects.length ? "Nenhum projeto com estes filtros" : "Seu primeiro projeto começa aqui"} description={projects.length ? "Ajuste a busca ou os filtros para encontrar o projeto." : "Cadastre o projeto, organize os links e inicie o cronômetro quando começar a trabalhar."} action={projects.length ? <Button variant="secondary" onClick={clearFilters}>Limpar filtros</Button> : <Button variant="secondary" disabled={busy} onClick={newProject}>Cadastrar projeto</Button>} /> : portfolioView === "board" ? <KanbanBoard label="Kanban dos projetos" columns={PROJECT_STAGES.map(stage=>({id:stage,label:stage}))} items={orderedProjects(projects).filter(project=>visible.includes(project))} columnOf={projectColumn} titleOf={project=>project.name} busy={busy} canMove={project=>project.status!=="arquivado"} onMove={(project,stage,beforeId)=>send(CMD.ENG_PROJECT_MOVED,project.id,{stage,beforeId},project.version)} renderCard={project=><>
+      {!visible.length ? <EmptyState title={projects.length ? "Nenhum projeto com estes filtros" : "Seu primeiro projeto começa aqui"} description={projects.length ? "Ajuste a busca ou os filtros para encontrar o projeto." : "Cadastre o projeto, organize os links e inicie o cronômetro quando começar a trabalhar."} action={projects.length ? <Button variant="secondary" onClick={clearFilters}>Limpar filtros</Button> : createButton} /> : portfolioView === "board" ? <KanbanBoard label="Kanban dos projetos" columns={PROJECT_STAGES.map(stage=>({id:stage,label:stage}))} items={orderedProjects(projects).filter(project=>visible.includes(project))} columnOf={projectColumn} titleOf={project=>project.name} busy={busy} canMove={project=>project.status!=="arquivado"} onMove={(project,stage,beforeId)=>send(CMD.ENG_PROJECT_MOVED,project.id,{stage,beforeId},project.version)} renderCard={project=><>
         <Button variant="link" className="engineering-card-title" onClick={()=>setSelectedId(project.id)}>{project.name}</Button>
         <p>{project.client||"Cliente não informado"} · {project.discipline}</p>
         <p>{userNames.get(project.responsibleId)||"Responsável indisponível"} · {displayDate(project.deadline)}</p>

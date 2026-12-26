@@ -35,12 +35,12 @@ import { useWorkspaceState } from "../../navigation/workspace-session.jsx";
 import { useBreakpoint } from "../../hooks/useBreakpoint";
 import { MONTHS, fmt, fmtDateFull, today, uid } from "../../legacy/format.js";
 import { C } from "../../legacy/palette.js";
-import { Badge, Btn, Ic, Inp, LoadingState, Modal, PageHero, Sel } from "../../legacy/ui.jsx";
+import { Badge, Btn, Ic, Inp, Modal, PageHero, Sel } from "../../legacy/ui.jsx";
 import { sessionContext } from "../../lib/session-context.js";
 import { gerarFichaFuncionarioPDF } from "../../reports/legacy-standard.js";
 import { lazyWithCssRetry as lazy } from "../../lib/lazy-with-css-retry.js";
 
-const ImportarDoREP = lazy(() => import("../../domains/ponto-eletronico/components/ImportarDoREP.jsx").then(module => ({ default: module.ImportarDoREP })));
+const SincronizarBatidas = lazy(() => import("../../domains/ponto-eletronico/components/SyncBiometricAttendance.jsx").then(module => ({ default: module.SyncBiometricAttendance })));
 export const pointOperationId=()=>crypto.randomUUID();
 //
 // Modal de movimentação individual
@@ -146,10 +146,10 @@ function WorkerMovementModal({ data, showToast, employee, initialMode = "transfe
 
   return (
     <Modal title={mode === "transfer" ? "Transferir trabalhador" : "Registrar desligamento"} guardEdits={!saving} onClose={() => { if (!saving) onClose(); }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
-        <div style={{ background: "var(--arcd-surface-card)", border: "var(--arcd-border-width) solid var(--arcd-border-default)", borderLeft: `var(--arcd-border-width) solid ${mode === "transfer" ? "var(--arcd-action-primary)" : "var(--arcd-danger-text)"}`, padding: "var(--arcd-space-3)" }}>
-          <p style={{ fontFamily:"var(--arcd-font-sans)", fontWeight:"var(--arcd-font-weight-semibold)", fontSize: "var(--arcd-type-section-title)" }}>{employee.name}</p>
-          <p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)" }}>Obra atual: {obraName(employee.obra)}{employee.role ? `  ${employee.role}` : ""}</p>
+      <div className="flex flex-col gap-3">
+        <div className="rounded-(--arcd-box-radius) border border-(--arcd-border-default) bg-(--arcd-surface-card) p-3">
+          <p className="font-semibold">{employee.name}</p>
+          <p className="text-sm text-muted-foreground">Obra atual: {obraName(employee.obra)}{employee.role ? `  ${employee.role}` : ""}</p>
         </div>
         <div style={{ display: "grid", gridTemplateColumns:formGrid(2), gap: "var(--arcd-space-2)" }}>
           <Btn v={mode === "transfer" ? "warning" : "ghost"} disabled={saving} onClick={() => setMode("transfer")} full>Transferir</Btn>
@@ -163,7 +163,7 @@ function WorkerMovementModal({ data, showToast, employee, initialMode = "transfe
             <Inp label="Motivo" value={reason} onChange={setReason} />
           </>
         )}
-        <div style={{ display: "flex", gap: "var(--arcd-space-2)" }}>
+        <div className="flex gap-2">
           <Btn v="secondary" disabled={saving} onClick={onClose} full>Cancelar</Btn>
           <Btn v={mode === "transfer" ? "warning" : "danger"} loading={saving} onClick={enviar} full>
             <Ic n="check" /> {mode === "transfer" ? "Confirmar transferência" : "Confirmar desligamento"}
@@ -216,11 +216,11 @@ export function UnlockRequestModal({ data, dispatchAttendanceCommand, showToast,
 
   return (
     <Modal title="Solicitar permissão" onClose={onClose}>
-      <div style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
-        <div style={{ background: "var(--arcd-surface-card)", border: "var(--arcd-border-width) solid var(--arcd-border-default)", borderLeft: "var(--arcd-border-width) solid var(--arcd-action-primary)", padding: "var(--arcd-space-3)" }}>
-          <p style={{ fontFamily:"var(--arcd-font-sans)", fontWeight:"var(--arcd-font-weight-semibold)", fontSize: "var(--arcd-type-section-title)" }}>{obraName}</p>
-          <p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)" }}>Data bloqueada: {fmtDateFull(date)}</p>
-          {employee?.name && <p style={{ color: "var(--arcd-text-secondary)", fontSize: "var(--arcd-type-body)" }}>Trabalhador: {employee.name}</p>}
+      <div className="flex flex-col gap-3">
+        <div className="rounded-(--arcd-box-radius) border border-(--arcd-border-default) bg-(--arcd-surface-card) p-3">
+          <p className="font-semibold">{obraName}</p>
+          <p className="text-sm text-muted-foreground">Data bloqueada: {fmtDateFull(date)}</p>
+          {employee?.name && <p className="text-sm text-muted-foreground">Trabalhador: {employee.name}</p>}
           {approverEmail && <p style={{ color: "var(--arcd-text-muted)", fontSize: "var(--arcd-type-body)", marginTop: "var(--arcd-space-1)" }}>
             A solicitação será enviada para {approverEmail}{approverSource === "admin" ? " (administrador cadastrado, porque o e-mail aprovador não foi configurado)" : ""}.
           </p>}
@@ -232,7 +232,7 @@ export function UnlockRequestModal({ data, dispatchAttendanceCommand, showToast,
           {canOpenSettings && <Btn v="secondary" onClick={() => { onClose(); onTab("config"); }}><Ic n="sliders" /> Configurar e-mail aprovador</Btn>}
         </div>}
         <Inp label="Motivo da alteração *" value={reason} onChange={setReason} multiline placeholder="Ex.: ponto lançado errado, funcionário em obra diferente, ajuste solicitado pelo responsável..." />
-        <div style={{ display: "flex", gap: "var(--arcd-space-2)" }}>
+        <div className="flex gap-2">
           <Btn v="secondary" onClick={onClose} full>Cancelar</Btn>
           <Btn v="primary" onClick={sendRequest} full><Ic n="mail" /> Enviar solicitação</Btn>
         </div>
@@ -264,6 +264,7 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
   const [correcaoAtestado,setCorrecaoAtestado]=useState(null);
   const pendingCellsRef=useRef(new Map());
   const [,setPendingCellsRevision]=useState(0);
+  const [falhas,setFalhas]=useState([]);          // gravações não confirmadas, para repetir o mesmo comando
   const {intent:rhIntent,navigate:navigateEmployee}=useWorkflow();
   useEffect(()=>{
     if(rhIntent?.tabId!=='ponto_geral')return;
@@ -384,6 +385,29 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
     if(changed)setPendingCellsRevision(value=>value+1);
   };
 
+  const enviarCelula=async(emp,date,comando,anterior)=>{
+    const chave=cellKeyFor(emp.id,date),patches=[{employeeId:emp.id,date,record:comando.record}];
+    setFalhas(lista=>lista.filter(f=>f.chave!==chave));
+    markPending(comando.operationId,patches);
+    const result=await dispatchAttendanceCommand(comando);
+    clearPending(comando.operationId,patches);
+    if(!result?.ok){
+      const motivo=result?.reason||"O ponto não foi salvo.";
+      showToast(motivo,"error");
+      setFalhas(lista=>[...lista.filter(f=>f.chave!==chave),{chave,emp,date,comando,anterior,motivo}]);
+    }
+    return Boolean(result?.ok);
+  };
+  // Repete o comando original (o servidor reconhece o mesmo operationId), desde
+  // que o dia continue como estava quando a gravação falhou.
+  const repetirCelula=({chave,emp,date,comando,anterior})=>{
+    if(bloqueadoPorArquivo()||pendingCellsRef.current.has(chave))return;
+    if(JSON.stringify(attendanceFor(emp.id,date)||null)!==anterior){
+      setFalhas(lista=>lista.filter(f=>f.chave!==chave));
+      showToast("O ponto deste dia mudou depois da falha. Confira a célula antes de marcar de novo.","error");return;
+    }
+    void enviarCelula(emp,date,comando,anterior);
+  };
   const salvarCelula=async(emp,date,patch)=>{
     if(bloqueadoPorArquivo())return;
     const anterior=attendanceFor(emp.id,date)||{status:null,ot:0,note:"",obraId:""};
@@ -392,17 +416,11 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
     if(obraId&&!canEditAttendance(data,obraId,date,currentUser?.id)){
       showToast(`O ponto de ${obraName(obraId)} em ${fmtDateFull(date)} está bloqueado. Libere-o em Ponto por obra.`,"error");return;
     }
-    const operationId=pointOperationId();
-    const patches=[{employeeId:emp.id,date,record:{...novo,obraId}}];
-    markPending(operationId,patches);
-    const result=await dispatchAttendanceCommand({
-      action:"attendance-upsert",operationId,employeeId:emp.id,date,
+    return enviarCelula(emp,date,{
+      action:"attendance-upsert",operationId:pointOperationId(),employeeId:emp.id,date,
       selectedObraId:patch.obraId||obraId,
       record:{...novo,obraId},
-    });
-    clearPending(operationId,patches);
-    if(!result?.ok)showToast(result?.reason||"O ponto não foi salvo.","error");
-    return Boolean(result?.ok);
+    },JSON.stringify(attendanceFor(emp.id,date)||null));
   };
 
   const openCertificate=(employee,date,alreadyMarked=false)=>{
@@ -426,6 +444,34 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
     if(status==="AT")openCertificate(employee,date);
     else if(status!==(attendanceFor(employee.id,date)?.status||null))void salvarCelula(employee,date,{status});
   });
+  // Com a célula em foco: P, M e F marcam pela mesma gravação do menu e as setas
+  // mudam de célula. Enter continua abrindo o menu.
+  const abrirCelula=(alvo,employee,date)=>{
+    if(pendingCellsRef.current.has(cellKeyFor(employee.id,date))||bloqueadoPorArquivo())return;
+    if(attendanceFor(employee.id,date)?.status==="AT"){setCorrecaoAtestado({employee,date,status:""});return;}
+    celulaRef.current=alvo;
+    setMenu({employee,date});
+  };
+  const teclaNaCelula=(event,employee,date)=>{
+    if(event.ctrlKey||event.altKey||event.metaKey)return;
+    const passo={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]}[event.key];
+    if(passo){
+      event.preventDefault();
+      const td=event.currentTarget.closest("td"),linhas=td.closest("tbody").rows;
+      let linha=td.parentElement.sectionRowIndex,coluna=td.cellIndex,alvo=null;
+      // Pula os dias fora do vínculo, que não têm botão.
+      do{linha+=passo[0];coluna+=passo[1];alvo=linhas[linha]?.cells[coluna];}
+      while(alvo?.matches(".ponto-dia-cell")&&!alvo.querySelector("button"));
+      if(alvo?.matches(".ponto-dia-cell"))alvo.querySelector("button").focus();
+      return;
+    }
+    const status=event.key.toUpperCase();
+    if(event.repeat||!["P","M","F"].includes(status))return;
+    event.preventDefault();
+    const atual=attendanceFor(employee.id,date)?.status;
+    if(atual==="AT")abrirCelula(event.currentTarget,employee,date);
+    else if(atual!==status&&!pendingCellsRef.current.has(cellKeyFor(employee.id,date)))void salvarCelula(employee,date,{status});
+  };
   const situacaoDoMenu=menu&&(attendanceFor(menu.employee.id,menu.date)?.status||null);
   const diasTexto=n=>n.toLocaleString("pt-BR",{maximumFractionDigits:1});
   const larguraNome=isMobile?128:220,larguraDias=isMobile?48:64;
@@ -434,11 +480,27 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
   // no menu da própria célula - evita presença lançada sem verificação real.
   const periodo=`${fmtDateFull(diasCiclo[0])} a ${fmtDateFull(diasCiclo[diasCiclo.length-1])}`;
   const rotuloCurto=st=>st==="M"?"½":isValidAttendanceStatus(st)?st:"·";
+  const gestor=["admin","rh"].includes(currentUser?.role);
+  const motivoArquivo=!quinzenaEncerrada?"Arquivar fica disponível depois do último dia da quinzena e do pagamento da folha."
+    :laborGroup!=="all"||filterObra!=="all"?"Para arquivar, selecione Todos e Todas as obras.":"Arquive só depois de conferir e pagar a folha.";
+  const podeFinalizar=quinzenaEncerrada&&laborGroup==="all"&&filterObra==="all";
+  const anos=[...new Set([year,...[-3,-2,-1,0,1].map(n=>agora.getFullYear()+n)])].sort();
   const salvandoCorrecao=correcaoAtestado&&pendingCellsRef.current.has(cellKeyFor(correcaoAtestado.employee.id,correcaoAtestado.date));
   return <div className="anim ponto-geral" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
     <PageHero
       title="Gestão do ponto"
       description={`${periodo} · ${filterObra==="all"?"Todas as obras":obraName(filterObra)} · ${contar(employees.length,"funcionário","funcionários")}`}
+      actions={(gestor||podeArquivar&&!arqMeta)&&<RecordMore label="Mais ações da gestão do ponto" text="Mais ações">
+        {!arqMeta&&gestor&&<Suspense fallback={null}><SincronizarBatidas days={days} obraName={obraName}
+          dispatchAttendanceCommand={dispatchAttendanceCommand} newOperationId={pointOperationId} showToast={showToast}/></Suspense>}
+        <AttendancePayMode data={data} currentUser={currentUser} dispatchCommand={dispatchCommand} showToast={showToast} onTab={onTab}/>
+        {!arqMeta&&podeArquivar&&<>
+          <Btn v="secondary" size="sm" onClick={finalizarQuinzena} aria-label="Finalizar e arquivar quinzena" aria-describedby="ponto-motivo-arquivo" disabled={arqBusy||!podeFinalizar}>
+            <Ic n="lock"/> Finalizar e arquivar quinzena
+          </Btn>
+          <p id="ponto-motivo-arquivo" className="max-w-64 px-2 text-xs text-muted-foreground">{motivoArquivo}</p>
+        </>}
+      </RecordMore>}
     />
     <LaborAreaTabs value={laborGroup} onChange={setLaborGroup}/>
 
@@ -446,84 +508,62 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
       <FilterBar layout="grid" label="Filtros da gestão do ponto" className="ponto-geral-filters">
         <Sel label="Ciclo" value={q} onChange={setQ} options={[{v:"1",l:"1ª quinzena · 06 a 20"},{v:"2",l:"2ª quinzena · 21 a 05"}]}/>
         <Sel label="Mês" value={String(month)} onChange={v=>setMonth(Number(v))} options={MONTHS.map((m,i)=>({v:String(i),l:m}))}/>
-        <Inp label="Ano" type="number" value={year} onChange={v=>setYear(Number(v)||agora.getFullYear())}/>
+        <Sel label="Ano" value={String(year)} onChange={v=>setYear(Number(v))} options={anos.map(ano=>({v:String(ano),l:String(ano)}))}/>
         <Sel label="Obra" value={filterObra} onChange={setFilterObra} options={[{v:"all",l:"Todas as obras"},...(data.obras||[]).map(o=>({v:o.id,l:o.name}))]}/>
         <Inp label="Buscar funcionário" value={busca} onChange={setBusca} placeholder="Nome, cargo ou obra..."/>
       </FilterBar>
-      {!arqMeta&&["admin","rh"].includes(currentUser?.role)&&<Suspense fallback={<LoadingState label="importação de ponto"/>}><ImportarDoREP data={data} employees={employees} days={days}
-        getRecord={attendanceFor} canEdit={(obraId,date)=>canEditAttendance(data,obraId,date,currentUser?.id)} obraName={obraName}
-        dispatchAttendanceCommand={dispatchAttendanceCommand} newOperationId={pointOperationId} showToast={showToast}/></Suspense>}
     </div>
-    <AttendancePayMode data={data} currentUser={currentUser} dispatchCommand={dispatchCommand} showToast={showToast} onTab={onTab}/>
 
-    {arqMeta ? (
-      <div className="ponto-geral-archive" style={{background:"color-mix(in srgb, var(--arcd-action-primary) 6%, transparent)",border:"var(--arcd-border-width) solid var(--arcd-action-primary)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-2) var(--arcd-space-3)",display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}>
-        <div>
-          <p style={{fontFamily:"var(--arcd-font-sans)",fontWeight:"var(--arcd-font-weight-semibold)",fontSize:"var(--arcd-type-body)",color:"var(--arcd-action-primary)",display:"flex",alignItems:"center",gap:"var(--arcd-space-1)"}}><Ic n="lock"/> Quinzena finalizada e arquivada</p>
-          <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
-            {contar(arqMeta.totalLancamentos,"lançamento","lançamentos")} de {contar(arqMeta.funcionarios,"funcionário","funcionários")} · arquivada por {arqMeta.archivedBy?.nome||"-"} em {fmtDateFull(String(arqMeta.archivedAt||"").slice(0,10))}. Edição bloqueada.
-          </p>
-        </div>
-        {podeArquivar&&<div style={{display:"flex",gap:"var(--arcd-space-1)",flexWrap:"wrap"}}>
-          <Btn v="secondary" size="sm" onClick={verArquivo} disabled={arqBusy}><Ic n="calendar"/> Ver arquivo</Btn>
-          {currentUser?.role==="admin"&&<Btn v="secondary" size="sm" onClick={restaurarArquivo} disabled={arqBusy}><Ic n="unlock"/> Restaurar</Btn>}
-        </div>}
-      </div>
-    ) : podeArquivar ? (
-      <div className="ponto-geral-archive" style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-2) var(--arcd-space-3)",display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}>
-        <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>
-          {quinzenaEncerrada
-            ? "Após conferir e pagar a folha, selecione Todos e Todas as obras para arquivar e bloquear a edição da quinzena."
-            : "A quinzena ainda está em andamento. Finalize somente após o último dia do ciclo e o pagamento da folha."}
+    {arqBusy&&!arqMeta&&<p role="status">Arquivando a quinzena…</p>}
+    {arqMeta&&<div className="ponto-geral-archive flex flex-wrap items-center justify-between gap-2 rounded-(--arcd-box-radius) border border-(--arcd-border-default) bg-(--arcd-surface-card)">
+      <div>
+        <p className="flex items-center gap-1 font-semibold"><Ic n="lock"/> Quinzena finalizada e arquivada</p>
+        <p className="text-sm text-muted-foreground">
+          {contar(arqMeta.totalLancamentos,"lançamento","lançamentos")} de {contar(arqMeta.funcionarios,"funcionário","funcionários")} · arquivada por {arqMeta.archivedBy?.nome||"-"} em {fmtDateFull(String(arqMeta.archivedAt||"").slice(0,10))}. Edição bloqueada.
         </p>
-        <Btn v="secondary" size="sm" onClick={finalizarQuinzena} aria-label="Finalizar e arquivar quinzena" disabled={arqBusy||!quinzenaEncerrada||laborGroup!=='all'||filterObra!=='all'}
-          title={laborGroup!=='all'||filterObra!=='all'?'Selecione Todos e Todas as obras':quinzenaEncerrada?"":"Disponível após o fim da quinzena"}>
-          <Ic n="lock"/> {arqBusy?"Arquivando...":"Finalizar e arquivar quinzena"}
-        </Btn>
       </div>
-    ) : null}
+      {podeArquivar&&<div className="flex flex-wrap gap-1">
+        <Btn v="secondary" size="sm" onClick={verArquivo} disabled={arqBusy}><Ic n="calendar"/> Ver arquivo</Btn>
+        {currentUser?.role==="admin"&&<Btn v="secondary" size="sm" onClick={restaurarArquivo} disabled={arqBusy}><Ic n="unlock"/> Restaurar</Btn>}
+      </div>}
+    </div>}
 
-    <div className="ponto-feriados-ciclo" aria-label="Feriados do ciclo">
-      <strong>Feriados do ciclo</strong>
-      {feriadosDoCiclo.length ? feriadosDoCiclo.map(date=><span key={date}>{diaLabel(date)} · {nomesFeriados.get(date)||"Feriado"}{!prIsWeekdayIso(date)?` (${semana(date)})`:""}</span>) : <span>Nenhum feriado neste ciclo.</span>}
-    </div>
+    {falhas.map(falha=><div key={falha.chave} className="flex flex-wrap items-center gap-2 text-sm">
+      <span>O ponto de {falha.emp.name} em {fmtDateFull(falha.date)} não foi salvo. {falha.motivo}</span>
+      <Btn v="secondary" size="sm" ariaLabel={`Tentar de novo o ponto de ${falha.emp.name} em ${fmtDateFull(falha.date)}`} onClick={()=>repetirCelula(falha)}>Tentar de novo</Btn>
+    </div>)}
 
-    {employees.length ? <><div className="ponto-geral-legend">
-      <span className="ponto-legend-title">Selecione a célula para escolher a situação</span>
+    {employees.length ? <><div className="ponto-geral-legend flex-wrap">
       {ATTENDANCE_STATUSES.map(st=><span className="ponto-legend-chip" key={st}><span aria-hidden="true" data-record-status-tone={tomStatus(st)}/>{isLeaveStatus(st)?`${st} · `:""}{ATTENDANCE_STATUS_LABEL[st]}</span>)}
       <span className="ponto-legend-chip"><span aria-hidden="true"/>Sem registro (·)</span>
-      <span className="ponto-legend-chip"><span aria-hidden="true" style={{background:"var(--arcd-surface-inverse)"}}/>Feriado</span>
-      <span className="ponto-legend-help">A grade vai de segunda a sexta. Para mudar a obra do dia, abra a célula e escolha Trocar obra.</span>
+      {feriadosDoCiclo.map(date=><span key={date}>Feriado {diaLabel(date)}{prIsWeekdayIso(date)?"":` (${semana(date)})`} · {nomesFeriados.get(date)||"Feriado"}</span>)}
+      <span className="ponto-legend-help">Só dias úteis. Teclado: setas mudam de célula; P, M e F marcam; Enter abre as opções.</span>
     </div>
 
     <div className="ponto-geral-table-wrap" role="region" aria-label="Registros de ponto da quinzena" tabIndex={0} style={{overflow:"auto",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-surface-card)",maxHeight:"70vh"}}>
       <table className="arcd-data-table__table ponto-geral-table" data-table-layout="matrix" style={{borderCollapse:"separate",borderSpacing:0,minWidth:Math.max(isMobile?0:900,larguraNome+larguraDias+days.length*64),width:"100%",fontSize:"var(--arcd-type-label)"}}>
         <thead className="arcd-sticky-table-header-cells"><tr>
-          <th className="ponto-col-funcionario" style={{left:0,zIndex:7,width:larguraNome,minWidth:larguraNome,background:"var(--arcd-surface-muted)",color:"var(--arcd-text-primary)",padding:"var(--arcd-space-2) var(--arcd-space-3)",textAlign:"left",fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",letterSpacing:"var(--arcd-letter-spacing-body)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>Funcionário</th>
+          <th className="ponto-col-funcionario" style={{left:0,zIndex:7,width:larguraNome,minWidth:larguraNome,background:"var(--arcd-surface-muted)",color:"var(--arcd-text-primary)",padding:"var(--arcd-space-2) var(--arcd-space-3)",textAlign:"left",fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>Funcionário</th>
           <th className="ponto-col-total" style={{width:larguraDias,minWidth:larguraDias,background:"var(--arcd-surface-muted)",color:"var(--arcd-text-primary)",padding:"var(--arcd-space-2) var(--arcd-space-1)",fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>Dias</th>
-          {days.map(date=>{const feriado=feriados.includes(date);return <th className={`ponto-col-dia${feriado?" ponto-feriado":""}`} key={date} title={feriado?(nomesFeriados.get(date)||"Feriado"):""} style={{minWidth:64,background:feriado?"color-mix(in srgb, var(--arcd-danger-text) 8%, transparent)":"var(--arcd-surface-muted)",color:feriado?"var(--arcd-danger-text)":"var(--arcd-text-primary)",padding:"var(--arcd-space-1)",borderLeft:"var(--arcd-border-width) solid var(--arcd-border-default)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}><div style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{diaLabel(date)}</div><div style={{fontSize:"var(--arcd-type-caption)",fontWeight:feriado?600:600,opacity:1}}>{semana(date)}</div>{feriado&&<span className="ponto-feriado-label">Feriado</span>}</th>;})}
+          {days.map(date=>{const feriado=feriados.includes(date);return <th className={`ponto-col-dia${feriado?" ponto-feriado":""}`} key={date} title={feriado?(nomesFeriados.get(date)||"Feriado"):""} style={{minWidth:64,background:"var(--arcd-surface-muted)",color:"var(--arcd-text-primary)",padding:"var(--arcd-space-1)",borderLeft:"var(--arcd-border-width) solid var(--arcd-border-default)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}><div style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{diaLabel(date)}</div><div style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{semana(date)}</div>{feriado&&<span className="ponto-feriado-label">Feriado</span>}</th>;})}
         </tr></thead>
         <tbody>{employees.map(emp=>{const equivalentes=days.reduce((s,d)=>{const st=attendanceFor(emp.id,d)?.status;return s+(st==="P"?1:st==="M"?.5:0);},0);return <tr key={emp.id} style={{borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
           <td className="ponto-col-funcionario" style={{position:"sticky",left:0,zIndex:2,background:"var(--arcd-surface-card)",padding:isMobile?"var(--arcd-space-2)":"var(--arcd-space-2) var(--arcd-space-3)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)",minWidth:larguraNome}}>
             <RecordAction className="ponto-employee-name" type="button" onClick={()=>{if(!['admin','rh'].includes(currentUser?.role)){gerarFichaFuncionarioPDF(data,emp,showToast);return;}sessionContext.setItem("arcd_editar_funcionario",emp.id);if(navigateEmployee)navigateEmployee('equipe',{year,month,obraId:filterObra==='all'?'':filterObra});else onTab?.("equipe");}} title="Abrir ficha do funcionário">{emp.name}</RecordAction>
             <div className="ponto-employee-role">{emp.active===false&&'Desligado · '}{emp.role||'Funcionário'} · {obraName(emp.obra)}</div>
           </td>
-          <td className="ponto-col-total" style={{textAlign:"center",fontWeight:"var(--arcd-font-weight-semibold)",fontSize:"var(--arcd-type-table)",color:"var(--arcd-action-primary)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)",fontFamily:"var(--arcd-font-sans)"}}>{diasTexto(equivalentes)}</td>
+          <td className="ponto-col-total" style={{textAlign:"center",fontWeight:"var(--arcd-font-weight-semibold)",fontSize:"var(--arcd-type-table)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>{diasTexto(equivalentes)}</td>
           {days.map(date=>{
             const cellKey=cellKeyFor(emp.id,date),pending=pendingCellsRef.current.has(cellKey);
             const att=attendanceFor(emp.id,date),st=att?.status,obraId=obraDoRegistro(emp,date,att),fora=!employeeRelevantOnDate(data,emp,date),feriado=feriados.includes(date);
             const foraDeLotacao=st&&obraId&&obraId!==emp.obra;   // trabalhou em obra diferente da lotação
             const aberto=obraCell===cellKey;
-            return <td className={`ponto-dia-cell${feriado?" ponto-feriado":""}`} key={date} style={{padding:"var(--arcd-space-1)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)",borderLeft:"var(--arcd-border-width) solid var(--arcd-border-default)",background:feriado?"color-mix(in srgb, var(--arcd-danger-text) 2%, transparent)":fora?"var(--arcd-surface-muted)":"var(--arcd-surface-card)",verticalAlign:"top"}}>
+            return <td className={`ponto-dia-cell${feriado?" ponto-feriado":""}`} key={date} style={{padding:"var(--arcd-space-1)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)",borderLeft:"var(--arcd-border-width) solid var(--arcd-border-default)",background:feriado||fora?"var(--arcd-surface-muted)":"var(--arcd-surface-card)",verticalAlign:"top"}}>
               {fora?<div style={{textAlign:"center",color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-label)"}}>—</div>:<>
                 {/* O toque só abre o menu; nada é gravado antes da escolha. O atestado já
                     confirmado mantém a correção própria, em diálogo. */}
-                <RecordAction layout="cell" onClick={event=>{
-                  if(pending||bloqueadoPorArquivo())return;
-                  if(st==="AT"){setCorrecaoAtestado({employee:emp,date,status:""});return;}
-                  celulaRef.current=event.currentTarget;
-                  setMenu({employee:emp,date});
-                }}
+                <RecordAction layout="cell" onClick={event=>abrirCelula(event.currentTarget,emp,date)}
+                  onKeyDown={event=>teclaNaCelula(event,emp,date)}
                   aria-busy={pending}
                   data-record-status-tone={tomStatus(st)}
                   aria-haspopup="dialog"
@@ -554,7 +594,7 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
             </td>;})}
         </tr>;})}</tbody>
       </table>
-    </div></> : <EmptyState title="Nenhum funcionário neste recorte" description="Confira o grupo, o período, a obra e a busca para localizar os registros de ponto."
+    </div></> : <EmptyState title="Nenhum funcionário neste recorte" description={`Mostrando ${filterObra==="all"?"todas as obras":obraName(filterObra)}, de ${periodo}. Confira o grupo, o período, a obra e a busca.`}
       action={busca?<Btn v="secondary" onClick={()=>setBusca("")}>Limpar busca</Btn>:onTab&&["admin","rh"].includes(currentUser?.role)&&<Btn v="secondary" onClick={()=>onTab("equipe")}>Abrir Equipes</Btn>}/>}
 
     {menu&&<Popover open onOpenChange={aberto=>{if(!aberto)setMenu(null);}}>
@@ -609,36 +649,22 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
       const totDias=linhas.reduce((s,l)=>s+l.dias,0);
       const totCusto=linhas.reduce((s,l)=>s+l.custo,0);
       return <Modal title={`Arquivo · ${arqView.meta?.label||quinzenaLabel}`} onClose={()=>setArqView(null)} wide>
-        <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginBottom:"var(--arcd-space-2)"}}>
+        <p className="mb-2 text-sm text-muted-foreground">
           Período {fmtDateFull(arqView.meta?.inicio)} a {fmtDateFull(arqView.meta?.fim)} · arquivado por {arqView.meta?.archivedBy?.nome||"-"}. Valores calculados com a diária da época (congelada no arquivo).
         </p>
-        <div style={{overflow:"auto",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)"}}>
-          <table className="arcd-data-table__table" style={{borderCollapse:"collapse",width:"100%"}}>
-            <thead><tr style={{background:"var(--arcd-surface-muted)"}}>
-              {["Funcionário","P","½","F","HE","Dias","Diária","Custo"].map(h=><th key={h} style={{padding:"var(--arcd-space-2)",textAlign:h==="Funcionário"?"left":"center",fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",borderBottom:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>{h}</th>)}
-            </tr></thead>
+        <div className="arcd-data-table overflow-auto">
+          <table className="arcd-data-table__table">
+            <thead><tr>{["Funcionário","Presenças","Meios dias","Faltas","Horas extras","Dias","Diária","Custo"].map((h,i)=><th key={h} scope="col" data-align={i?"end":undefined}>{h}</th>)}</tr></thead>
             <tbody>
-              {linhas.map(l=><tr key={l.id} style={{borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
-                <td style={{padding:"var(--arcd-space-2)"}}><b>{l.name}</b><div style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>{l.role||"Funcionário"}</div></td>
-                <td style={{textAlign:"center",color:"var(--arcd-success-text)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{l.p}</td>
-                <td style={{textAlign:"center",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{l.m}</td>
-                <td style={{textAlign:"center",color:"var(--arcd-danger-text)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{l.f}</td>
-                <td style={{textAlign:"center",color:"var(--arcd-action-primary)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{l.he}h</td>
-                <td style={{textAlign:"center",fontWeight:"var(--arcd-font-weight-semibold)"}}>{diasTexto(l.dias)}</td>
-                <td style={{textAlign:"center",color:"var(--arcd-text-secondary)"}}>{fmt(l.dailyRate)}</td>
-                <td style={{textAlign:"center",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)"}}>{fmt(l.custo)}</td>
+              {linhas.map(l=><tr key={l.id}>
+                <th scope="row">{l.name}<small className="block">{l.role||"Funcionário"}</small></th>
+                {[l.p,l.m,l.f,`${diasTexto(l.he)}h`,diasTexto(l.dias),fmt(l.dailyRate),fmt(l.custo)].map((valor,i)=><td key={i} data-align="end">{valor}</td>)}
               </tr>)}
             </tbody>
-            <tfoot><tr style={{background:"var(--arcd-surface-muted)",borderTop:"2px solid var(--arcd-border-default)"}}>
-              <td style={{padding:"var(--arcd-space-2)",fontWeight:"var(--arcd-font-weight-semibold)"}}>TOTAL · {contar(linhas.length,"funcionário","funcionários")}</td>
-              <td colSpan={4}></td>
-              <td style={{textAlign:"center",fontWeight:"var(--arcd-font-weight-semibold)"}}>{diasTexto(totDias)}</td>
-              <td></td>
-              <td style={{textAlign:"center",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)"}}>{fmt(totCusto)}</td>
-            </tr></tfoot>
+            <tfoot><tr><th scope="row" colSpan={5}>Total · {contar(linhas.length,"funcionário","funcionários")}</th><td data-align="end">{diasTexto(totDias)}</td><td/><td data-align="end">{fmt(totCusto)}</td></tr></tfoot>
           </table>
         </div>
-        <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)",marginTop:"var(--arcd-space-2)"}}>Custo em diárias e horas extras, sem VT/VR e adiantamentos — valores congelados no arquivo.</p>
+        <p className="mt-2 text-sm text-muted-foreground">Custo em diárias e horas extras, sem VT/VR e adiantamentos — valores congelados no arquivo.</p>
       </Modal>;
     })()}
   </div>;
@@ -674,12 +700,12 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
   const [faltaLote, setFaltaLote] = useState(false);
   const [unlockModal, setUnlockModal] = useState(null);
   const [salvandoPonto, setSalvandoPonto] = useState({});   // funcionários com a situação em gravação
-  const [expandedCard, setExpandedCard] = useState(null);   // card com "mais opções" aberto
   const [attendanceSearch,setAttendanceSearch]=useWorkspaceState('ponto','search','',obraIdFixo);
 
   const activeEmployees = data.employees.filter(e =>
     e.active !== false && isEmployeeEmployedOnDate(e, today())
   );
+  const conferenciaRef = useRef(null);
   const dailyCheckPending = selDate === today() && activeEmployees.length > 0 && data.dailyCheckDate !== today();
   const obraName = id => data.obras.find(o => o.id === id)?.name || "-";
   const selectedObra = filterObra !== "all" ? data.obras.find(o => o.id === filterObra) : null;
@@ -805,6 +831,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
       return await persistAttendanceRecord({
         employee:emp,date:selDate,record:next.attendance?.[empId]?.[selDate],
         selectedObraId:obraDoDia,confirmDailyCheck:selDate===today(),
+        successMessage:next.attendance?.[empId]?.[selDate]?.status?`Ponto de ${emp.name}: ${ATTENDANCE_STATUS_LABEL[status]}. Escolha ${ATTENDANCE_STATUS_LABEL[status]} de novo para desmarcar.`:`Ponto de ${emp.name}: sem marcação.`,
       });
     }finally{setSalvandoPonto(atual=>({...atual,[empId]:false}));}
   };
@@ -948,6 +975,9 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
   });
   const registeredCount = Object.entries(counts).reduce((total,[st,n])=>total+(isValidAttendanceStatus(st)?n:0),0);
   const semReg = list.length - registeredCount;
+  const diaCompleto = list.length > 0 && semReg === 0;
+  // Em Todas as obras não há lote nem finalização: a obra completa abre direto daqui.
+  const obrasParaFinalizar = filterObra === "all" ? attendanceCompletion.completedObras.filter(o => !isAttendanceLocked(data, o.obraId, selDate)) : [];
 
   return (
     <div className="anim obra-attendance flex flex-col">
@@ -956,7 +986,6 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
         description={`${selectedObra?.name || "Todas as obras"} · ${fmtDateFull(selDate)} · ${registeredCount} de ${list.length} lançados`}
       />
       <LaborAreaTabs value={laborGroup} onChange={setLaborGroup}/>
-      <AttendancePayMode data={data} currentUser={currentUser} dispatchCommand={dispatchCommand} showToast={showToast} onTab={onTab}/>
 
       {/* Data e obra lado a lado: a primeira decisão de quem vai lançar. */}
       <div className="obra-attendance__toolbar">
@@ -996,10 +1025,11 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
       )}
 
       {dailyCheckPending && (
-        <div className="obra-attendance__daily-check">
+        <div className="obra-attendance__daily-check" ref={conferenciaRef} tabIndex={-1}>
           <div>
-            <p className="obra-attendance__daily-check-title">Conferência rápida da equipe</p>
-            <p>O primeiro ponto confirma a equipe automaticamente. Use esta ação somente quando não houver lançamentos hoje.</p>
+            <p className="obra-attendance__daily-check-title">{diaCompleto?"Ponto de hoje lançado":"Conferência rápida da equipe"}</p>
+            <p>{diaCompleto?"Falta só confirmar a equipe para liberar jornada, hora extra, observação e função do dia."
+              :"O primeiro ponto confirma a equipe automaticamente. Use esta ação somente quando não houver lançamentos hoje."}</p>
           </div>
           <Btn v="quiet" size="sm" onClick={confirmTeamWithoutChanges}>Confirmar equipe sem alterações</Btn>
         </div>
@@ -1010,6 +1040,10 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
           Aqui cada ponto vai para a obra de lotação. Para quem foi emprestado, marcar todos ou finalizar, selecione a obra.
         </p>
       )}
+      {obrasParaFinalizar.length > 0 && <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span>Ponto completo, falta finalizar:</span>
+        {obrasParaFinalizar.map(o => <Btn key={o.obraId} v="secondary" size="sm" ariaLabel={`Abrir ${o.obraName} para finalizar`} onClick={() => setFilterObra(o.obraId)}>{o.obraName}</Btn>)}
+      </div>}
 
       {selectedObra && (
         <div className="obra-attendance__lock-state" data-locked={selectedObraLocked}>
@@ -1077,7 +1111,8 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
         });
         const obraIdPonto=obraDoPonto(e);
         const cardLocked = isAttendanceLocked(data, obraIdPonto, selDate) && !canEditAttendance(data, obraIdPonto, selDate, currentUser?.id);
-        const aberto = expandedCard === e.id;
+        const motivoId = `ponto-conferir-${e.id}`;
+        const extra = {v:"secondary",size:"sm",disabled:dailyCheckPending,"aria-describedby":dailyCheckPending?motivoId:undefined};
         const statusChoices=[["P","check","Presente"],["M","half","Meio dia"],["F","x","Falta"],["FE","calendar","Férias"],["AT","file","Atestado"],["FG","clock","Folga"]];
         const statusButton=([st,icon,label])=><RecordAction key={st} type="button" disabled={salvandoPonto[e.id]} onClick={()=>setAtt(e.id,st)} className="obra-attendance-card__status" data-tone={st} data-selected={status===st} aria-pressed={status===st}><Ic n={icon} s={14}/> {label}</RecordAction>;
 
@@ -1109,36 +1144,29 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
                   {statusChoices.slice(0,3).map(statusButton)}
                 </div>
 
-                {/* Ações secundárias recolhidas: raras no dia a dia, não competem
-                    com a marcação de presença. */}
-                <RecordAction onClick={() => setExpandedCard(aberto ? null : e.id)}
-                  type="button"
-                  className="obra-attendance-card__more"
-                  aria-expanded={aberto}>
-                  {aberto ? "Menos opções" : "Mais opções"} <span aria-hidden="true">{aberto ? "▲" : "▼"}</span>
-                </RecordAction>
-                {aberto && (
-                  <div className="obra-attendance-card__details">
-                    <div className="obra-attendance-card__statuses" role="group" aria-label={`Outras situações de ${e.name}`}>{statusChoices.slice(3).map(statusButton)}</div>
-                    {dailyCheckPending&&<ScopeNote title="Jornada, hora extra, observação e função">confirme a equipe de hoje, na Conferência rápida da equipe, para liberar.</ScopeNote>}
-                    <div className="obra-attendance-card__secondary">
-                      <Btn v="secondary" size="sm" full onClick={() => openTimekeeping(e)}><Ic n="calendar" /> Jornada</Btn>
-                      <Btn v="secondary" size="sm" full onClick={() => { if (requireDailyCheck()) return; if (requireUnlocked(e)) return; setOtModal(e.id); setOtHours(String(ot)); }}><Ic n="clock" /> Hora extra</Btn>
-                      <Btn v="secondary" size="sm" full onClick={() => { if (requireDailyCheck()) return; if (requireUnlocked(e)) return; setNoteModal(e.id); setNoteText(note); }}><Ic n="edit" /> Observação</Btn>
-                      <Btn v="secondary" size="sm" full onClick={() => { if (requireDailyCheck()) return; if (requireUnlocked(e)) return; setRoleModal(e.id); setRoleText(roleDoDia || e.role || ""); }}><Ic n="edit" /> Função do dia</Btn>
-                    </div>
-                  </div>
-                )}
-                {podeMovimentarEquipe && <div className="obra-attendance-card__workforce">
-                  <Btn v="secondary" size="sm" full onClick={() => setMovementModal({ emp: e, mode: "transfer" })}>Transferir</Btn>
-                  <RecordMore label={`Mais ações de ${e.name}`}><Btn v="destructive" size="sm" onClick={() => setMovementModal({ emp: e, mode: "dismiss" })}>Desligar</Btn></RecordMore>
-                </div>}
+                {/* Tudo o que é raro no dia a dia fica num menu só, sem competir com a presença. */}
+                <RecordMore label={`Mais ações de ${e.name}`} text="Mais ações" className="record-more--end">
+                  <div className="obra-attendance-card__statuses" role="group" aria-label={`Outras situações de ${e.name}`}>{statusChoices.slice(3).map(statusButton)}</div>
+                  {dailyCheckPending&&<>
+                    <p id={motivoId} className="max-w-64 px-2 text-xs text-muted-foreground">Confirme a equipe de hoje para liberar jornada, hora extra, observação e função do dia.</p>
+                    <Btn v="quiet" size="sm" onClick={()=>{conferenciaRef.current?.scrollIntoView?.({block:"center"});conferenciaRef.current?.focus({preventScroll:true});}}>Ir para a conferência</Btn>
+                  </>}
+                  <Btn {...extra} onClick={() => openTimekeeping(e)}><Ic n="calendar" /> Jornada</Btn>
+                  <Btn {...extra} onClick={() => { if (requireUnlocked(e)) return; setOtModal(e.id); setOtHours(String(ot)); }}><Ic n="clock" /> Hora extra</Btn>
+                  <Btn {...extra} onClick={() => { if (requireUnlocked(e)) return; setNoteModal(e.id); setNoteText(note); }}><Ic n="edit" /> Observação</Btn>
+                  <Btn {...extra} onClick={() => { if (requireUnlocked(e)) return; setRoleModal(e.id); setRoleText(roleDoDia || e.role || ""); }}><Ic n="edit" /> Função do dia</Btn>
+                  {podeMovimentarEquipe && <>
+                    <Btn v="secondary" size="sm" onClick={() => setMovementModal({ emp: e, mode: "transfer" })}>Transferir</Btn>
+                    <Btn v="destructive" size="sm" onClick={() => setMovementModal({ emp: e, mode: "dismiss" })}>Desligar</Btn>
+                  </>}
+                </RecordMore>
               </>
             )}
           </article>
         );
       })}
       </div>
+      <AttendancePayMode data={data} currentUser={currentUser} dispatchCommand={dispatchCommand} showToast={showToast} onTab={onTab}/>
 
       {movementModal && <WorkerMovementModal data={data} showToast={showToast} employee={movementModal.emp} initialMode={movementModal.mode} onClose={() => setMovementModal(null)} dispatchAttendanceCommand={dispatchAttendanceCommand} dispatchCommand={dispatchCommand} />}
       {unlockModal && <UnlockRequestModal currentUser={currentUser} onTab={onTab} data={data} dispatchAttendanceCommand={dispatchAttendanceCommand} showToast={showToast} obraId={unlockModal.obraId} date={unlockModal.date} employee={unlockModal.employee} onClose={() => setUnlockModal(null)} />}
@@ -1148,7 +1176,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
       {noteModal && (
         <Modal title="Observação" onClose={() => setNoteModal(null)}>
           <Inp label="Observação" value={noteText} onChange={setNoteText} multiline />
-          <div style={{ display: "flex", gap: "var(--arcd-space-2)", marginTop: "var(--arcd-space-3)" }}>
+          <div className="mt-3 flex gap-2">
             <Btn v="secondary" onClick={() => setNoteModal(null)} full>Cancelar</Btn>
             <Btn onClick={saveNote} full><Ic n="check" /> Salvar</Btn>
           </div>
@@ -1163,7 +1191,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
             só este dia.
           </p>
           <Inp label="Função nesta data" value={roleText} onChange={setRoleText} placeholder="Ex.: Azulejista" />
-          <div style={{ display: "flex", gap: "var(--arcd-space-2)", marginTop: "var(--arcd-space-3)" }}>
+          <div className="mt-3 flex gap-2">
             <Btn v="secondary" onClick={() => setRoleModal(null)} full>Cancelar</Btn>
             <Btn onClick={saveRole} full><Ic n="check" /> Salvar</Btn>
           </div>
@@ -1173,7 +1201,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
       {otModal && (
         <Modal title="Horas extras" onClose={() => setOtModal(null)}>
           <Inp label="Quantidade de horas" type="number" value={otHours} onChange={setOtHours} />
-          <div style={{ display: "flex", gap: "var(--arcd-space-2)", marginTop: "var(--arcd-space-3)" }}>
+          <div className="mt-3 flex gap-2">
             <Btn v="secondary" onClick={() => setOtModal(null)} full>Cancelar</Btn>
             <Btn v="primary" onClick={saveOT} full><Ic n="check" /> Registrar</Btn>
           </div>
@@ -1196,7 +1224,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
                 </p>
               : <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-danger-text)"}}>{timekeepingPreview?.error}</p>}
           </div>
-          <div style={{display:"flex",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-3)"}}>
+          <div className="mt-3 flex gap-2">
             <Btn v="secondary" onClick={()=>setTimeModal(null)} full>Cancelar</Btn>
             <Btn onClick={saveTimekeeping} full><Ic n="check"/> Salvar jornada</Btn>
           </div>

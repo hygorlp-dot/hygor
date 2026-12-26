@@ -2,6 +2,8 @@
 import { useState } from "react";
 import { PageHeader } from "../../../design-system/patterns/PageHeader.jsx";
 import { EmptyState } from "../../../design-system/patterns/FeedbackState.jsx";
+import { useRecordPage } from "../../../design-system/data/useRecordPage.js";
+import { RecordListPagination } from "../../../design-system/data/RecordListPagination.jsx";
 import { Badge } from "../../../design-system/primitives/Badge.jsx";
 import { confirmar } from "../../../design-system/confirmacao.js";
 import { Tabs as UiTabs, TabsList as UiTabsList, TabsTrigger as UiTabsTrigger } from "../../../components/ui/tabs.jsx";
@@ -36,6 +38,10 @@ export function Obsoletos({ data, update, showToast, onTab, dispatchCommand }) {
   const obras = obrasInativas.filter(o => encontra([o.name, o.address, o.engineer, situacaoObra(o)]));
   const pessoas = equipeInativa.filter(e => encontra([e.name, e.role, e.terminationReason]));
 
+  const paginaObras = useRecordPage("obsoletos", obras, busca.trim(), "obras");
+  const paginaPessoas = useRecordPage("obsoletos", pessoas, busca.trim(), "equipe");
+  const pagina = visao === "obras" ? paginaObras : paginaPessoas;
+
   // Só anuncia o que o servidor confirmou.
   /** @param {string} id @param {() => ReturnType<ArchivedRecordsProps["update"]>} gravar @param {string} sucesso @param {string} falha */
   const executar = async (id, gravar, sucesso, falha) => {
@@ -68,7 +74,6 @@ export function Obsoletos({ data, update, showToast, onTab, dispatchCommand }) {
       title: `Readmitir ${pessoa.name}?`,
       description: "A pessoa volta à equipe ativa. A data e o motivo do desligamento serão apagados do cadastro.",
       confirmLabel: "Readmitir",
-      tone: "danger",
     })) return;
     await executar(pessoa.id, () => dispatchCommand(atual => {
       const vigente = (atual.employees || []).find(item => item.id === pessoa.id);
@@ -101,10 +106,12 @@ export function Obsoletos({ data, update, showToast, onTab, dispatchCommand }) {
             description={visao === "obras" ? "Obras marcadas como concluídas ou pausadas aparecem aqui." : "Funcionários desligados em Equipes aparecem aqui."} />
         : achados === 0 && <EmptyState title="Nenhum resultado para esta pesquisa" action={<Btn v="secondary" onClick={() => setBusca("")}>Limpar pesquisa</Btn>} />}
 
+      {pagina.pageCount > 1 && <RecordListPagination pagination={pagina} label={visao === "obras" ? "obras" : "pessoas"} />}
+
       {/* OBRAS INATIVAS */}
       {visao === "obras" && obras.length > 0 && (
             <div style={{ display: "grid", gridTemplateColumns: cols(1, 1, 2), gap: "var(--arcd-space-2)" }}>
-              {obras.map(o => (
+              {paginaObras.rows.map(o => (
                   <div key={o.id} className="mrc-box mrc-box--padded">
                     <div style={{ display: "flex", justifyContent: "space-between", gap: "var(--arcd-space-2)", alignItems: "flex-start" }}>
                       <div style={{ minWidth: 0 }}>
@@ -129,7 +136,7 @@ export function Obsoletos({ data, update, showToast, onTab, dispatchCommand }) {
       {/* EQUIPE INATIVA */}
       {visao === "equipe" && pessoas.length > 0 && (
             <div className="mrc-box" style={{ overflow: "hidden" }}>
-              {pessoas.map(e => (
+              {paginaPessoas.rows.map(e => (
                 <div key={e.id} style={{ padding: "var(--arcd-space-3)", borderBottom: `var(--arcd-border-width) solid var(--arcd-border-subtle)`,
                      display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--arcd-space-2)" }}>
                   <div style={{ minWidth: 0, flex: 1 }}>

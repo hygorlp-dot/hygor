@@ -79,7 +79,7 @@ function DiarioDaObra({report,diariosDaSemana,obra,dia,onAbrirDiario}) {
     <div className="gav-diario__trilho" aria-hidden="true">
       {Array.from({length:DIARY_GOAL},(_,index)=><span key={index} data-complete={index<diariosDaSemana}/>)}
     </div>
-    <span className="gav-vazio gav-diario__meta">{next?`${diariosDaSemana}/${DIARY_GOAL} · ${remaining===1?'Falta':'Faltam'} ${contar(remaining,'dia','dias')} para o marco de ${next}`:<strong className="gav-diario__conquista"><Ic n="check" s={12}/> Meta conquistada · {contar(diariosDaSemana,'dia','dias')}</strong>}</span>
+    <span className="gav-vazio gav-diario__meta">{next?`${diariosDaSemana?`${diariosDaSemana} de ${DIARY_GOAL} dias`:'Nenhum diário em 7 dias'} · ${remaining===1?'falta':'faltam'} ${remaining} para ${diariosDaSemana?`o marco de ${next}`:'o primeiro marco'}`:<strong className="gav-diario__conquista"><Ic n="check" s={12}/> Meta conquistada · {contar(diariosDaSemana,'dia','dias')}</strong>}</span>
     {status!=='concluido'&&onAbrirDiario&&<Button type="button" size="sm" variant="link" className="gav-diario__acao"
       aria-label={`${acao} de ${obra.nome} em ${dataBr(dia)}`} onClick={()=>onAbrirDiario(obra.id,dia,report?.id)}>{acao}</Button>}
   </div>;
@@ -163,7 +163,7 @@ export default function GestaoAVistaObras({resumo,hoje,onAbrirObra,onAbrirDiario
       {linhas.map(linha=><WorkScoreRow key={linha.id} linha={linha} onAbrirObra={onAbrirObra} onAbrirDiario={onAbrirDiario} acompanhamento={acompanhamento}
         mostrarPonto={mostrarPonto} showDiaries={showDiaries} registro={registro} desafio={desafio} dia={dia} custoStatus={custoStatus}/>)}
     </div>}
-    {todas.length>0&&!linhas.length&&<p className="gav-vazio gav__nada" role="status">{termo?'Nenhuma obra encontrada com os filtros atuais.':`Nenhuma obra em “${SITUACOES[filtro]}”.`}</p>}
+    {todas.length>0&&!linhas.length&&<p className="gav-vazio gav__nada" role="status">{termo?'Nenhuma obra encontrada com os filtros atuais.':`Nenhuma obra em “${SITUACOES[filtro]}”.`} <Button type="button" size="sm" variant="link" onClick={()=>{setFiltro(null);setBusca('');}}>Limpar filtros</Button></p>}
     {acompanhamento&&<details className="gav__legenda"><summary>Como é calculada a situação da obra</summary>
       <p>Crítico por custo mais de {R.criticoDesvio} pontos à frente do avanço ou prazo vencido. Atenção por diferença de {R.atencaoDesvio} a {R.criticoDesvio} pontos, entrega em menos de {R.atencaoDiasEntrega} dias{mostrarPonto?" ou ponto sem registro no último dia útil":""}.{custoStatus!=="ok"?(mostrarPonto?" Sem o custo, a situação considera só prazo e ponto.":" Neste acesso, a situação indica os alertas de prazo."):""}{mostrarPonto?" Faltas registradas aparecem no Ponto e não mudam a classificação.":""}</p>
     </details>}

@@ -94,7 +94,7 @@ function ModalMovimento({ form, setForm, onSave, obras, materiais, data, busy })
 
 // Executar serviço: mostra EXATAMENTE o que vai sair, e se falta saldo,
 // antes de confirmar. Baixa automática sem prévia é como assinar em branco.
-function ModalExecutar({ onClose, onRun, composicoes, obras, obraAtual, materiais, saldos, data, busy }) {
+function ModalExecutar({ onClose, onRun, onCriar, composicoes, obras, obraAtual, materiais, saldos, data, busy }) {
   const { formGrid } = useBreakpoint();
   const [compId, setCompId] = useState(composicoes[0]?.id || "");
   const [obraId, setObraId] = useState(obraAtual);
@@ -118,14 +118,11 @@ function ModalExecutar({ onClose, onRun, composicoes, obras, obraAtual, materiai
   const temFalta = previa.some(p => p.falta);
 
   return (
-    <Modal title="Executei um serviço" onClose={onClose} wide>
+    <Modal title="Baixar materiais de um serviço" onClose={onClose} wide>
       <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
         {composicoes.length === 0 ? (
-          <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)",lineHeight:1.55,padding:"var(--arcd-space-2) 0"}}>
-            Nenhuma composição cadastrada ainda. Abra <strong>Cadastros e análises › Composições</strong> e
-            defina, por exemplo, quanto 1 m de alvenaria consome de tijolo, cimento e areia.
-            Depois é só informar aqui o quanto executou.
-          </p>
+          <EmptyState headingLevel={3} title="Nenhuma composição cadastrada" description="A composição diz quanto cada unidade do serviço consome: por exemplo, tijolo, cimento e areia por m² de alvenaria. Depois, informe aqui só o quanto executou."
+            action={<Button onClick={onCriar}>Criar composição</Button>}/>
         ) : (<>
           <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-3)"}}>
             <Sel label="Serviço *" value={compId} onChange={setCompId}
@@ -250,6 +247,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
   const [busca, setBusca] = useWorkspaceState("est","search","",obraIdFixo);
   const podeAbrirPedido=!!navigate&&podeAcessarAba(currentUser,"cmp");
 
+  const { isMobile } = useBreakpoint();
   const [enviando, enviar] = useEnvioUnico();
   const [matModal, setMatModal] = useState(null);
   const [movModal, setMovModal] = useState(null);
@@ -488,10 +486,9 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
 
   //  Composição
   const salvarComposicao = async (form) => {
-    if (apontarErros(setCompModal, { nome:!form.nome.trim() && "Dê um nome ao serviço." })) return;
     const itens = (form.itens||[]).filter(i => i.materialId && Number(i.coef) > 0)
       .map(i => ({ materialId: i.materialId, coef: Number(i.coef) }));
-    if (!itens.length) { showToast("Adicione ao menos um insumo com coeficiente.", "error"); return; }
+    if (apontarErros(setCompModal, { nome:!form.nome.trim() && "Dê um nome ao serviço.", itens:!itens.length && "Selecione ao menos um insumo e informe o consumo." })) return;
     if (!dispatchCommand) { showToast("Salvar uma composição exige conexão com o servidor.", "error"); return; }
 
     const id = form.id || uid();
@@ -514,7 +511,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
   };
 
   const excluirComposicao = async ({ id, nome }) => {
-    if (!await confirmar({ title:`Excluir a composição ${nome}?`, description:"Ela deixa de aparecer em Executei um serviço. Os movimentos já registrados não mudam.", confirmLabel:"Excluir composição", tone:"danger" })) return;
+    if (!await confirmar({ title:`Excluir a composição ${nome}?`, description:"Ela deixa de aparecer em Baixar materiais de um serviço. Os movimentos já registrados não mudam.", confirmLabel:"Excluir composição", tone:"danger" })) return;
     if(!dispatchCommand){showToast("Excluir uma composição exige conexão com o servidor.","error");return;}
     const result = await enviar(`composicao-${id}`, () => dispatchCommand(atual => ({
       type: STOCK_COMMAND.COMPOSITION_DELETED,
@@ -580,13 +577,19 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
   const termoInsumo = busca.trim().toLowerCase();
   const insumos = materiais.filter(m => `${m.descricao} ${m.codigo || ""}`.toLowerCase().includes(termoInsumo));
   // Entrada é o movimento mais comum (e o único que cria saldo fora de Compras): o formulário abre nela.
+  const novaComposicao = () => setCompModal({id:"",codigo:proximoCodigoArcd(data),nome:"",unidade:"m2",itens:[{materialId:"",coef:""}]});
   const novaEntrada = () => setMovModal({tipo:"entrada",obraId:obraAtual,materialId:"",qtd:"",valorUnit:"",data:today(),descricao:"",etapa:""});
+
+  const acoesSecundarias = <>
+    <Button variant="secondary" onClick={()=>setTransfModal({obraOrigemId:obraAtual,obraDestinoId:"",materialId:"",qtd:"",data:today(),descricao:""})}><ArrowLeftRight size={14} aria-hidden="true"/> Transferir para outra obra</Button>
+    <Button variant="secondary" onClick={()=>setSrvModal(true)}>Baixar materiais de um serviço</Button>
+  </>;
 
   return (
     <div className="stock-workspace" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-box-gap)"}}>
       <PageHeader className="workspace-header" headingLevel={obraIdFixo?2:1} title="Estoque" description="Controle físico dos materiais por obra, com alerta de reposição abaixo do mínimo."
         primaryAction={<Button onClick={novaEntrada}><Plus size={14} aria-hidden="true"/> Registrar movimento</Button>}
-        secondaryActions={<><Button variant="secondary" onClick={()=>setTransfModal({obraOrigemId:obraAtual,obraDestinoId:"",materialId:"",qtd:"",data:today(),descricao:""})}><ArrowLeftRight size={14} aria-hidden="true"/> Transferir para outra obra</Button><Button variant="secondary" onClick={()=>setSrvModal(true)}>Executei um serviço</Button></>}/>
+        secondaryActions={isMobile?<RecordMore label="Mais ações do estoque" text="Mais ações">{acoesSecundarias}</RecordMore>:acoesSecundarias}/>
 
 
       {obraIdFixo&&<ScopeNote title="Obra do estoque">{nomeObra(obraIdFixo)}</ScopeNote>}
@@ -597,7 +600,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
           <div className="mrc-kpi-strip__item"><dt className="mrc-kpi__label">Itens em estoque</dt><dd className="mrc-kpi__value">{linhasObra.filter(l=>l.saldo>0).length}</dd></div>
           {/* Cor só para desvio: zero fica neutro; acima de zero, vermelho com a palavra "repor". */}
           <div className="mrc-kpi-strip__item" data-tone={criticos?"danger":undefined}><dt className="mrc-kpi__label">Abaixo do mínimo</dt><dd className="mrc-kpi__value">{criticos}</dd><dd className="mrc-kpi__detail">{criticos?contar(criticos,"item a repor","itens a repor"):"Nada a repor"}</dd></div>
-          <div className="mrc-kpi-strip__item"><dt className="mrc-kpi__label">Valor na obra</dt><dd className="mrc-kpi__value">{fmt(valorEmObra)}</dd></div>
+          <div className="mrc-kpi-strip__item"><dt className="mrc-kpi__label">Valor na obra</dt><dd className="mrc-kpi__value">{fmt(valorEmObra)}</dd><dd className="mrc-kpi__detail">a preço médio</dd></div>
         </dl>
 
       {/* Reposicao automatica: o minimo deixou de ser cosmetico */}
@@ -660,7 +663,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
             }}>
               <div className="fluid-grid" style={{display:"grid",gridTemplateColumns:"1fr auto",gap:"var(--arcd-space-2)",alignItems:"center"}}>
                 <div style={{minWidth:0}}>
-                  <p className="brk" style={{fontSize:"var(--arcd-type-body)",fontWeight:600,color:"var(--arcd-text-primary)"}}>{m.descricao}</p>
+                  <RecordAction aria-label={`Ver movimentos de ${m.descricao}`} onClick={()=>{setBusca(m.descricao);setAba("movs");}}>{m.descricao}</RecordAction>
                   <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
                     {dadosInsumo(m)}
                   </p>
@@ -673,6 +676,8 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
                   {critico && (
                     <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-danger-text)",marginTop:"var(--arcd-space-half)"}}>Repor</p>
                   )}
+                  {saldo > 0 && <Button size="sm" variant="quiet" aria-label={`Registrar saída de ${m.descricao}`}
+                    onClick={()=>setMovModal({tipo:"consumo",obraId:obraAtual,materialId:m.id,qtd:"",valorUnit:"",data:today(),descricao:"",etapa:""})}>Registrar saída</Button>}
                 </div>
               </div>
             </div>
@@ -746,9 +751,10 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
             A base SINAPI importada traz preços, não o consumo de cada insumo. Por isso estes números vêm da empresa.
           </p>
         </div>
-        <Btn v="secondary" onClick={()=>setCompModal({id:"",codigo:proximoCodigoArcd(data),nome:"",unidade:"m2",itens:[{materialId:"",coef:""}]})}>
-          <Ic n="plus"/> Nova composição
-        </Btn>
+        {(data.composicoes||[]).length
+          ? <Btn v="secondary" onClick={novaComposicao}><Ic n="plus"/> Nova composição</Btn>
+          : <EmptyState headingLevel={obraIdFixo?3:2} title="Nenhuma composição cadastrada" description="Crie a primeira para baixar os materiais de um serviço de uma vez."
+              action={<Button variant="secondary" onClick={novaComposicao}>Nova composição</Button>}/>}
         {(data.composicoes||[]).map(c => (
           <div key={c.id} style={caixa}>
             <div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-2)",alignItems:"flex-start"}}>
@@ -800,7 +806,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
 
           {lista.length===0
             ? <EmptyState headingLevel={obraIdFixo?3:2} title={abcModo==="composicao"?"Nenhum serviço executado ainda":"Nenhum consumo registrado ainda"}
-                description={abcModo==="composicao"?"Use Executei um serviço para baixar os insumos de uma composição. Ela passa a aparecer aqui.":"Registre movimentos do tipo Consumo para ver quais insumos pesam mais nesta obra."}/>
+                description={abcModo==="composicao"?"Use Baixar materiais de um serviço para baixar os insumos de uma composição. Ela passa a aparecer aqui.":"Registre movimentos do tipo Consumo para ver quais insumos pesam mais nesta obra."}/>
             : lista.map(x => (
                 <div key={x.id} style={caixa}>
                   <div className="fluid-grid" style={{display:"grid",gridTemplateColumns:"auto 1fr auto",gap:"var(--arcd-space-2)",alignItems:"center"}}>
@@ -844,7 +850,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
                                        onConfirm={(...a)=>enviar("chegada",()=>confirmarChegada(...a))} busy={enviando==="chegada"} nomeObra={nomeObra} material={matPorId(chegadaModal.materialId)}/>}
       {compModal  && <ModalComposicao  form={compModal} setForm={setCompModal} onSave={f=>enviar("composicao",()=>salvarComposicao(f))} busy={enviando==="composicao"}
                                        materiais={materiais} unidades={data.unidades||[]}/>}
-      {srvModal   && <ModalExecutar    onClose={()=>setSrvModal(false)} onRun={(...a)=>enviar("servico",()=>executarServico(...a))} busy={enviando==="servico"}
+      {srvModal   && <ModalExecutar    onClose={()=>setSrvModal(false)} onCriar={()=>{setSrvModal(false);novaComposicao();}} onRun={(...a)=>enviar("servico",()=>executarServico(...a))} busy={enviando==="servico"}
                                        composicoes={data.composicoes||[]} obras={obras}
                                        obraAtual={obraAtual} materiais={materiais} saldos={saldos} data={data}/>}
     </div>

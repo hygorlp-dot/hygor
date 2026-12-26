@@ -155,7 +155,7 @@
 }
 
 /* Patrimônio da empresa: tabela alinhada com uma ação direta e menu. */
-.patrimonio-lista { background: var(--arcd-surface-card); border-radius: var(--arcd-box-radius); padding: var(--arcd-space-2) var(--arcd-space-5) var(--arcd-space-1); }
+.patrimonio-lista { border: var(--arcd-border-width) solid var(--arcd-border-default); background: var(--arcd-surface-card); border-radius: var(--arcd-box-radius); padding: var(--arcd-space-2) var(--arcd-space-5) var(--arcd-space-1); }
 .patrimonio-lista__nota { margin: var(--arcd-space-2) 0 var(--arcd-space-1); font-size: .8125rem; color: var(--arcd-text-secondary); }
 
 .patrimonio-lista__cabecalho,

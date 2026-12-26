@@ -6,6 +6,7 @@ import {Select} from "../../design-system/primitives/Select.jsx";
 import {PageHeader} from "../../design-system/patterns/PageHeader.jsx";
 import {EmptyState} from "../../design-system/patterns/FeedbackState.jsx";
 import {TaskDisclosure} from "../../design-system/patterns/TaskDisclosure.jsx";
+import {RecordMore} from "../../design-system/primitives/RecordMore.jsx";
 import {contar} from "../../design-system/copy.js";
 import {pedirMotivo} from "../../design-system/confirmacao.js";
 import {podeAcessarAba} from "../../domains/administracao/abas-acesso.js";
@@ -29,6 +30,7 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
   const [selected,setSelected]=useState(()=>workContextObraId() || enabled[0]?.id || "");
   const [form,setForm]=useState(null);
   const [pending,setPending]=useState(false);
+  const [mes,setMes]=useState("");
   useSyncedWorkObra(selected,setSelected,{allowedIds:works.map(work=>work.id),fixed:form?selected:""});
   const obra=enabled.find(work=>work.id===selected);
   const cash=useMemo(()=>calculateWorkCash(data,selected),[data.caixaObra,selected]);
@@ -39,6 +41,8 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
   const opening=intent?.tabId==="caixa" && intent.action==="review-work-cash" ? intent.record?.movementId : null;
   const focused=cash.movimentos.find(item=>item.id===opening);
   const rows=focused ? [focused,...cash.movimentos.filter(item=>item.id!==focused.id)] : cash.movimentos;
+  const meses=[...new Set(rows.map(item=>String(item.data||"").slice(0,7)))].filter(Boolean).sort().reverse();
+  const doMes=meses.includes(mes) ? rows.filter(item=>item===focused||String(item.data||"").startsWith(mes)) : rows;
   const amount=toCents(form?.valor);
   const nextBalance=cash.saldo+(form?.tipo==="aporte"?amount:-amount)/100;
   const canSave=amount>0 && isFinancialDate(form?.data) && (form.tipo==="aporte" || toCents(nextBalance)>=0);
@@ -106,9 +110,12 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
           <header className="work-cash__row"><h2>Extrato do caixa</h2>
             {rows.length>0&&<Button variant="quiet" onClick={()=>onReport(obra,cash)}>PDF do extrato</Button>}
           </header>
+          {meses.length>1&&<div className="work-cash__movement"><Select label="Mês do extrato" value={meses.includes(mes)?mes:""} onChange={event=>setMes(event.target.value)}>
+            <option value="">Todos os meses</option>{meses.map(item=><option key={item} value={item}>{item.split("-").reverse().join("/")}</option>)}
+          </Select></div>}
           {opening&&!focused&&<p role="status">O movimento de origem não está disponível neste caixa.</p>}
           {!rows.length&&<EmptyState inset title="Nenhum movimento no caixa" description="Para recursos que passaram pelo banco, comece na Conciliação. A transferência aparece aqui com o vínculo bancário."/>}
-          {rows.map(movement=>{
+          {doMes.map(movement=>{
             const transaction=(data.transacoes||[]).find(item=>movement.transacaoId && item.id===movement.transacaoId && active(item));
             const bankId=transaction?.id;
             const documents=entryEvidenceDocuments({record:movement,documents:transaction?.documentos});
@@ -119,6 +126,7 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
               <div className="work-cash__row">
                 <div><h3>{movement.descricao || nature}</h3><p>{nature} · {financialDateLabel(date)}</p></div>
                 <div className="work-cash__amount"><strong>{movement.tipo==="aporte"?"+":"−"} {fmt(movement.valor)}</strong><p>Saldo após {fmt(movement.saldoAcumulado)}</p></div>
+                {canManage&&!linked&&!movement.transacaoId&&<RecordMore className="record-more--end" label={`Mais ações de ${movement.descricao||nature}`}><Button variant="destructive" disabled={pending} onClick={()=>cancel(movement)}>Cancelar lançamento</Button></RecordMore>}
               </div>
               <TaskDisclosure key={movement.id+String(movement.id===opening)} defaultOpen={movement.id===opening} summary="Origem, comprovante e DRE">
                 <p>{bankId?"Movimento do extrato bancário vinculado.":movement.transacaoId?"Movimento bancário indisponível neste recorte.":linked?"Movimento gerado por um registro financeiro vinculado.":"Lançamento registrado diretamente no caixa."}</p>
@@ -134,7 +142,6 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
                   })}>Ver na Conciliação</Button>}
                   {navigate&&scoped&&podeAcessarAba(currentUser,"dre")&&isFinancialDate(date)&&<Button variant="quiet"
                     onClick={()=>navigate("dre",{obraId:obra.id,year:Number(date.slice(0,4)),month:Number(date.slice(5,7))-1})}>Ver DRE por obra</Button>}
-                  {canManage&&!linked&&!movement.transacaoId&&<Button variant="quiet" disabled={pending} onClick={()=>cancel(movement)}>Cancelar lançamento</Button>}
                 </div>
               </TaskDisclosure>
             </article>;
@@ -152,10 +159,10 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
         {form.tipo==="despesa"&&<Select label="Categoria" value={form.categoria} onChange={event=>setField("categoria",event.target.value)}
           options={categories.map(item=>({value:item.v,label:item.l}))}/>}
         <Input label="Descrição" value={form.descricao} onChange={event=>setField("descricao",event.target.value)}/>
-        <Input label="Valor (R$)" type="number" inputMode="decimal" required min=".01" step=".01"
+        <Input label="Valor (R$)" type="number" inputMode="decimal" required min=".01" step=".01" error={amount>0&&form.tipo!=="aporte"&&toCents(nextBalance)<0?"A despesa supera o saldo do caixa.":undefined}
           value={form.valor} onChange={event=>setField("valor",event.target.value)}/>
         <Input label="Referência da nota ou comprovante" value={form.comprovante} onChange={event=>setField("comprovante",event.target.value)}/>
-        {amount>0&&<p role="status">Saldo após o lançamento <strong>{fmt(nextBalance)}</strong>{toCents(nextBalance)<0&&". A despesa supera o saldo disponível."}</p>}
+        {amount>0&&<p role="status">Saldo após o lançamento <strong>{fmt(nextBalance)}</strong></p>}
         <p>{form.tipo==="aporte"?"Se o valor veio do banco, registre o vínculo pela Conciliação.":"Se a despesa já veio de Compras ou da Conciliação, consulte o registro de origem antes de lançar."}</p>
         <div className="work-cash__actions">
           <Button variant="quiet" disabled={pending} onClick={()=>setForm(null)}>Cancelar</Button>

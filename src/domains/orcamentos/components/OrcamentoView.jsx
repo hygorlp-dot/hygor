@@ -526,7 +526,6 @@ export default function Orcamento({ data, update, showToast, obraIdFixo="", curr
   const [buscaDebounced, setBuscaDebounced] = useState("");
   const [etapaAlvo, setEtapaAlvo] = useState("");
   const [novoModal, setNovoModal] = useState(false);
-  const [ajudaModal, setAjudaModal] = useState(false);
   // Confirmação de exclusão (orçamento/etapa) via ConfirmDialog do design
   // system, em vez de window.confirm nativo - consistente com o resto da
   // interface e permite descrever o impacto real da exclusão.
@@ -3629,10 +3628,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
           title="Orçamentos"
           description="Planilha orçamentária com BDI e exportação."
           primaryAction={vazio?undefined:novoOrcamento}
-          secondaryActions={<>
-            <Btn v="ghost" title="Como funciona esta tela" ariaLabel="Guia do orçamento" onClick={()=>setAjudaModal(true)}><Ic n="info"/> Guia do orçamento</Btn>
-            {!vazio&&copiarDeObra}
-          </>}
+          secondaryActions={!vazio&&copiarDeObra}
         />
 
         {undoOrc && (
@@ -3640,30 +3636,6 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
             <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)"}}>Orçamento "{undoOrc.orc?.nome}" removido.</p>
             <Btn size="sm" v="ghost" onClick={desfazerDelOrc}><Ic n="refresh" s={13}/> Desfazer</Btn>
           </div>
-        )}
-
-        {ajudaModal && (
-          <Modal title="Como funciona o Orçamento" onClose={()=>setAjudaModal(false)} wide>
-            <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)",fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",lineHeight:"var(--arcd-line-height-normal)"}}>
-              <div>
-                <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",marginBottom:"var(--arcd-space-half)"}}>Bases de preços</p>
-                <p>Vincule uma base <b>SINAPI</b> ou <b>ORSE</b> (ou as duas) ao orçamento para pesquisar composições e insumos por código ou descrição. Sem base vinculada, só é possível lançar itens avulsos ou favoritos já salvos.</p>
-              </div>
-              <div>
-                <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",marginBottom:"var(--arcd-space-half)"}}>BDI</p>
-                <p>O selo colorido ao lado do BDI mostra se o percentual está dentro da faixa auditável do TCU (Acórdão 2622/2013) para o tipo de obra escolhido. Fora da faixa não bloqueia o orçamento, mas fica sinalizado para justificar em auditoria.</p>
-              </div>
-              <div>
-                <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",marginBottom:"var(--arcd-space-half)"}}>Versão e baseline</p>
-                <p>Um orçamento <b>aprovado</b> fica bloqueado para edição - crie uma <b>revisão</b> para alterar valores depois disso. A <b>baseline</b> é a versão que planejamento, medições e comparativos usam como referência da obra; sem baseline definida, essas telas não têm o que comparar.</p>
-              </div>
-              <div>
-                <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",marginBottom:"var(--arcd-space-half)"}}>Copiar de outra obra</p>
-                <p>Traz a estrutura de etapas, itens e (se existir) o cronograma de um orçamento de outra obra. Você escolhe se as quantidades vêm repetidas (útil para obras quase idênticas) ou zeradas (a estrutura e o preço de referência vêm, você lança a medida real desta obra). As datas do cronograma copiado são deslocadas para começar hoje.</p>
-              </div>
-              <Btn v="ghost" onClick={()=>setAjudaModal(false)} full>Fechar</Btn>
-            </div>
-          </Modal>
         )}
 
         {obraIdFixo&&!getActiveBudgetBaseline(data,obraIdFixo,"controle").budget&&orcamentos.length>0&&(
@@ -3684,7 +3656,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
           const ehBaseline=(data.budgetBaselines||[]).some(b=>b.ativo!==false&&b.tipo==="controle"&&b.budgetId===o.id);
           const bloqueado=budgetIsImmutable(o);
           return (
-            <div key={o.id} style={{background:"var(--arcd-surface-page)",border:"1.5px solid var(--arcd-border-default)",borderLeft:"var(--arcd-border-width) solid var(--arcd-border-strong)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3)",boxShadow:`0 1px 4px ${C.shadow}`}}>
+            <div key={o.id} style={{background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-3)"}}>
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)"}}>
                 <div style={{flex:1,minWidth:0}}>
                   <p style={{fontSize:"var(--arcd-type-card-title)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)"}}>{o.nome}</p>

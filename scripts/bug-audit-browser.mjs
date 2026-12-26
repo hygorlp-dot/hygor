@@ -117,7 +117,7 @@ try {
     });
     const page=await context.newPage();page.setDefaultTimeout(12000);
     await login(page);
-    await openScreen(page,'Equipe nas Obras');
+    await openScreen(page,'Equipe nas obras');
     await expect(page.locator('.equipe-obras__erro')).toContainText('resposta inválida');
     malformed=false;
     await page.getByRole('button',{name:'Tentar novamente',exact:true}).click();

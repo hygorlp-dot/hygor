@@ -149,7 +149,7 @@ describe("Devolução atrasada, vazios e legenda (25/12/2026)", () => {
 
   it("a legenda traz só as siglas do mês e some sem equipamento", () => {
     const itens = [...render({ contexto: "financeiro" }).querySelectorAll(".equipment-calendar-legend li")].map(li => norm(li.textContent));
-    expect(itens).toEqual(["LLocação", "—Livre"]);
+    expect(itens).toEqual(["LLocação", "—Livre", "Com várias unidades: L2 = 2 locadas; o número abaixo = unidades livres na frota"]);
     const vazia = render({ contexto: "financeiro", data: { ...data(), equipamentos: [], locacoesEquip: [] } });
     expect(vazia.querySelector(".equipment-calendar-legend")).toBeNull();
     expect(vazia.textContent).toContain("Nenhum equipamento cadastrado");
@@ -168,5 +168,41 @@ describe("Devolução atrasada, vazios e legenda (25/12/2026)", () => {
     expect(root.querySelectorAll(".equipment-fleet-card")).toHaveLength(0);
     clicar(root, "Limpar filtros");
     expect(root.querySelectorAll(".equipment-fleet-card")).toHaveLength(1);
+  });
+});
+
+describe("Erros no campo e devolução pelo cartão", () => {
+  const clicar = (alvo, texto) => act(() => [...alvo.querySelectorAll("button")].filter(botao => norm(botao.textContent) === texto).at(-1).click());
+  const aberto = () => document.querySelector('[role="dialog"]');
+
+  it("locação incompleta marca cada campo que falta e não envia comando", async () => {
+    const dispatchCommand = vi.fn(), showToast = vi.fn();
+    const root = render({ contexto: "financeiro", dispatchCommand, showToast });
+    clicar(root, "Nova locação");
+    clicar(aberto(), "Salvar locação");
+    expect(aberto().querySelectorAll('[aria-invalid="true"]')).toHaveLength(2);
+    expect(norm(aberto().textContent)).toMatch(/Selecione o equipamento\..*Selecione a obra ou o cliente\./);
+    expect(dispatchCommand).not.toHaveBeenCalled();
+    expect(showToast).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(document.activeElement).toBe(aberto().querySelector('[aria-invalid="true"]')));
+  });
+
+  const atrasada = extra => { const base = data(); Object.assign(base.locacoesEquip[0], { quantidade: 2, plannedEndDate: "2026-12-20" }, extra); return base; };
+
+  it("com atraso e retirada solicitada, o cartão abre o checklist de devolução", () => {
+    const root = render({ contexto: "engenharia", data: atrasada({ lifecycleState: "pickup_requested" }) });
+    const card = root.querySelector(".equipment-fleet-card");
+    expect(norm(card.textContent)).toMatch(/R\$ 100,00 por dia/);
+    expect(norm(card.textContent)).toMatch(/Sem unidade livre hoje/);
+    clicar(card, "Registrar devolução");
+    expect(norm(aberto().textContent)).toMatch(/Devolução · Betoneira QA/);
+  });
+
+  it("fora da etapa de devolução, ou sem permissão, o cartão leva à locação", () => {
+    for (const props of [{ data: atrasada() }, { data: atrasada({ lifecycleState: "pickup_requested" }), currentUser: { id: "u", role: "visualizador" } }]) {
+      const card = render({ contexto: "engenharia", ...props }).querySelector(".equipment-fleet-card");
+      expect(norm(card.textContent)).toMatch(/Ver locação/);
+      expect(norm(card.textContent)).not.toMatch(/Registrar devolução/);
+    }
   });
 });

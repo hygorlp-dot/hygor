@@ -60,6 +60,8 @@ it('busca por nome sem acento e mantém o filtro de situação', async () => {
   await act(async () => placar('Crítico').click());
   expect(nomes()).toEqual([]);
   expect(container.textContent).toContain('Nenhuma obra encontrada com os filtros atuais.');
+  await act(async () => [...container.querySelectorAll('button')].find(b=>b.textContent==='Limpar filtros').click());
+  expect(nomes()).toHaveLength(2);
 });
 
 it("abre a obra pelo nome", async () => {
@@ -117,7 +119,7 @@ it("troca o ponto e o diário por obra sem mudar o progresso do desafio", async 
   await act(async () => [...container.querySelectorAll('.gav-periodo button')].find(el => el.textContent==='Ontem').click());
   expect(first.querySelector('.gav-ponto').textContent).toBe('0 presenças1 falta');
   expect(first.querySelector('.gav-diario').textContent).toContain('Sem diário');
-  expect(first.querySelector('.gav-diario').textContent).toContain('1/5 · Faltam 2 dias para o marco de 3');
+  expect(first.querySelector('.gav-diario').textContent).toContain('1 de 5 dias · faltam 2 para o marco de 3');
   await act(async ()=>first.querySelector('.gav-diario button').click());
   expect(abrirDiario).toHaveBeenLastCalledWith('o1','2026-10-29',undefined);
 });

@@ -31,6 +31,7 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
   const [pagina,setPagina]=useState(0);
   const [agora,setAgora]=useState(()=>new Date());
   const [telaCheia,setTelaCheia]=useState(false);
+  const [falhaTela,setFalhaTela]=useState(false);
   const [cicloImagem,setCicloImagem]=useState(0);
   const [rotacaoPausada,setRotacaoPausada]=useState(()=>Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches));
   const telaCheiaLabel=telaCheia?"Sair da tela cheia":"Abrir em tela cheia";
@@ -74,7 +75,7 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
       .filter(f=>f.url).slice(0,16);
     const imagens=[...(obra.capaUrl?[{url:obra.capaUrl,tipo:"capa",legenda:"Imagem da obra",data:"",codigo:""}]:[]),...fotosRdo]
       .filter((foto,indice,lista)=>lista.findIndex(x=>x.url===foto.url)===indice);
-    return {obra,progresso,planejado,temPlanejamento:planejado!==null,desvioFisico:planejado===null?null:progresso-planejado,equipe:equipe.length,diarioHoje:!!diarioHoje,atrasadas:atrasadas.length,pendencias:pendencias.length,criticas,qualidade:qualidade.length,compras:compras.length,necessidades,prazo,severidade,imagens,situacao,situacaoRotulo:situacao?SITUACOES[situacao]:"",motivo:linhaPlacar?.motivo||""};
+    return {obra,pausada:!emOperacao(obra),progresso,planejado,temPlanejamento:planejado!==null,desvioFisico:planejado===null?null:progresso-planejado,equipe:equipe.length,diarioHoje:!!diarioHoje,atrasadas:atrasadas.length,pendencias:pendencias.length,criticas,qualidade:qualidade.length,compras:compras.length,necessidades,prazo,severidade,imagens,situacao,situacaoRotulo:situacao?SITUACOES[situacao]:"",motivo:linhaPlacar?.motivo||""};
   }).sort((a,b)=>b.severidade-a.severidade||b.pendencias-a.pendencias||String(a.obra.name||"").localeCompare(String(b.obra.name||""))),[obras,data.planos,data.employees,data.rdos,data.conferencias,data.qualidadeRegistros,data.solicitacoesCompra,dia,situacaoPorObra]);
   const porPagina=isDesktop?4:2,totalPaginas=Math.max(1,Math.ceil(linhas.length/porPagina));
   const visiveis=linhas.slice(pagina*porPagina,pagina*porPagina+porPagina);
@@ -108,7 +109,7 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
   },[visaoAtual,temRotacao,totalPaginas]);
   useEffect(()=>{if(!onAtualizar)return undefined;const t=window.setInterval(()=>onAtualizar(),90000);return()=>window.clearInterval(t);},[onAtualizar]);
   useEffect(()=>{const fn=()=>setTelaCheia(document.fullscreenElement===raizRef.current);document.addEventListener("fullscreenchange",fn);return()=>document.removeEventListener("fullscreenchange",fn);},[]);
-  const alternarTelaCheia=async()=>{if(document.fullscreenElement)await document.exitFullscreen?.();else await raizRef.current?.requestFullscreen?.();};
+  const alternarTelaCheia=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await raizRef.current.requestFullscreen();setFalhaTela(false);}catch{setFalhaTela(true);}};
 
   const resumo=[
     {rotulo:"Obras em operação",valor:emOperacaoTotal,detalhe:pausadasTotal?`carteira ativa · ${contar(pausadasTotal,"pausada fora da conta","pausadas fora da conta")}`:"carteira ativa"},
@@ -119,14 +120,15 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
 
   return <div ref={raizRef} className="anim arcd-tv" data-fullscreen={telaCheia||undefined} style={{background:`radial-gradient(circle at 78% 8%,${tvMix("--mrc-gold",13)},transparent 26%),linear-gradient(142deg,var(--arcd-tv-canvas),var(--arcd-tv-panel) 62%,var(--arcd-tv-canvas))`,color:tvColors.surface}}>
     <header className="arcd-tv-header">
-      <div><h1>{visao==="equipe"&&podeVerEquipe?"Equipe nas Obras":"Panorama executivo das obras"}</h1><p className="arcd-tv-subtitle">{visao==="equipe"&&podeVerEquipe?"Equipe por obra e registros recebidos do ponto":"Avanço, campo, qualidade, compras e prazos de cada obra, com os mesmos números do Dashboard"}</p></div>
+      <div><h1>{visao==="equipe"&&podeVerEquipe?"Equipe nas obras":"Panorama executivo das obras"}</h1><p className="arcd-tv-subtitle">{visao==="equipe"&&podeVerEquipe?"Equipe por obra e registros recebidos do ponto":"Avanço, campo, qualidade, compras e prazos de cada obra, com os mesmos números do Dashboard"}</p></div>
       <div className="arcd-tv-clock"><div><p className="arcd-tv-clock__time">{agora.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</p><p className="arcd-tv-clock__date">{agora.toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"short"})}</p></div><Btn v="secondary" size="sm" onClick={alternarTelaCheia} ariaLabel={telaCheiaLabel}>{telaCheia?<Minimize size={16} aria-hidden="true"/>:<Maximize size={16} aria-hidden="true"/>} {telaCheia?"Sair da tela cheia":"Tela cheia"}</Btn></div>
     </header>
 
-    <Tabs className="arcd-tv-content" value={visaoAtual} onValueChange={setVisao}><TabsList className="arcd-tv-visoes" aria-label="Visão do Modo TV"><TabsTrigger value="panorama">Panorama executivo</TabsTrigger>{podeVerEquipe&&<TabsTrigger value="equipe">Equipe nas Obras</TabsTrigger>}</TabsList>
+    <Tabs className="arcd-tv-content" value={visaoAtual} onValueChange={setVisao}><TabsList className="arcd-tv-visoes" aria-label="Visão do Modo TV"><TabsTrigger value="panorama">Panorama executivo</TabsTrigger>{podeVerEquipe&&<TabsTrigger value="equipe">Equipe nas obras</TabsTrigger>}</TabsList>
     <TabsContent value="panorama" className="arcd-tv-panel-content" hidden={visaoAtual!=="panorama"}>
     {temRotacao&&<div className="arcd-tv-pagination" role="group" aria-label="Navegação do panorama">
       <Btn v="secondary" size="sm" onClick={()=>setRotacaoPausada(value=>!value)}>{rotacaoPausada?"Retomar rotação":"Pausar rotação"}</Btn>
+      {isDesktop&&<span>Espaço pausa{totalPaginas>1&&" · setas trocam a página"}</span>}
       {totalPaginas>1&&<>
         <Btn v="secondary" size="sm" iconOnly ariaLabel="Página anterior" onClick={()=>setPagina(p=>(p-1+totalPaginas)%totalPaginas)}><Ic n="chevL"/></Btn>
         <span>Página {Math.min(pagina+1,totalPaginas)} de {totalPaginas}</span>
@@ -141,7 +143,7 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
     </section>
 
     <footer className="arcd-tv-footer">
-      <span role="status" data-tone={minutosParado>=5?"warning":undefined}>{minutosParado>=5&&`Sem atualizar há ${contar(minutosParado,"minuto","minutos")}: confira a internet desta tela. `}</span>
+      <span role="status" data-tone={minutosParado>=5?"warning":undefined}>{minutosParado>=5&&`Sem atualizar há ${contar(minutosParado,"minuto","minutos")}: confira a internet desta tela. `}{falhaTela&&"Este navegador não abriu a tela cheia; tente a tecla F11. "}</span>
       Última sincronização · {ultimaSync?ultimaSync.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"aguardando"}. Atenção e Crítico seguem o Placar das obras; planejado × executado é a média das obras com cronograma.
     </footer>
     </TabsContent>

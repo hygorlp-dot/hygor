@@ -27,7 +27,10 @@ for(const tab of ['ponto_geral','ponto','folha'])test(`${tab}: grupos, período 
  await expect(main.getByText('Engenheiro da obra no administrativo',{exact:true}).first()).toBeVisible();
  await expect(main.getByText('Operador exclusivo de obra',{exact:true})).toHaveCount(0);
  if(tab==='folha')await expect(main.getByRole('button',{name:'Fechar quinzena',exact:true})).toBeDisabled();
- if(tab==='ponto_geral')await expect(main.getByRole('button',{name:'Finalizar e arquivar quinzena',exact:true})).toBeDisabled();
+ if(tab==='ponto_geral'){
+  const mais=main.getByLabel('Mais ações da gestão do ponto',{exact:true});await mais.click();
+  await expect(main.getByRole('button',{name:'Finalizar e arquivar quinzena',exact:true})).toBeDisabled();await mais.click();
+ }
  await page.getByRole('button',{name:'Ajuda',exact:true}).click();
  await expect(page.locator('.app-help-article')).toContainText('Administrativo');await page.getByRole('button',{name:'Fechar ajuda',exact:true}).click();
  await page.screenshot({path:info.outputPath('administrativo.png'),animations:'disabled'});

@@ -76,3 +76,10 @@ it('Ver dados abre a própria obra, a busca aceita situação e o vazio explica'
   await montar({data:{obras:[],employees:[]}});
   expect(container.textContent).toContain('Nenhuma obra no arquivo');
 });
+
+it('lista longa é dividida em páginas',async()=>{
+  await montar({data:{obras:Array.from({length:15},(_,i)=>({id:`o${i}`,name:`Obra ${i}`,status:'done'})),employees:[]}});
+  expect(botao('Reativar')).toHaveLength(12);
+  await clicar(botao('Próxima')[0]);
+  expect(botao('Reativar')).toHaveLength(3);
+});

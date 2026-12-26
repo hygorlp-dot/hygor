@@ -58,7 +58,7 @@ test('editor dentro da pendência devolve o foco e não fecha o cadastro ao canc
 });
 
 test('cálculo reaberto do histórico também exige confirmação antes de limpar',async({page})=>{
- const app=await enter(page,{screen:'resc'});await page.getByRole('button',{name:/Ver histórico de rescisões/}).click();await page.getByRole('button',{name:'Reabrir',exact:true}).click();await expect(page.getByLabel('Nome completo *',{exact:true})).toHaveValue('Rescisão histórica');await page.getByRole('button',{name:'Limpar cálculo',exact:true}).click();const prompt=page.getByRole('dialog',{name:'Limpar cálculo?',exact:true});await expect(prompt).toBeVisible();await prompt.getByRole('button',{name:'Limpar cálculo',exact:true}).click();await expect(page.getByLabel('Nome completo *',{exact:true})).toHaveValue('');expect(app.commands).toEqual([]);app.check();
+ const app=await enter(page,{screen:'resc'});if(page.viewportSize().width<768)await page.getByRole('combobox',{name:'Visão da rescisão'}).selectOption('historico');else await page.getByRole('button',{name:/^Histórico/}).click();await page.getByRole('button',{name:'Reabrir',exact:true}).click();await expect(page.getByLabel('Nome completo *',{exact:true})).toHaveValue('Rescisão histórica');await page.getByRole('button',{name:'Limpar cálculo',exact:true}).click();const prompt=page.getByRole('dialog',{name:'Limpar cálculo?',exact:true});await expect(prompt).toBeVisible();await prompt.getByRole('button',{name:'Limpar cálculo',exact:true}).click();await expect(page.getByLabel('Nome completo *',{exact:true})).toHaveValue('');expect(app.commands).toEqual([]);app.check();
 });
 
 

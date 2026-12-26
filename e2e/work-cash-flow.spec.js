@@ -84,7 +84,7 @@ for(const [width,theme] of [[390,"marcell"],[390,"noite"],[1440,"marcell"],[1440
     expect(dre).toMatchObject({revenueCents:0,costCents:25000});
     expect(dre.events).toHaveLength(1);
     await expense.getByRole("button",{name:"Ver DRE por obra"}).click();
-    await expect(page.getByRole("heading",{name:"DRE por Obra",exact:true})).toBeVisible();
+    await expect(page.getByRole("heading",{name:"DRE por obra",exact:true})).toBeVisible();
     await expect(page.getByText(/Obra Obra QA · Novembro 2026/)).toBeVisible();
     await expect(page.getByRole("button",{name:/Total de custos.*250,00/})).toBeVisible();
     expect(writes).toEqual(["CONFIRM_TRANSFER","MOVIMENTO_CAIXA_OBRA_CRIADO"]);

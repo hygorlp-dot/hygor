@@ -40,8 +40,8 @@ it('abre na conversa, com as tarefas depois, um vazio só e o atalho para cadast
 });
 
 const engenheiro={id:'e1',nome:'Bia',role:'engenheiro'};
-const abrir=(data={},navigate=vi.fn())=>act(async()=>root.render(<WorkflowContext.Provider value={{navigate,intent:null,scopes:{},rememberScope:null,views:null,returnTo:null,goBack:null}}>
-  <Comunicacao data={{usuarios:[admin,engenheiro],obras:[],conferencias:[],...data}} currentUser={admin} showToast={vi.fn()}/></WorkflowContext.Provider>));
+const abrir=(data={},navigate=vi.fn(),showToast=vi.fn())=>act(async()=>root.render(<WorkflowContext.Provider value={{navigate,intent:null,scopes:{},rememberScope:null,views:null,returnTo:null,goBack:null}}>
+  <Comunicacao data={{usuarios:[admin,engenheiro],obras:[],conferencias:[],...data}} currentUser={admin} showToast={showToast}/></WorkflowContext.Provider>));
 
 it('engenheiro sem obra não aparece em dia, e a pendência leva à tela dela',async()=>{
   const navigate=vi.fn();
@@ -51,7 +51,7 @@ it('engenheiro sem obra não aparece em dia, e a pendência leva à tela dela',a
   await abrir({obras:[{id:'o1',name:'Obra',engineerId:'e1',status:'active'}]},navigate);
   expect(container.textContent).not.toContain('Sem obra vinculada');
   await act(async()=>botao('Diário de obra: abrir pendência').click());
-  expect(navigate).toHaveBeenCalledWith('rdo',{});
+  expect(navigate).toHaveBeenCalledWith('rdo',{obraId:'o1'});
 });
 
 it('ranking avisa quando os ajustes não carregam e tenta de novo',async()=>{
@@ -65,7 +65,8 @@ it('ranking avisa quando os ajustes não carregam e tenta de novo',async()=>{
 
 it('remover ajuste diz pessoa, pontos e motivo, e só remove depois do sim',async()=>{
   api.listarAjustesRanking.mockResolvedValue({ok:true,ajustes:[{id:'j1',userId:'e1',pontos:-5,motivo:'Atraso no diário'}]});
-  await abrir();
+  const showToast=vi.fn();
+  await abrir({},undefined,showToast);
   await act(async()=>botao('Ranking').click());
   const remover=()=>act(async()=>container.querySelector('[aria-label="Remover ajuste de Bia"]').click());
   confirmar.mockResolvedValueOnce(false);await remover();
@@ -73,6 +74,7 @@ it('remover ajuste diz pessoa, pontos e motivo, e só remove depois do sim',asyn
   expect(api.removerAjusteRanking).not.toHaveBeenCalled();
   confirmar.mockResolvedValueOnce(true);await remover();
   expect(api.removerAjusteRanking).toHaveBeenCalledWith('j1');
+  expect(showToast).toHaveBeenCalledWith('Ajuste removido.');
   api.listarAjustesRanking.mockResolvedValue({ok:true,ajustes:[]});
 });
 
@@ -83,8 +85,13 @@ it('Salvar ajuste não grava duas vezes no clique duplo',async()=>{
   await act(async()=>[...container.querySelectorAll('button')].find(b=>b.textContent.includes('Ajustar')).click());
   const dialogo=document.querySelector('[role="dialog"]');
   const preencher=(campo,valor)=>act(async()=>{Object.getOwnPropertyDescriptor(Object.getPrototypeOf(campo),'value').set.call(campo,valor);campo.dispatchEvent(new Event('input',{bubbles:true}));});
-  await preencher(dialogo.querySelector('input'),'10');await preencher(dialogo.querySelector('textarea'),'Entregou no prazo');
   const salvar=[...dialogo.querySelectorAll('button')].find(b=>b.textContent.includes('Salvar ajuste'));
+  // Em branco, o erro aparece nos campos e o foco vai para o primeiro.
+  await act(async()=>salvar.click());
+  expect(dialogo.querySelector('input').getAttribute('aria-invalid')).toBe('true');
+  expect(dialogo.textContent).toContain('Justifique o ajuste.');
+  expect(document.activeElement).toBe(dialogo.querySelector('input'));
+  await preencher(dialogo.querySelector('input'),'10');await preencher(dialogo.querySelector('textarea'),'Entregou no prazo');
   await act(async()=>{salvar.click();salvar.click();});
   expect(api.adicionarAjusteRanking).toHaveBeenCalledTimes(1);
   expect(salvar.textContent).toContain('Salvando…');

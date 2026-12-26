@@ -365,7 +365,7 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         await page.getByRole("button",{name:"Contratos",exact:true}).click();
         await expect(page.getByRole("heading",{name:"Contratos",exact:true})).toBeVisible();
         await expect(page.getByRole("button",{name:"Novo contrato",exact:true})).toBeEnabled();
-        await expect(page.getByRole("alert").filter({hasText:"Emissão de PDF/DOCX indisponível"})).toBeVisible();
+        await expect(page.getByText("Emissão de documentos indisponível",{exact:true})).toBeVisible();
         await page.getByRole("button",{name:"Clientes",exact:true}).click();
         await expect(page.getByText("Qualificação completa para propostas, contratos e documentos")).toBeVisible();
       }
@@ -377,7 +377,7 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         await expect(page.getByText("Análise, concorrentes e reativação futura")).toBeVisible();
       }
       if(["Gestão do ponto","Terceirizados"].includes(item)) {
-        const selector=item==="Gestão do ponto"?"button.ponto-employee-name":".terceiros-kanban-card__actions button";
+        const selector=item==="Gestão do ponto"?"button.ponto-employee-name":".terceiros-kanban-card__actions summary";
         for(const width of [1440,390]) {
           await page.setViewportSize({width,height:900});
           const buttons=page.locator(selector);

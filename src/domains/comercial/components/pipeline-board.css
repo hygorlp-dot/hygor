@@ -1,5 +1,7 @@
 /* Quadro do Pipeline: fases da jornada lado a lado, rolagem lateral só nesta região. */
-.pipeline-board{display:flex;gap:var(--arcd-box-gap);align-items:flex-start;overflow-x:auto;padding-bottom:var(--arcd-space-2);scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+.pipeline-board{display:flex;gap:var(--arcd-box-gap);align-items:flex-start;overflow-x:auto;padding-bottom:var(--arcd-space-2);scroll-snap-type:x proximity;overscroll-behavior-x:contain;padding-inline-end:var(--arcd-space-5)}
+/* O fim da região esmaece para mostrar que há mais fases ao lado; some quando ela recebe foco. */
+.pipeline-board:not(:focus-visible){mask-image:linear-gradient(to left,transparent,var(--arcd-text-primary) var(--arcd-space-5))}
 .pipeline-board:focus-visible{outline:2px solid var(--arcd-focus-ring);outline-offset:var(--arcd-space-half)}
 .pipeline-board__group{flex:0 0 auto;display:flex;flex-direction:column;gap:var(--arcd-space-2);padding:var(--arcd-box-padding);border:var(--arcd-border-width) solid var(--arcd-border-default);border-radius:var(--arcd-box-radius);background:var(--arcd-surface-card);scroll-snap-align:start}
 .pipeline-board__group-head h2{margin:0;color:var(--arcd-text-primary);font-size:var(--arcd-type-card-title);font-weight:600}

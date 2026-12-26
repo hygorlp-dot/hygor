@@ -29,7 +29,7 @@ export const HELP_INTERFACE_GUIDE = [
  ['Conferir a logomarca dos relatórios','Em Identidade do relatório, confira a prévia da logomarca MARCELL e use Gerar relatório. Cancelar mantém os filtros.'],
  ['Conferir a proteção do banco no coletor Android','Nas versões que incluem esta verificação, entre como Encarregado com seu PIN e abra Diagnóstico. Em Aparelho, confira SQLCipher, Integridade do banco e Leitura sem chave. O esperado é integridade verificada e leitura sem chave bloqueada. Falha ou leitura permitida exige suporte. Não apague o banco nem limpe os dados do aplicativo.'],
  ['Adiantamentos e quinzena fechada','Antes de criar ou cancelar um adiantamento, confira a data do pagamento e as datas de desconto das parcelas. Se uma parcela pertence a uma quinzena ou competência financeira fechada, reabra-a antes de alterar. Folha com pagamento conciliado exige que o responsável financeiro desfaça a conciliação antes da reabertura; isso não apaga nem refaz o pagamento bancário.'],
- ['Fila de cada aparelho de ponto no MARCELL','Em Ponto eletrônico (app), Aparelhos da obra, Fila do aparelho mostra quantas batidas e fotos ainda não foram enviadas, conforme a última sincronização. Fila vazia significa que tudo já chegou. Se houver batidas a enviar há muito tempo, confira a internet do aparelho. Se aparecer batidas arquivadas sem envio, chame o suporte. Antes de Desativar, leia a confirmação e sincronize as batidas pendentes: o MARCELL não aceita envios de aparelho desativado.'],
+ ['Fila de cada aparelho de ponto no MARCELL','Em Ponto eletrônico (app), aba Configurações, Aparelhos da obra, Fila do aparelho mostra quantas batidas e fotos ainda não foram enviadas, conforme a última sincronização. Fila vazia significa que tudo já chegou. Se houver batidas a enviar há muito tempo, confira a internet do aparelho. Se aparecer batidas arquivadas sem envio, chame o suporte. Antes de Desativar, leia a confirmação e sincronize as batidas pendentes: o MARCELL não aceita envios de aparelho desativado.'],
  ['Aparelho de ponto desativado com batidas não enviadas','Se o aparelho mostrar Aparelho desativado e disser que ainda guarda batidas não enviadas, não toque em Parear de novo antes de avisar o RH. Ao confirmar em Parear e arquivar, essas batidas ficam arquivadas no aparelho e só o suporte consegue recuperar. No modo Encarregado, Diagnóstico mostra Batidas arquivadas sem envio: informe esse número ao suporte.'],
  ['Comprovante e consulta de 48 horas no aparelho de ponto','Depois do reconhecimento facial, o aparelho mostra Ponto registrado com nome, hora, empregador, obra e número do registro local. Se aparecer Empregador não informado pelo MARCELL, avise o RH: falta vincular a obra a um estabelecimento em Ponto eletrônico (app). Minhas batidas de 48 horas mostra se cada marcação já foi enviada; toque em Concluir para voltar. Para consultar sem bater o ponto de novo, peça ao encarregado: ele entra com o PIN, abre Funcionários e toca no nome. A consulta mostra só o que foi registrado naquele aparelho; para outros períodos, peça o espelho de ponto ao RH. Ela não é o comprovante oficial assinado.'],
  ['Cadastro de rosto, tempo sem uso e batidas paradas no aparelho de ponto','No cadastro de rosto, coloque a pessoa de frente para a luz, sem sol nem janela atrás dela. Se a foto for recusada, siga a orientação e tire outra. O modo Encarregado fecha depois de 3 minutos sem toque; em Ainda está aí?, toque na tela para não perder o que não foi salvo. Offline ou Envio pendente mostra quantas marcações estão guardadas no aparelho. Elas são enviadas quando a conexão voltar; para enviar na hora, entre como Encarregado, abra Sincronização e use Sincronizar agora.'],
@@ -95,7 +95,7 @@ const pontoGeralObrasSteps=[
  pontoGeralObrasPasso5,
 ];
 const pontoGeralObrasAttention='O grupo é um filtro de consulta; não transfere pessoas nem altera o histórico. Finalizar ponto exige Todos; arquivar a quinzena exige também Todas as obras. Ver arquivo e Finalizar e arquivar quinzena exigem RH ou administrador com acesso à Gestão do ponto da empresa inteira. A opção Restaurar é do administrador com esse acesso.';
-const folhaObrasPasso5='No celular, abra Competência e escopo para trocar o período ou a obra. Buscar funcionário na folha consulta todo o recorte sem alterar os totais. Indicadores da área mostra os totais e Pendências para conferir, os alertas da quinzena.';
+const folhaObrasPasso5='No celular, abra Competência e escopo para trocar o período ou a obra. Buscar funcionário na folha consulta todo o recorte sem alterar os totais. Indicadores da área mostra os totais e N pessoas a conferir, os alertas da quinzena.';
 const folhaObrasPasso7='Quando um funcionário fica sem obra em Equipes, os dias sem ponto aparecem em Todas as obras. Confira esse recorte antes do fechamento.';
 const folhaObrasPasso8='Em Fechamento da quinzena, abra Ver atestados pendentes, anexe as imagens no ponto e use Conferir anexos novamente. O fechamento só é liberado com todos os atestados anexados e as demais pendências resolvidas.';
 const folhaObrasSteps=[
@@ -141,14 +141,14 @@ const finPagamentosResult='O histórico registra autor, data, origem, valor e os
 const finPagamentosAttention='Pagar não conclui entrega nem conferência fiscal. Alocar não muda a data nem o total pago. Período fechado ou rateio entre obras impede alocação. Desfaça vínculos antes de estornar ou trocar a origem. Enquanto uma confirmação estiver pendente, o registro não aceita outra operação.';
 const comDashPasso4='Confira o resumo de vendas e a meta mensal. Em Distribuição das oportunidades, as barras mostram a proporção de oportunidades ativas por etapa. Abra Como são contados os indicadores comerciais. Vendas no mês usa registros de venda e data de fechamento; Conversão geral divide todas as vendas por todos os leads carregados. Valor provável de venda pondera o orçamento estimado pela probabilidade. Esses valores não são recebimento nem receita reconhecida no DRE. Sem assinatura consulta apenas os contratos anteriores; consulte os contratos atuais na central.';
 const comDashPasso5='O título e os indicadores dizem o período: Vendas no mês e a meta usam o mês atual escrito por extenso (por exemplo, dezembro de 2026); Funil ativo e Valor provável de venda mostram a situação de hoje; Conversão geral usa todo o histórico. Para ler o que é receita, conversão e ticket médio, use o ícone de informação no canto de Vendas no mês e de Conversão geral: passe o mouse, toque ou chegue nele com a tecla Tab. Tocar no restante do indicador abre a tela correspondente.';
-const comDashPasso6='Em Distribuição das oportunidades, cada fase (Captura, Qualificação, Reunião, Proposta, Contrato e Cliente) lista as etapas do Pipeline que reúne, com a quantidade de cada uma. O painel conta só oportunidades ativas: Transferido para engenharia, Perdido e Arquivado ficam de fora. Abrir Pipeline mostra as mesmas fases no Quadro.';
+const comDashPasso6='Em Distribuição das oportunidades, cada fase (Captura, Qualificação, Reunião, Proposta, Contrato e Cliente) lista as etapas do Pipeline que têm oportunidade, com a quantidade. O painel conta só oportunidades ativas: Transferido para engenharia, Perdido e Arquivado ficam de fora. Abrir Pipeline mostra as mesmas fases no Quadro.';
 const comDashAttention='Proposta, contrato, assinatura e recebimento são etapas diferentes. Confira a situação antes de avançar.';
-const comPipelinePasso1='No celular, a Lista abre com a busca e os primeiros cartões. Pesquisar no Pipeline considera nome, serviço e contato. Abra Visualização e prioridade para consultar atividades vencidas ou sem data, ou trocar para Quadro por fase e etapa. No computador, use Visualização do Pipeline diretamente.';
+const comPipelinePasso1='No celular, a Lista abre com a busca e os primeiros cartões. Pesquisar no Pipeline considera nome, serviço e contato; a busca e os filtros valem para a Lista e o Quadro. Abra Visualização e prioridade para consultar atividades vencidas ou sem data, ou trocar para Quadro por fase e etapa. No computador, use Visualização do Pipeline diretamente.';
 const comPipelinePasso2='Abra o nome para consultar a ficha. No celular, abra Mover etapa no cartão. Selecione a nova etapa e use Mover lead. Aguarde a confirmação; Perdido continua exigindo os dados da perda.';
-const comPipelinePasso6='No Quadro por fase e etapa, as etapas seguem da esquerda para a direita, agrupadas nas seis fases do painel do Comercial e, no fim, Encerradas (Perdido). Role o quadro para o lado com o mouse, o dedo ou as setas do teclado depois de clicar nele.';
-const comPipelinePasso7='Cada cartão mostra Responsável, Probabilidade, Temperatura, Tempo na etapa e Próxima ação. Para mudar a etapa, escolha a nova etapa na lista do cartão e use Mover; arrastar o cartão para outra coluna continua funcionando. Depois de Mover, o cursor volta para o nome do lead na nova coluna e o leitor de tela anuncia a mudança. Escolher a etapa atual ou soltar o cartão na mesma coluna não grava nada. O número ao lado do nome da etapa abre o resumo de quem está nela.';
+const comPipelinePasso6='No Quadro por fase e etapa, as etapas seguem da esquerda para a direita, agrupadas nas seis fases do painel do Comercial e, no fim, Encerradas (Perdido). Etapa não reconhecida, quando houver, aparece no início. Role o quadro para o lado com o mouse, o dedo ou as setas do teclado depois de clicar nele.';
+const comPipelinePasso7='Cada cartão mostra Responsável, Probabilidade, Temperatura, Tempo na etapa e Próxima ação. Para mudar a etapa, abra Mover etapa no cartão, escolha a etapa e use Mover; arrastar o cartão para outra coluna continua funcionando. Depois de Mover, o cursor volta para o nome do lead na nova coluna e o leitor de tela anuncia a mudança. Escolher a etapa atual ou soltar o cartão na mesma coluna não grava nada. O número ao lado do nome da etapa abre o resumo de quem está nela.';
 const comPipelineAttention='Proposta, contrato, assinatura e recebimento são etapas diferentes. Confira a situação antes de avançar. A lista mantém o histórico e as regras existentes. Se a gravação falhar, confira o aviso de salvamento antes de repetir a ação.';
-const comRelationshipsPasso1='Em Relacionamentos, use Pesquisar leads e os filtros Etapa, Responsável e Temperatura para reduzir a lista. Cada linha mostra os dados preenchidos; ação vencida aparece como Atrasada. Se nada aparecer, use Limpar filtros. Novo lead abre o cadastro.';
+const comRelationshipsPasso1='Em Relacionamentos, use Pesquisar leads e os filtros Etapa, Responsável, Temperatura e Próxima ação para reduzir a lista. Cada linha mostra os dados preenchidos; ação vencida aparece como Atrasada. Se nada aparecer, use Limpar filtros. Novo lead abre o cadastro.';
 const comRelationshipsPasso5='Na ficha de um lead salvo, abra Contratos. Os contratos atuais usam o vínculo com a proposta deste lead; contratos anteriores usam o vínculo direto. Abrir contratos deste lead leva à central nesse recorte. Voltar à ficha do lead recupera a ficha e suas edições ainda não salvas nesta sessão. A navegação não salva o lead.';
 const comRelationshipsAttention='Proposta, contrato, assinatura e recebimento são etapas diferentes. Confira a situação antes de avançar. Nomes, clientes ou obras iguais não vinculam contratos. Um lead novo precisa ser salvo antes da consulta por vínculo.';
 const comDealsPasso4='Propostas e contratos tem o título no topo e as abas Propostas, Negociações, Contratos, Clientes e Parceiros logo abaixo. Sem proposta cadastrada, a tela explica o próximo passo: Nova proposta, se houver lead ativo, ou Abrir Relacionamentos para cadastrar o lead primeiro.';
@@ -361,13 +361,13 @@ export const HELP_GUIDES = [
   purpose:'Acompanhar os indicadores em uma tela de apresentação, como uma TV no escritório.',
   before:'Confirme a hora de Última sincronização, no rodapé. O painel se atualiza sozinho a cada minuto e meio.',
   steps:[
-   'Escolha Panorama executivo ou Equipe nas Obras, quando o seu perfil tiver acesso.',
+   'Escolha Panorama executivo ou Equipe nas obras, quando o seu perfil tiver acesso.',
    'Use Tela cheia para ocupar a tela inteira, sem o menu e o cabeçalho do sistema. Use Sair da tela cheia ou a tecla Esc para voltar.',
    'Leia o resumo: Obras em operação, Planejado × executado, Pendências de hoje e Obras em atenção. Pendências de hoje e Obras em atenção são os mesmos números do Dashboard e do Placar das obras. Obras em operação não conta as obras pausadas.',
    'Em cada obra, a primeira linha diz a situação do Placar (Em dia, Atenção ou Crítico) e o motivo.',
    'Com várias obras, as páginas passam sozinhas. Use Pausar rotação para parar numa página e Retomar rotação para voltar a girar; as setas trocam de página, também no teclado, e a tecla espaço pausa. Se aparecer Sem atualizar há alguns minutos, confira a internet da tela.',
    'No Panorama executivo, use Pausar rotação para manter a página e as fotos atuais. Use Página anterior e Próxima página para navegar. Retomar rotação volta a alternar as obras e as fotos. As atualizações de dados continuam durante a pausa.',
-   'No computador, leia os totais na faixa superior. Em cada obra, compare o avanço executado com o planejado e confira o diário, os atrasos, a qualidade e as compras. A primeira pendência e o prazo aparecem no rodapé do quadro da obra.',
+   'No computador, leia os totais na faixa superior. Em cada obra, compare o avanço executado com o planejado e confira o diário, os atrasos, a qualidade e as compras. As primeiras pendências e o prazo aparecem no rodapé do quadro da obra.',
   ],
   result:'A visão está pronta para acompanhamento, igual no computador e no celular.',
   attention:'Esta tela é só de consulta; alterações são feitas nos módulos de origem.',
@@ -396,10 +396,10 @@ export const HELP_GUIDES = [
   purpose:'Conferir as decisões formais que aguardam sua análise.',
   before:'Tenha a solicitação e seus documentos disponíveis para conferência.',
   steps:[
-   'Leia O que aparece aqui. Só aparecem decisões em andamento em que você é elegível nesta etapa.',
+   'Só aparecem decisões em andamento em que você é elegível nesta etapa. Abra Ver itens para conferir o pedido.',
    'Quando disponível, use Consultar solicitação para conferir o registro em Compras. Voltar a Minhas aprovações retorna à fila sem decidir.',
    'Confira os dados e registre Aprovar ou Reprovar apenas depois da análise. A confirmação mostra número, obra e valor. Para reprovar, informe a justificativa.',
-   'Abra Solicitações sem fluxo de aprovação compatível para consultar o diagnóstico separado: use Abrir solicitação e peça ao administrador para conferir o fluxo. Não há botão de decisão nesse diagnóstico.',
+   'Abra Solicitações sem regra de aprovação para consultar o diagnóstico separado: use Abrir solicitação e peça ao administrador para conferir a regra. O administrador usa Abrir regras de aprovação. Não há botão de decisão nesse diagnóstico.',
   ],
   result:'Uma decisão só é concluída quando o servidor confirma. Consultar a origem não aprova nem recria o fluxo.',
   attention:'A lista de Compras também inclui etapas de outras pessoas, solicitações em análise e registros anteriores. Estar citado em um aviso não garante elegibilidade na etapa atual. Não confunda fila vazia com todas as solicitações aprovadas.',
@@ -410,7 +410,7 @@ export const HELP_GUIDES = [
   purpose:'Conferir acessos, pendências e funcionamento do sistema.',
   before:'Entre com um perfil autorizado para administração.',
   steps:[
-   'Escolha o painel em Áreas da administração. Na auditoria, use Pesquisar e abra Filtros para refinar. Anterior e Próxima percorrem todos os resultados. Abra Indicadores e ferramentas da auditoria para consultar o resumo ou exportar. Gerar resumo por IA fica indisponível, com o motivo, quando não há alterações no recorte ou a IA não está configurada. Use Limpar filtros para voltar à lista completa. Se a IA não responder, aparece Resumo automático; use Tentar com IA.',
+   'Escolha o painel em Áreas da administração. Na auditoria, use Pesquisar e abra Filtros para refinar. Anterior e Próxima percorrem todos os resultados. Abra Indicadores e ferramentas da auditoria para consultar o resumo ou exportar. Gerar resumo por IA fica indisponível, com o motivo, quando não há alterações com estes filtros ou a IA não está configurada. Use Limpar filtros para voltar à lista completa. Se a IA não responder, aparece Resumo automático; use Tentar com IA.',
    'Abra a pendência e confira o usuário, a obra ou o registro de origem.',
    'Trate o problema na função correspondente e confira o retorno.',
    'Em Ferramentas técnicas, abra Base de dados e use Copiar caixa e notas para as tabelas novas. A cópia vale para a empresa aberta: para copiar a outra empresa, troque a empresa no cabeçalho e use o botão de novo. Confira se Caixa da obra e Notas fiscais mostram 0 divergências.',
@@ -430,7 +430,7 @@ export const HELP_GUIDES = [
    'Abra a obra para acessar orçamento, planejamento, equipe e demais áreas.',
    'Para organizar pastas no OneDrive, o administrador abre Arquivos e pastas e usa Preparar pastas quando a integração estiver conectada. Abrir a Central de obras só consulta os dados.',
    'No Financeiro da obra, use Nova despesa para gastos manuais. Suprimentos precisa de acesso ao DRE Obras. Confira se o gasto já está vinculado a um pedido antes de lançar.',
-   'Use Buscar obras para localizar uma obra pelo nome, cliente, endereço, responsável ou fase. No computador, a busca fica no Painel, ao lado dos filtros de situação. O total de resultados acompanha o recorte.',
+   'Use Buscar obras para localizar uma obra pelo nome, cliente, endereço, responsável ou fase. A busca fica no Painel, abaixo dos filtros de situação, ao lado da ordenação. O total de resultados acompanha o recorte.',
    'No contrato por administração, escolha separadamente Equipamentos / locação e Engenharia de campo para definir se esses custos recebem a taxa. Para excluir engenharia, selecione a Categoria de custo da engenharia de campo já usada nos lançamentos. Não há vínculo por nome ou descrição. Revise a base antes de salvar.',
    obrasPasso9,
    'No celular, Indicadores da área reúne os totais da carteira sem afastar a busca. Abra para consultar; os filtros e a paginação ficam antes dos cartões.',
@@ -564,7 +564,7 @@ export const HELP_GUIDES = [
   before:'Confira obra e responsável pela vistoria.',
   steps:[
    'Ao chegar de uma tarefa da Comunicação, Pendência de origem identifica a pendência aberta por vínculo. Mostrar todas as pendências amplia a consulta dentro da mesma vistoria. Use Voltar a Comunicação para retornar sem registrar uma validação.',
-   'Confira Escopo do ranking. Na central, o ranking compara todas as obras disponíveis; o filtro Obra seleciona a lista de conferências. Ao abrir uma obra fixa, o ranking se limita a ela.',
+   'Confira Escopo do ranking. Na central, o ranking compara todas as obras disponíveis; a obra em foco, no topo, vale para a lista de vistorias. Ao abrir uma obra fixa, o ranking se limita a ela.',
    'Abra a foto. Em Ferramentas e zoom, escolha ferramenta, cor e espessura.',
    'Desfazer recupera Limpar anotações. Salvar preserva o original; no formulário, confirme também Salvar pendência. Para escrever na foto, escolha Texto, preencha Texto da anotação e toque no ponto.',
    'Fechar ou Escape pede confirmação das alterações. Continuar editando mantém o rascunho. Ao fechar o editor, o foco do teclado volta à miniatura que abriu a foto, quando ela continua disponível.',
@@ -603,7 +603,7 @@ export const HELP_GUIDES = [
    'Em Movimentos, use Abrir pedido seguido do número para consultar a compra de origem. A ação aparece quando a entrada tem um pedido vinculado e seu perfil pode abrir Compras. Na tela geral, confira todas as obras listadas antes de gerar reposição.',
    'Em Cadastros e análises, abra Insumos ou Composições. Ao cadastrar ou editar, use Salvar ou Cancelar no rodapé.',
    'Para lançar uma entrada, perda, devolução ou ajuste, use Registrar movimento no alto da tela. O formulário abre com o tipo Entrada; troque o Tipo se for outro movimento. Material comprado pela empresa entra pelo recebimento do pedido em Compras: não registre de novo aqui.',
-   'Executei um serviço baixa de uma vez os insumos de uma composição. Transferir para outra obra envia o material; o saldo muda na obra de destino quando ela confirmar a chegada.',
+   'Baixar materiais de um serviço baixa de uma vez os insumos de uma composição. No celular, fica em Mais ações, junto com Transferir para outra obra. Transferir para outra obra envia o material; o saldo muda na obra de destino quando ela confirmar a chegada.',
    'Abaixo do mínimo fica em vermelho só quando há itens a repor.',
    'Para desfazer um movimento, abra ⋯ na linha, use Estornar movimento e informe o motivo.',
   ],
@@ -758,7 +758,7 @@ export const HELP_GUIDES = [
    'Consulte as avaliações e o histórico para apoiar a escolha na compra.',
    obrasPasso9,
    'No celular, use Buscar fornecedor e abra Obra e período para alterar o recorte. Em Ranking geral, confira o período e a quantidade de pedidos. Toque no nome do fornecedor para ver a nota, as propostas e os documentos de frete da amostra. Em Pedidos da amostra, expanda um pedido para conferir o valor, a cotação vinculada, o prazo cotado e as remessas recebidas com data prevista. Use Abrir pedido, quando disponível, para consultar os itens e os recebimentos na ficha de Compras. Abra Como a nota é calculada para consultar os critérios. Uma nota com poucos registros tem uma base limitada.',
-   'Sem fornecedores ativos, o ranking mostra Nenhum fornecedor cadastrado; use Cadastrar fornecedor. CNPJ já cadastrado gera um aviso antes de salvar. Se a busca não achar ninguém, use Limpar busca. Obra e Período mudam as notas, não quais fornecedores aparecem.',
+   'Sem nenhum cadastro, o ranking mostra Nenhum fornecedor cadastrado; use Cadastrar fornecedor. Se todos estiverem inativos, use Mostrar inativos. CNPJ já cadastrado gera um aviso antes de salvar. Se a busca não achar ninguém, use Limpar busca. Obra e Período mudam as notas, não quais fornecedores aparecem.',
   ],
   result:'Você encontrou o fornecedor correto e seus dados de contato.',
   attention:'O histórico apoia a decisão; confira também preço, prazo e condições da proposta atual.',
@@ -783,9 +783,9 @@ export const HELP_GUIDES = [
   before:'Escolha Pessoal de obra, Administrativo ou Todos; depois confira a obra e o período.',
   steps:[
    'Confira a data. O nome abre a ficha conforme seu acesso.',
-   'Marque Presente, Meio dia ou Falta. Mais opções reúne outras situações, jornada e observações. Para atestado, abra Mais opções e escolha Atestado. Confira funcionário e data, use Selecionar imagem do atestado e depois Confirmar e anexar. Se a imagem ainda não estiver disponível, use Registrar AT e anexar depois. Para completar um atestado já marcado, abra Anexar atestado.',
+   'Marque Presente, Meio dia ou Falta. Mais ações reúne outras situações, jornada e observações. Jornada, hora extra, observação e função exigem a equipe conferida. Para atestado, abra Mais ações e escolha Atestado. Confira funcionário e data, use Selecionar imagem do atestado e depois Confirmar e anexar. Se a imagem ainda não estiver disponível, use Registrar AT e anexar depois. Para completar um atestado já marcado, abra Anexar atestado.',
    'Com uma obra selecionada, Todos presentes marca a equipe toda; Todos com falta fica no menu ⋯ do lote e pede confirmação. Use Confirmar equipe sem alterações só quando não houver lançamentos no dia.',
-   'Transferir fica no cartão; Desligar fica no menu ⋯ ao lado, quando permitido. Confira e confirme; Cancelar não grava.',
+   'Transferir e Desligar ficam em Mais ações do cartão, quando permitido. Confira e confirme; Cancelar não grava.',
    'Em dia já finalizado, use Solicitar permissão, escreva o motivo e use Enviar solicitação. O pedido sempre fica registrado e o administrador o vê em Ajustes, Liberações do ponto. Quando o e-mail aprovador está disponível para o seu perfil, a tela mostra o endereço e também prepara um e-mail; sem ele, aparece Sem envio de e-mail e só o registro é feito.',
    obrasPasso9,
    pontoObrasPasso4,
@@ -802,7 +802,7 @@ export const HELP_GUIDES = [
    pontoGeralObrasPasso1,
    'Localize as situações que precisam de conferência. Se nenhum funcionário aparecer, confira o grupo, período, obra e busca.',
    'Abra os registros e compare horários, origem e informações disponíveis.',
-   'Para alterar a situação, selecione a célula do dia e escolha no menu; nada é gravado antes da escolha. Para mudar a obra, use Trocar obra no mesmo menu ou selecione o nome da obra. Pelo teclado, use Tab para chegar ao controle e Enter para abri-lo. A grade vai de segunda a sexta; o ponto (·) indica dia sem registro.',
+   'Para alterar a situação, selecione a célula do dia e escolha no menu; nada é gravado antes da escolha. Para mudar a obra, use Trocar obra no mesmo menu ou selecione o nome da obra. Pelo teclado, com a célula em foco, P, M e F marcam, as setas mudam de célula e Enter abre o menu. A grade vai de segunda a sexta; o ponto (·) indica dia sem registro.',
    'Ao escolher Atestado no menu, confira funcionário e data. Selecione uma imagem JPEG ou PNG de até 3 MB e use Confirmar e anexar. Se estiver sem a imagem, use Registrar AT e anexar depois. Use Marcar folga apenas se o dia foi de folga. Nos dias já lançados como atestado, use Anexar atestado. O arquivo fica no prontuário do funcionário, acessível a RH e administradores.',
    'Trate as pendências pelas ações autorizadas e confira o resultado.',
    pontoGeralObrasPasso5,
@@ -816,7 +816,7 @@ export const HELP_GUIDES = [
   purpose:'Conferir aparelhos, batidas e fotos.',
   before:'Confira a obra, o aparelho e a conexão Microsoft.',
   steps:[
-   'Leia Escopo do ponto. A consulta usa a Obra selecionada nesta tela, independentemente de Obra em foco. Trocar a consulta não transfere funcionários nem altera batidas.',
+   'A consulta acompanha a Obra em foco, no topo. Trocar a consulta não transfere funcionários nem altera batidas.',
    'Consulte os aparelhos e a sincronização.',
    'Confira batidas e fotos. Se nenhuma consulta responder, a tela mostra um só aviso: use Tentar de novo. Consulta falhou ao lado de um cadastro indica que só aquela consulta não respondeu.',
    'Trate as pendências permitidas ao seu perfil.',
@@ -860,14 +860,14 @@ export const HELP_GUIDES = [
  },
  {
   id:'equipe_obras',
-  title:'Equipe nas Obras',
+  title:'Equipe nas obras',
   purpose:'Conferir a distribuição da equipe.',
   before:'Confira obra, data e sincronização.',
   steps:[
    'Consulte a distribuição por obra. Se a consulta falhar antes de carregar, a tela mostra só o aviso e Tentar de novo; com uma consulta anterior, o aviso diz o horário mostrado.',
    'Confira lotação e batidas.',
    'Encaminhe as divergências ao responsável.',
-   'A visão inicial oculta obras sem funcionários no recorte consultado. Abra Obras vazias neste filtro e use Mostrar obras vazias para incluí-las. Os funcionários sem registro continuam na consulta de ausências; ausência de batida não confirma falta.',
+   'A visão inicial oculta obras sem funcionários no recorte consultado. Abra Obras vazias neste filtro para ver quais são. Os funcionários sem registro continuam na consulta de ausências; ausência de batida não confirma falta.',
   ],
   result:'Conferência concluída.',
   attention:'Fotos novas vêm do OneDrive; antigas, do Supabase. Se a foto falhar, confira a conexão com o administrador; a consulta continua. Esta visão não cria nem encerra batidas. Ausência de registro não confirma falta.',
@@ -929,7 +929,7 @@ export const HELP_GUIDES = [
    'Em Projeção da quinzena, confira as diárias em Memória de cálculo. Sem equipe no corte, dias em branco ficam pendentes com reserva zero. Para datas futuras, vale a equipe do dia. Pontos confirmados e salários fixos mantêm seu valor.',
    'Abra o cartão do funcionário. Em Composição do valor bruto, confira dias e valores de trabalho, atestados e feriados pagos. A data abaixo de Atestados é a do dia lançado no ponto.',
    folhaObrasPasso5,
-   'Com bloqueio no fechamento, Revisar ponto é a ação principal. Revisar ponto abre Gestão do ponto com a mesma obra, mês, ciclo e grupo. Use Voltar a Folha para retomar a consulta. Em Pendências para conferir, dias sem registro até hoje conta só dias já passados; o selo dias sem registro na quinzena inteira inclui os que ainda não chegaram.',
+   'Com bloqueio no fechamento, Revisar ponto é a ação principal. Revisar ponto abre Gestão do ponto com a mesma obra, mês, ciclo e grupo. Use Voltar a Folha para retomar a consulta. Os dias sem registro contam só até hoje, no selo da linha e na conferência. Cada motivo que impede fechar traz ao lado a ação que o resolve.',
    'Em Fechamento da quinzena, Desconto por atraso: se o RH decidir dispensar os descontos de entrada, marque Não descontar atrasos nesta quinzena. A prévia recalcula a folha dos diaristas de todas as obras, mesmo se houver filtro. A opção já vem desmarcada.',
    folhaObrasPasso7,
    folhaObrasPasso8,
@@ -996,7 +996,7 @@ export const HELP_GUIDES = [
   before:'Selecione a obra e a competência desejada.',
   steps:[
    'No celular, escolha Visão do DRE e abra Período de análise para mudar ano, mês ou apuração.',
-   'No Resumo por obra, use Pesquisar obra no resumo do DRE ou toque no nome da obra. A busca e a página da lista não mudam os totais nem o relatório. Confira Recorte deste DRE para ver a obra, o mês e a apuração exibidos.',
+   'No Resumo por obra, toque no nome da obra; com mais de 8 obras, use também Pesquisar obra no resumo do DRE. A busca e a página da lista não mudam os totais nem o relatório. Confira Recorte deste DRE para ver a obra, o mês e a apuração exibidos.',
    'Abra Demonstrativo da obra para ler as linhas detalhadas, ou toque em um indicador para conferir os movimentos de origem. No celular, abra Demonstrativo consolidado completo para ver todas as linhas.',
    'Compare com as medições e demais registros da mesma obra e período. Em Compras, Abrir DRE desta competência e Conferir medição no DRE levam ao detalhe do custo de origem.',
    'DRE PDF e Excel completo ficam no cabeçalho. Para cancelar uma despesa, abra o menu ⋯ e informe o motivo.',
@@ -1240,9 +1240,9 @@ export const HELP_GUIDES = [
    'Para consultar o banco diretamente, use Consultar Banco Inter, escolha a conta ativa e informe as datas. O ERP identifica os movimentos já registrados antes de permitir a importação.',
    'No topo, Pendentes conta os movimentos que aguardam revisão, A classificar soma o valor deles sem sinal e Revisado mostra quantos já foram conciliados ou ignorados.',
    'Use Buscar na conciliação e abra Filtros para escolher Conta da fila, Motivo da revisão, Tipo de movimento e Filtrar categoria. Selecionar todas apenas marca as linhas elegíveis.',
-   'Em Revisar, a ação do movimento (por exemplo, Classificar saída ou Validar entrada) aparece primeiro na linha. Use Comparar e buscar para conferir os registros existentes. Compare valor, data, contraparte e documento antes de vincular. O botão de outras ações (•••) reúne Rateio manual, Transferência, Estorno, Recebimento de locação, Documentos do movimento e Ignorar, conforme o movimento. Em Documentos do movimento, anexe comprovante ou nota, vincule uma nota existente e rubrique a conferência.',
-   'Em Validar entrada bancária, ao escolher Parcela ou medição, confira o Saldo da parcela. Se a parcela já tem baixa sem vínculo, use Comparar e buscar em vez de confirmar nova entrada.',
-   'No Pix de um Valor a receber cadastrado, abra Validar entrada e selecione essa opção em Origem da entrada. Confira o pagador, o vencimento e o saldo e use Confirmar entrada. Para serviço ou projeto, a parte recebida vira receita no mês do crédito; rateio da sala e aporte movimentam apenas o caixa. Se o serviço já tiver medição ou contrato com cobrança, vincule o Pix à origem existente.',
+   'Em Revisar, a ação do movimento (por exemplo, Classificar saída ou Classificar entrada) aparece primeiro na linha. Use Comparar e buscar para conferir os registros existentes. Compare valor, data, contraparte e documento antes de vincular. O botão de outras ações (•••) reúne Rateio manual, Transferência, Estorno, Recebimento de locação, Documentos do movimento e Ignorar, conforme o movimento. Em Documentos do movimento, anexe comprovante ou nota, vincule uma nota existente e rubrique a conferência.',
+   'Em Classificar entrada bancária, ao escolher Parcela ou medição, confira o Saldo da parcela. Se a parcela já tem baixa sem vínculo, use Comparar e buscar em vez de confirmar nova entrada.',
+   'No Pix de um Valor a receber cadastrado, abra Classificar entrada e selecione essa opção em Origem da entrada. Confira o pagador, o vencimento e o saldo e use Confirmar entrada. Para serviço ou projeto, a parte recebida vira receita no mês do crédito; rateio da sala e aporte movimentam apenas o caixa. Se o serviço já tiver medição ou contrato com cobrança, vincule o Pix à origem existente.',
    'Para aluguel ou locação, use Recebimento de locação: vincule a fatura já cadastrada ou escolha Registrar receita nova de locação.',
    'Para o líquido CLT, use Revisar folha no débito e confira funcionário, competência e saldo. Para um adiantamento já cadastrado, abra a apropriação da saída, selecione o funcionário e escolha Adiantamento registrado. O débito entra no caixa na data bancária; a compensação no holerite reduz o líquido e conserva o custo no DRE.',
    'Se o prestador atende várias obras, confirme obra, contrato e obrigação. Nome igual não define a obrigação.',
@@ -1270,7 +1270,7 @@ export const HELP_GUIDES = [
    'Sem medições, use Nova medição a faturar para lançar a primeira cobrança; Gerar parcelas cria as parcelas fixas do contrato. Se houver boletins aprovados sem faturamento, use Abrir medições da obra para conferir o boletim de origem. Ver cobrança abre a parcela. Voltar a Avanço físico retoma a obra.',
    'Na parcela, abra Origem, documento e recebimentos. Use Editar dados da cobrança para informar documento, emissão, vencimento e retenção conforme a nota ou fatura.',
    'Consultar, registrar e estornar são permissões distintas. Para registrar ou estornar, é preciso ter acesso à aba Medições a faturar, à obra e à ação. Se a opção esperada estiver indisponível, peça ao administrador que confira seu acesso. Use Registrar recebimento e confirme somente o valor que entrou e a data real. Confira Saldo após a baixa antes de confirmar.',
-   'Use Ver na Conciliação para consultar os movimentos já vinculados. Para desfazer uma baixa manual, use Estornar recebimentos e informe o motivo.',
+   'Use Ver na Conciliação para consultar os movimentos já vinculados. Para desfazer uma baixa manual, abra o menu ⋯ da medição, use Estornar recebimentos e informe o motivo.',
    'Após estornar e reabrir a parcela, confira o saldo em aberto e o histórico de recebimentos. A baixa estornada permanece no histórico. Confira o caixa na data da baixa e o faturamento na competência da medição.',
    'Ao gerar a entrada programada de um contrato, confira o valor previsto. Em Editar dados da cobrança, informe o documento e a emissão quando a cobrança existir. Uma Entrada em preparação fica fora do saldo a receber até a emissão. O recebimento antecipado entra no caixa na data da baixa e fica fora do faturamento por competência. Confira a entrega e sua medição de origem para reconhecer o serviço.',
    'Confira Obra das medições no início. Cobranças próximas e vencidas · Todas as obras disponíveis é uma fila geral, independente dessa seleção; cada linha identifica sua obra e o saldo restante, descontados os recebimentos registrados. Cobranças quitadas ou canceladas não entram nessa fila. Registrar recebimento abre a conferência com o saldo a receber nesta consulta; só conclua após verificar obra, saldo, origem financeira e data. O servidor reconfere o saldo ao confirmar. Essa tela trata cobranças do cliente; avanço físico e medições de terceirizados são fluxos separados.',
@@ -1380,7 +1380,7 @@ export const HELP_GUIDES = [
    'Use uma das Perguntas rápidas ou escreva em Sua pergunta e use Enviar.',
    'Leia a resposta. Abaixo dela, Respondido por mostra o motor: IA generativa (Gemini) ou Análise local automática, feita por regras do sistema sobre os dados cadastrados.',
    'Use os atalhos da resposta, como Abrir Equipes ou Abrir Obras, para corrigir na tela de origem.',
-   'Depois da primeira pergunta, Copiar última resposta copia o texto e Limpar conversa recomeça.',
+   'Depois da primeira pergunta, Copiar última resposta copia o texto e Limpar conversa recomeça; Desfazer recupera a conversa apagada. Parar interrompe a espera da resposta.',
   ],
   result:'A resposta ajuda a localizar ou compreender a informação.',
   attention:'A IA pode errar. Uma sugestão não substitui a confirmação na tela de origem. Se aparecer IA generativa não configurada, as respostas vêm só da análise local; o administrador configura a chave em Integração de IA.',
@@ -1656,7 +1656,7 @@ export const HELP_GUIDES = [
    'Em Imóveis avulsos ou Unidades, use Buscar imóveis ou unidades. Para editar um cadastro, preencha as informações e use Salvar. Cancelar ou fechar o formulário descarta as alterações ainda não salvas.',
    'Em Visão geral, a faixa mostra VGV disponível, VGV vendido, Saldo a receber e Conversão; abra Mais indicadores para ver reservas, propostas, ticket médio e comissões. O ícone de informação ao lado de VGV disponível e Conversão explica o termo: passe o mouse, toque ou use a tecla Tab. O texto acima da faixa diz o período: estoque de hoje e vendas de todo o histórico.',
    'Gráfico sem dado mostra o que fazer e um botão para a área de cadastro. Com uma categoria só, o gráfico vira uma frase. A legenda de Origem dos leads e de Unidades por situação mostra quantidade e percentual. Com mais de oito categorias, as menores ficam juntas em Outras, e a legenda lista quais são.',
-   'Corretores e parceiros, Arquivos dos imóveis e Relatórios dos imóveis ficam no menu Cadastros e relatórios, à direita das abas. Relatórios dos imóveis mostra os números por empreendimento; o desempenho por vendedor e origem fica em Gestão comercial › Relatórios. Corretores e parceiros reúne quem vende imóveis; quem indica clientes de obra fica em Propostas e contratos › Parceiros. Agenda e visitas guarda visitas a imóveis; reuniões e tarefas ficam na Agenda comercial. Os botões que abrem essas outras telas só aparecem para quem tem acesso a elas.',
+   'Corretores e parceiros, Arquivos dos imóveis e Relatórios dos imóveis ficam no menu Mais áreas, à direita das abas. Relatórios dos imóveis mostra os números por empreendimento; o desempenho por vendedor e origem fica em Gestão comercial › Relatórios. Corretores e parceiros reúne quem vende imóveis; quem indica clientes de obra fica em Propostas e contratos › Parceiros. Agenda e visitas guarda visitas a imóveis; reuniões e tarefas ficam na Agenda comercial. Os botões que abrem essas outras telas só aparecem para quem tem acesso a elas.',
   ],
   result:'O imóvel e o negócio estão na situação conferida.',
   attention:comDashAttention,
@@ -1704,7 +1704,7 @@ export const HELP_GUIDES = [
    'Confira a proposta, as condições e o contrato relacionado.',
    'Registre o avanço pela ação disponível e confira os documentos.',
    comDealsPasso4,
-   'Em Propostas, Aceitar pede confirmação e cria o contrato em elaboração, se ainda não houver. Nova versão, Negociar, Gerar PDF e Copiar mensagem ficam em ⋯.',
+   'Em Propostas, Marcar como enviada aparece no rascunho; Marcar como recusada fica em ⋯. Aceitar pede confirmação e cria o contrato em elaboração, se ainda não houver. Nova versão, Negociar, Gerar PDF e Copiar mensagem ficam em ⋯.',
   ],
   result:'O negócio apresenta os documentos e a etapa corretos.',
   attention:comDashAttention,
@@ -1996,14 +1996,14 @@ export const HELP_GUIDES = [
   id:'arquivos',
   title:'Arquivos e permissões',
   purpose:'Reunir documentos por obra, com pastas, links, uploads e controle de acesso.',
-  before:'Confirme a obra em Obra dos arquivos e escolha Arquivos e pastas em Área da documentação.',
+  before:'Confirme a obra em Obra em foco, no topo, e escolha Arquivos e pastas em Área da documentação.',
   steps:[
    'Abra ou crie a pasta de destino. Criar pastas padrão completa a estrutura sem apagar nem duplicar o que já existe.',
    'Para um documento, use Adicionar link ou documento, ou arraste o arquivo para a área Documentos da obra. Confira título, pasta e Identificação da revisão e use Salvar documento. Arrastar não salva automaticamente.',
    'Para vários, use Adicionar arquivos ou arraste até 20 arquivos juntos. Confira Destino e Arquivos do lote e use Enviar arquivos uma vez. Os nomes dos arquivos viram os títulos, todos com revisão R01. Cada arquivo pode ter até 3 MB; para arquivos maiores, use um link da nuvem.',
    'Selecione o documento e abra Visualizar para consultar o original no MARCELL ou adicionar uma nova revisão.',
    'Como administrador, entre na pasta e use Permissões desta pasta: herde o acesso ou escolha Sem acesso, Leitura ou Leitura e edição para cada pessoa.',
-   'Para excluir, abra o documento e use Excluir documento. Confira o nome, a obra, a pasta e a quantidade de revisões: a confirmação envia todas elas para a lixeira do OneDrive. Links externos saem apenas da central. O histórico permanece.',
+   'Para excluir, abra o documento e, em Mais ações do documento (⋯), use Excluir documento. Confira o nome, a obra, a pasta e a quantidade de revisões: a confirmação envia todas elas para a lixeira do OneDrive. Links externos saem apenas da central. O histórico permanece.',
    'Marque as caixas para selecionar vários documentos; tocar no nome abre os detalhes. Use Ordenar por para mudar a ordem. Pastas do OneDrive mostra a organização física; Abrir central de documentos retorna aos documentos.',
   ],
   result:'O documento aparece na pasta correta, com revisões e histórico; pessoas sem acesso não recebem os registros da pasta.',
@@ -2478,7 +2478,7 @@ export const HELP_GUIDES = [
   purpose:'Configurar a estimativa de encargos e reservas que será apresentada ao cliente.',
   before:'Entre como administrador e confira os parâmetros com a equipe responsável. Esta estimativa não altera os encargos já reconhecidos no DRE.',
   steps:[
-   'Em Folha, abra Regras e descontos e escolha Encargos.',
+   'Em Folha, abra Mais áreas e escolha Encargos.',
    'Localize Reservas no repasse ao cliente. Marque Usar o modelo de encargos e reservas no repasse previsto.',
    'Confira Encargos patronais: CPP, RAT e terceiros, FGTS, Multa do FGTS, Permanência média, Desligamentos sem justa causa, Avisos indenizados e Dias de aviso prévio. Os percentuais zero são preservados. A base é a remuneração apropriada à obra, sem converter diária em salário mensal.',
    'Confira a estimativa para cada R$ 100 e use Salvar parâmetros do repasse. Aguarde a confirmação.',
@@ -2681,7 +2681,7 @@ export const HELP_GUIDES = [
    'Para excluir vários, marque a caixa ao lado de cada nome. Selecionar disponíveis marca somente os documentos exibidos com permissão de edição. O nome continua abrindo os detalhes; não marca a caixa. Ao trocar pasta, busca ou origem, a seleção é limpa para evitar excluir documentos ocultos.',
    'Use Excluir selecionados e confira os nomes, as pastas, a obra e o total de revisões. Cancelar não inicia a operação. Excluir documentos confirma o lote.',
    'Aguarde o Resultado da exclusão. A lista informa o resultado de cada documento. Se houver falha, use Tentar os não concluídos; os concluídos não são repetidos. Se os dados mudaram ou a conexão caiu, feche, use Atualizar e confira novamente.',
-   'Para excluir apenas um, abra o documento da central e use Excluir documento.',
+   'Para excluir apenas um, abra o documento da central e, em Mais ações do documento (⋯), use Excluir documento.',
    'Na confirmação, confira o nome, a obra, a pasta e a quantidade de revisões. Cancelar fecha sem iniciar; Excluir documento confirma todas as revisões.',
    'Aguarde a confirmação. Se aparecer Exclusão pendente, use Concluir exclusão; essa ação também está disponível após recarregar.',
    'Consulte Histórico de organização da obra para verificar quem solicitou e concluiu a exclusão.',
@@ -2754,7 +2754,7 @@ export const HELP_GUIDES = [
   purpose:'Conciliar aluguéis e locações usando a origem correta, sem duplicar o faturamento.',
   before:'Confira empresa, data e valor da entrada bancária. Para locação de equipamento já cadastrada, confira a fatura na Central de locações.',
   steps:[
-   'Na entrada pendente, abra Recebimento de locação. Em Validar entrada bancária ou Apropriar transação, use Vincular fatura de locação.',
+   'Na entrada pendente, abra Recebimento de locação. Em Classificar entrada bancária ou Apropriar transação, use Vincular fatura de locação.',
    'Escolha a fatura pela obra, competência e saldo. Vincular recebimento baixa o valor do Pix. Se o cliente pagou menos, o restante continua em aberto.',
    'Se o Pix cobre várias faturas da mesma obra e competência, use Vincular cobrança por obra. Escolha a obra, confira o pagador e as faturas e use Confirmar baixa.',
    'Com a automação ativa, uma referência completa de fatura de locação no Pix, com saldo integral e destino único, permite a baixa automática. Valores iguais sem referência ficam para conferência.',

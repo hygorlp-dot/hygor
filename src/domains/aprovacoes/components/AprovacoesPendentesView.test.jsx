@@ -57,3 +57,9 @@ it('reprovar sem justificativa mostra o erro no campo, com foco, sem perguntar n
  expect(confirmar).not.toHaveBeenCalled();expect(dispatchCommand).not.toHaveBeenCalled();
  expect(container.textContent).toContain('Informe o motivo para reprovar.');expect(document.activeElement).toBe(container.querySelector('textarea'));
 });
+
+it('mostra os itens do pedido no cartão, para decidir sem sair da tela',()=>{
+ render({data:umPedido(),currentUser:usuario,showToast:vi.fn(),dispatchCommand:vi.fn()});
+ const itens=[...container.querySelectorAll('details')].find(d=>d.querySelector('summary').textContent.includes('Ver itens'));
+ expect(itens.textContent).toMatch(/Cimento · 2.* · R\$\s100,00/);
+});

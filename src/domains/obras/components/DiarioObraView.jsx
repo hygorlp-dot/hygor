@@ -17,6 +17,8 @@ import {TextareaControl} from '../../../design-system/primitives/Textarea.jsx';
 import {SelectControl} from '../../../design-system/primitives/Select.jsx';
 import {RecordAction} from '../../../design-system/primitives/RecordAction.jsx';
 import {RecordMore} from '../../../design-system/primitives/RecordMore.jsx';
+import {useRecordPage} from '../../../design-system/data/useRecordPage.js';
+import {RecordListPagination} from '../../../design-system/data/RecordListPagination.jsx';
 import {confirmar,pedirMotivo} from '../../../design-system/confirmacao.js';
 import {Input as StandardInput} from '../../../components/ui/input.jsx';
 import {ChoiceControl} from '../../../design-system/primitives/ChoiceControl.jsx';
@@ -226,7 +228,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
     if(result?.ok)showToast?.("RDO concluído e bloqueado para edição.");
   };
   const nomeRdo=item=>`RDO-${String(item.codigo||0).padStart(3,"0")} de ${fmtDate(item.data)}`;
-  const menuCancelar=(item,depois)=><RecordMore label={`Mais ações do ${nomeRdo(item)}`}><Btn size="sm" v="destructive" onClick={async()=>{if(await excluirRdo(item))depois?.();}}><Ic n="x"/> Cancelar RDO</Btn></RecordMore>;
+  const menuCancelar=(item,depois,antes)=><RecordMore label={`Mais ações do ${nomeRdo(item)}`}>{antes}{item.status!=="cancelado"&&<Btn size="sm" v="destructive" onClick={async()=>{if(await excluirRdo(item))depois?.();}}><Ic n="x"/> Cancelar RDO</Btn>}</RecordMore>;
   const reabrirRdo=async()=>{
     if(currentUser?.role!=="admin"||!rdo.id||!dispatchCommand)return;
     const motivo=await pedirMotivo({title:`Reabrir o ${nomeRdo(rdo)}?`,description:"O diário volta para edição e a revisão técnica atual perde a validade. Escreva pelo menos 8 caracteres.",reasonLabel:"Justificativa administrativa",confirmLabel:"Reabrir RDO",tone:"primary"});
@@ -286,6 +288,7 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
     const climas=Object.values(item.clima||{});
     return (filtroObraRdo==="all"||item.obraId===filtroObraRdo)&&(filtroStatusRdo==="all"||item.status===filtroStatusRdo)&&(filtroClimaRdo==="all"||climas.includes(filtroClimaRdo))&&(!inicioRdo||item.data>=inicioRdo)&&(!fimRdo||item.data<=fimRdo)&&(!q||String(item.codigo||"").includes(q)||String(item.descricao||item.ocorrencias||item.pendencias||"").toLocaleLowerCase("pt-BR").includes(q)||String(obra?.name||"").toLocaleLowerCase("pt-BR").includes(q));
   }).sort((a,b)=>(b.data||"").localeCompare(a.data||"")||Number(b.codigo||0)-Number(a.codigo||0)),[data.rdos,data.obras,buscaRdo,filtroObraRdo,filtroStatusRdo,filtroClimaRdo,inicioRdo,fimRdo]);
+  const paginaRdos=useRecordPage("rdo",rdosFiltrados,JSON.stringify([buscaRdo,filtroObraRdo,filtroStatusRdo,filtroClimaRdo,inicioRdo,fimRdo]));
 
 
   // ---- Equipamentos na obra (do cadastro de Equipamentos) ----
@@ -573,14 +576,15 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
       </div>
       </TaskDisclosure>
       {(activeFilters>0||buscaRdo)&&rdosFiltrados.length>0&&<div>{limpar}</div>}
+      {paginaRdos.pageCount>1&&<RecordListPagination pagination={paginaRdos} label="relatórios" singular={/** @type {any} */ ("relatório")}/>}
       <div style={{display:"grid",gridTemplateColumns:cols(1,2,3),gap:"var(--arcd-space-2)"}}>
-        {rdosFiltrados.map(item=>{const obra=obraPorIdRdo.get(item.obraId);const statusLabel=item.status==="concluido"?"Concluído":item.status==="cancelado"?"Cancelado":"Em preparação";const statusColor=item.status==="concluido"?C.muted:item.status==="cancelado"?C.red:C.orange;return <article key={item.id} className="rdo-history-card" data-status={item.status||"preparacao"}>
+        {paginaRdos.rows.map(item=>{const obra=obraPorIdRdo.get(item.obraId);const statusLabel=item.status==="concluido"?"Concluído":item.status==="cancelado"?"Cancelado":"Em preparação";const statusColor=item.status==="concluido"?C.muted:item.status==="cancelado"?C.red:C.orange;return <article key={item.id} className="rdo-history-card" data-status={item.status||"preparacao"}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)"}}><div><b style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)"}}>RDO-{String(item.codigo||0).padStart(3,"0")} · {fmtDate(item.data)}</b><p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>{obra?.name||"Obra removida"}</p></div><Badge color={statusColor}>{statusLabel}</Badge></div>
-          <p className="brk" style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-muted)",marginTop:"var(--arcd-space-2)",minHeight:28,lineHeight:"var(--arcd-line-height-normal)"}}>{[item.descricao,item.ocorrencias,item.pendencias].filter(Boolean).join(" · ")||item.responsavel||"Sem descrição informada."}</p>
+          <p className="brk" style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-muted)",marginTop:"var(--arcd-space-2)",lineHeight:"var(--arcd-line-height-normal)"}}>{[item.descricao,item.ocorrencias,item.pendencias].filter(Boolean).join(" · ")||item.responsavel||"Sem descrição informada."}</p>
           {item.status==="cancelado"&&<p className="rdo-cancel-reason"><b>Motivo do cancelamento:</b> {item.motivoCancelamento||"Não informado"}</p>}
           {(item.fotos||[]).length>0&&<div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}>{item.fotos.slice(0,4).map((foto,i)=><StandardButton variant="secondary" key={foto.url} onClick={()=>setFotoPreviewRdo({foto,item,index:i})} title="Ver foto" className="rdo-history-photo"><CompanyAssetImage src={foto.url} alt={foto.legenda||`Foto ${i+1}`} style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>{i===3&&item.fotos.length>4&&<span style={{position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center",background:"var(--arcd-surface-overlay)",color:"var(--arcd-text-inverse)",fontWeight:"var(--arcd-font-weight-semibold)"}}>+{item.fotos.length-4}</span>}</StandardButton>)}</div>}
-          {(item.fotos?.length||item.anexos?.length)>0&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-2)"}}>{[item.fotos?.length&&contar(item.fotos.length,'foto','fotos'),item.anexos?.length&&contar(item.anexos.length,'documento','documentos')].filter(Boolean).join(' · ')}</p>}
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-2)"}}><Btn size="sm" v="secondary" onClick={()=>abrirRdo(item)}><Ic n={fieldReportIsReadOnly(item)?"eye":"edit"}/> {fieldReportIsReadOnly(item)?"Consultar":"Abrir e editar"}</Btn><Btn size="sm" v="secondary" onClick={()=>imprimirRdo(item)}><Ic n="fileText"/> PDF</Btn><Btn size="sm" v="secondary" loading={duplicando===item.id} onClick={()=>enviarCopia(item.id,()=>duplicarRdo(item))}><Ic n="copy"/> Duplicar</Btn>{item.status!=="cancelado"&&menuCancelar(item)}</div>
+          {<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-2)"}}>{[[...new Set(Object.values(item.clima||{}).filter(Boolean))].map(v=>CLIMA_OPC.find(o=>o.v===v)?.l||v).join(" e "),item.servicos?.length&&contar(item.servicos.length,"serviço","serviços"),item.fotos?.length&&contar(item.fotos.length,'foto','fotos'),item.anexos?.length&&contar(item.anexos.length,'documento','documentos')].filter(Boolean).join(' · ')}</p>}
+          <div style={{display:"flex",flexWrap:"wrap",gap:"var(--arcd-space-2)",marginTop:"var(--arcd-space-2)"}}><Btn size="sm" v="secondary" onClick={()=>abrirRdo(item)}><Ic n={fieldReportIsReadOnly(item)?"eye":"edit"}/> {fieldReportIsReadOnly(item)?"Consultar":"Abrir e editar"}</Btn><Btn size="sm" v="secondary" onClick={()=>imprimirRdo(item)}><Ic n="fileText"/> PDF</Btn>{menuCancelar(item,undefined,<Btn size="sm" v="secondary" loading={duplicando===item.id} onClick={()=>enviarCopia(item.id,()=>duplicarRdo(item))}><Ic n="copy"/> Duplicar</Btn>)}</div>
         </article>})}
         {!rdosFiltrados.length&&(()=>{const total=(data.rdos||[]).length;const soObra=!inicioRdo&&!fimRdo&&filtroStatusRdo==="all"&&filtroClimaRdo==="all"&&!buscaRdo;
           if(!total)return <div className="rdo-empty"><strong>Nenhum diário registrado ainda</strong><p>O diário registra o dia na obra: equipe, clima, serviços e fotos. Use Novo relatório para começar.</p></div>;

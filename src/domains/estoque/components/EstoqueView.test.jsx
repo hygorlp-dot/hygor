@@ -18,7 +18,7 @@ it('a ação principal registra movimento; serviço executado e transferência f
   await render(vazio);
   const principal=botoes().filter(b=>b.getAttribute('data-mrc-role')==='primary'||b.dataset.variant==='primary');
   expect(principal.map(b=>b.textContent.trim())).toEqual(['Registrar movimento']);
-  const servico=botoes().find(b=>b.textContent.includes('Executei um serviço'));
+  const servico=botoes().find(b=>b.textContent.includes('Baixar materiais de um serviço'));
   expect(servico).toBeTruthy();
   expect(servico.getAttribute('data-mrc-role')).not.toBe('primary');
   expect(botoes().some(b=>b.textContent.includes('Movimento avulso'))).toBe(false);
@@ -134,5 +134,30 @@ it('insumo é achado pelo código e abre por botão; composição tem Editar e e
   expect(container.querySelector('button[aria-label="Editar composição Alvenaria"]').textContent).toBe('Editar');
   await act(async()=>naPagina(container,'Excluir composição').click());
   expect(document.querySelector('[role="dialog"]').textContent).toContain('Excluir a composição Alvenaria?');
+  expect(dispatch).not.toHaveBeenCalled();
+});
+
+it('o saldo leva aos movimentos do material e à saída já preenchida',async()=>{
+  await abrir(comSaldo,vi.fn());
+  await act(async()=>container.querySelector('button[aria-label="Registrar saída de Areia"]').click());
+  const selects=[...document.querySelector('[role="dialog"]').querySelectorAll('select')].map(s=>s.value);
+  expect(selects.slice(0,3)).toEqual(['consumo','o1','m2']);
+  await act(async()=>naPagina(document.querySelector('[role="dialog"]'),'Cancelar').click());
+  await act(async()=>container.querySelector('button[aria-label="Ver movimentos de Areia"]').click());
+  expect(container.textContent).toContain('+1.234,5 m3');
+  expect(container.textContent).not.toContain('+2 sc');
+});
+
+it('sem composição, o serviço leva a criar uma; sem insumo, o erro fica no campo',async()=>{
+  const dispatch=vi.fn(async()=>({ok:true}));
+  await abrir(comSaldo,dispatch);
+  await act(async()=>naPagina(container,'Baixar materiais de um serviço').click());
+  await act(async()=>naPagina(document.querySelector('[role="dialog"]'),'Criar composição').click());
+  const dialogo=document.querySelector('[role="dialog"]');
+  expect(dialogo.textContent).toContain('Nova composição');
+  await digitar(dialogo.querySelector('input[placeholder="Alvenaria de vedação"]'),'Alvenaria');
+  await act(async()=>naPagina(dialogo,'Salvar').click());
+  expect(dialogo.textContent).toContain('Selecione ao menos um insumo e informe o consumo.');
+  expect(dialogo.querySelectorAll('[aria-invalid="true"]')).toHaveLength(2);
   expect(dispatch).not.toHaveBeenCalled();
 });

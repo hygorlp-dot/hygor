@@ -4,7 +4,7 @@
 import { active } from "../financeiro/ledger.js";
 import { previewCompanyRecurrences } from "../financeiro/recurrence-preview.js";
 
-const expenseAmount = value => {
+export const expenseAmount = value => {
   if (typeof value === "number") return value;
   if (typeof value !== "string") return NaN;
   const text = value.trim();

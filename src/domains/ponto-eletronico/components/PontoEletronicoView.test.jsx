@@ -118,6 +118,19 @@ describe("consulta de batidas", () => {
     expect(botao("Atualizar")).toBeUndefined();
     await clicar(botao("Tentar de novo"));
     expect(snapshot.refresh).toHaveBeenCalledOnce();
+    // As configurações continuam acessíveis, com a situação de cada cadastro.
+    await clicar(container.querySelector("#pe-tab-configuracoes"));
+    expect(container.querySelector("#pe-panel-configuracoes").hidden).toBe(false);
+    expect(container.querySelector("#pe-panel-configuracoes").textContent).toContain("Aparelhos da obra");
+    expect(container.textContent).toContain("Não foi possível consultar o ponto eletrônico");
+  });
+
+  it("Ver aparelhos abre a aba Configurações com a seção aberta", async () => {
+    renderizar();
+    Element.prototype.scrollIntoView ||= () => {};
+    await clicar(botao("Ver aparelhos"));
+    expect(container.querySelector("#pe-tab-configuracoes").getAttribute("aria-selected")).toBe("true");
+    expect(container.querySelector("#pe-aparelhos").open).toBe(true);
   });
 
   it("preserva o snapshot da mesma consulta e informa a atualização que falhou", () => {
@@ -163,8 +176,11 @@ describe("consulta de batidas", () => {
     expect(container.textContent).toContain("Consulta do banco de horas: obra-a");
     expect(controle("Dia")).toBeUndefined();
     act(() => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true })));
-    expect(container.querySelector("#pe-tab-relatorios").getAttribute("aria-selected")).toBe("true");
-    expect(document.activeElement).toBe(container.querySelector("#pe-tab-relatorios"));
+    expect(container.querySelector("#pe-tab-configuracoes").getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(container.querySelector("#pe-tab-configuracoes"));
+    expect(container.querySelector("#pe-panel-configuracoes").hidden).toBe(false);
+    expect(container.querySelector("#pe-panel-batidas").hidden).toBe(true);
+    act(() => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })));
     expect(container.querySelector("#pe-panel-relatorios").hidden).toBe(false);
     act(() => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true })));
     expect(container.querySelector("#pe-tab-batidas").getAttribute("aria-selected")).toBe("true");
@@ -281,6 +297,7 @@ describe("configurações com confirmação explícita", () => {
   it("preserva confirmação de desativação e exclusão com nomes explícitos", async () => {
     const confirmar = vi.spyOn(window, "confirm").mockReturnValue(false);
     renderizar();
+    expect(botao("Desativar aparelho Portaria Norte").closest("details.record-more")).toBeTruthy();
     await clicar(botao("Desativar aparelho Portaria Norte"));
     expect(chamarPontoEletronico).not.toHaveBeenCalled();
     expect(confirmar).toHaveBeenCalledWith(expect.stringContaining("Portaria Norte"));

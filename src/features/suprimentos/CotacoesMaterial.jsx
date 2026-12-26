@@ -7,8 +7,9 @@ import { FilterBar } from "../../design-system/patterns/FilterBar.jsx";
 import { WorkspaceNavigation } from "../../design-system/patterns/WorkspaceNavigation.jsx";
 import { useEnvioUnico } from "../../hooks/useEnvioUnico.js";
 import { useWorkspaceState } from "../../navigation/workspace-session.jsx";
-import { fmt, fmtCompact, fmtDate, today, uid } from "../../legacy/format.js";
+import { fmt, fmtCompact, fmtDateFull, today, uid } from "../../legacy/format.js";
 import { contar } from "../../design-system/copy.js";
+import { DataTable } from "../../design-system/data/DataTable.jsx";
 import { EmptyState } from "../../design-system/patterns/FeedbackState.jsx";
 import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
 import { ModalCotacaoWhatsApp } from "../../domains/compras/LegacySupport.jsx";
@@ -50,7 +51,7 @@ const calcCurvaMateriais = (data, hojeIso) => {
     const itens = (orc?.itens||[]).filter(it=>it.tipo!=="titulo"&&it.codigo&&Number(it.quantidade||0)>0);
     if(!orc||!itens.length||!plano){
       const podePlanejar=Boolean(plano||getPlanningBudget(data,obra.id).budget);
-      pendencias.push({obra,orcamento:!orc?"Sem orçamento de controle disponível":!itens.length?"Orçamento sem itens com código e quantidade":"",
+      pendencias.push({obra,orcamento:!orc?"Esta obra ainda não tem orçamento aprovado para cotar":!itens.length?"O orçamento não tem materiais com código e quantidade preenchidos":"",
         planejamento:!plano?"Sem planejamento da obra":"",podePlanejar});
     }
     if (!plano || !orc) return;
@@ -141,11 +142,26 @@ const calcCurvaMateriais = (data, hojeIso) => {
 // grupo de menu "Suprimentos" (que já agrupa Compras+Estoque) nem com o
 // motor de marcos/curva ABC em src/domains/suprimentos - três coisas
 // diferentes que disputavam o mesmo nome (raio-X de 25/08/2026).
+// Compara o preço digitado com o último conhecido. Só informa: nada impede salvar.
+const referenciaPreco = ({ ultima, base, preco }) => {
+  const ref = Number(ultima?.preco || base || 0);
+  if (!ref) return undefined;
+  const dif = Number(preco) > 0 ? Math.round((Number(preco)/ref-1)*100) : 0;
+  return `${ultima ? `Última cotação, em ${fmtDateFull(ultima.data)}` : "Preço da base"}: ${fmt(ref)}.${dif ? ` O digitado está ${Math.abs(dif)}% ${dif>0?"acima":"abaixo"}.` : ""}`;
+};
+
+const caixa = { display:"flex", justifyContent:"space-between", alignItems:"center", flexWrap:"wrap", gap:"var(--arcd-space-2)", background:"var(--arcd-surface-card)", border:"var(--arcd-border-width) solid var(--arcd-border-default)", borderRadius:"var(--arcd-box-radius)", padding:"var(--arcd-space-3)" };
+const pilha = { display:"flex", flexDirection:"column", gap:"var(--arcd-space-2)" };
+const legenda = { fontSize:"var(--arcd-type-label)", color:"var(--arcd-text-secondary)" };
+const detalhe = { ...legenda, fontSize:"var(--arcd-type-caption)" };
+const forte = { fontSize:"var(--arcd-type-body)", fontWeight:600, color:"var(--arcd-text-primary)" };
+
 export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }) {
   const {navigate}=useWorkflow();
   const [aba, setAba] = useWorkspaceState("supr","area","curva");   // curva | precos | alertas
   const [busca, setBusca] = useWorkspaceState("supr","busca","");
   const [filtroClasse, setFiltroClasse] = useWorkspaceState("supr","classe","todas");
+  const [obraNome, setObraNome] = useWorkspaceState("supr","obra","");
   const [enviando, enviar] = useEnvioUnico();
   const [cotModal, setCotModal] = useState(null);   // {codigo, descricao, unidade}
 
@@ -162,13 +178,14 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
     ok:      {label:"No prazo", tone:"neutral"},
     sem_data:{label:"Sem data", tone:"neutral"},
   };
-  const novaCotacao = l => setCotModal({ codigo:l.codigo, descricao:l.descricao, unidade:l.unidade, fornecedorId:"", fornecedorNome:"", preco:"", data:today(), obs:"" });
+  const novaCotacao = l => setCotModal({ ultima:l.ultimaCotacao, base:l.precoBase, codigo:l.codigo, descricao:l.descricao, unidade:l.unidade, fornecedorId:"", fornecedorNome:"", preco:"", data:today(), obs:"" });
 
   const linhasFiltradas = curva.linhas
     .filter(l => filtroClasse==="todas" || l.classe===filtroClasse)
+    .filter(l => !obraNome || l.obras.includes(obraNome))
     .filter(l => [l.codigo,l.descricao].join(" ").toLowerCase().includes(busca.trim().toLowerCase()));
   const pesquisasVencidas = linhasFiltradas.filter(l => l.pesquisaVencida);
-  const filtrado = Boolean(busca.trim()) || filtroClasse!=="todas";
+  const filtrado = Boolean(busca.trim()) || filtroClasse!=="todas" || Boolean(obraNome);
 
   // Ordena a curva por urgência de compra (atrasado > urgente > ...), depois classe.
   const ordemStatus = { atrasado:0, urgente:1, proximo:2, ok:3, sem_data:4 };
@@ -179,14 +196,14 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
   // Salvar uma cotação de fornecedor.
   const salvarCotacao = async f => {
     const erros = { fornecedor:!f.fornecedorId && !f.fornecedorNome.trim() && "Escolha ou digite o fornecedor.", preco:!(Number(f.preco)>0) && "Informe um preço maior que zero." };
-    if(erros.fornecedor||erros.preco){ setCotModal({...f,erros}); return; }
+    if(erros.fornecedor||erros.preco){ setCotModal({...f,erros}); requestAnimationFrame(()=>document.querySelector('[role="dialog"] [aria-invalid="true"]')?.focus()); return; }
     const nova = {
       id: uid(), codigo: f.codigo, descricao: f.descricao, unidade: f.unidade||"UN",
       fornecedorId: f.fornecedorId||"", fornecedorNome: f.fornecedorId ? fornName(f.fornecedorId) : (f.fornecedorNome||""),
       preco: Number(f.preco), data: f.data||today(), obs: f.obs||"",
     };
     const result = await update(atual => ({ ...atual, cotacoesMaterial: [...(atual.cotacoesMaterial||[]), nova] }));
-    if(!result?.ok){ showToast("O servidor não confirmou a cotação. Os dados continuam abertos para uma nova tentativa.","error"); return; }
+    if(!result?.ok){ showToast("A cotação não foi salva. Os dados continuam aqui; tente de novo.","error"); return; }
     setCotModal(null);
     showToast("Cotação registrada.");
   };
@@ -195,12 +212,12 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
   const totalUrgente  = curva.linhas.filter(l=>l.statusCompra==="urgente").length;
   const economiaPotencial = curva.linhas.reduce((s,l)=> s + (l.economiaVsBase>0 ? l.economiaVsBase*l.quantidade : 0), 0);
 
-  // Cotacao em massa dos itens atrasados/urgentes da carteira.
+  // Cotacao em massa dos itens atrasados/urgentes do filtro, até 20 por mensagem.
   const [cotWppS, setCotWppS] = useState(false);
-  const itensUrgentes = curva.linhas
-    .filter(l => l.statusCompra === "atrasado" || l.statusCompra === "urgente")
-    .slice(0, 20)
+  const urgentes = linhasCurva.filter(l => l.statusCompra === "atrasado" || l.statusCompra === "urgente");
+  const itensUrgentes = urgentes.slice(0, 20)
     .map(l => ({ descricao: l.descricao, qtd: Number(l.quantidade.toFixed(2)), unidade: l.unidade || "" }));
+  const qtdUrgentes = urgentes.length>20 ? `20 de ${urgentes.length}` : urgentes.length;
 
   // Uma obra pendente e curva vazia: a causa sobe para o vazio, sem repetir a lista abaixo.
   const unicaPendencia=curva.linhas.length===0&&curva.pendencias.length===1?curva.pendencias[0]:null;
@@ -221,22 +238,22 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
       <PageHero
         title="Curva e preços"
         description={`Quando comprar cada material e quanto ele custa · ${contar(curva.linhas.length,"material","materiais")} nas obras`}
-        actions={itensUrgentes.length>0&&<Btn size="sm" v="secondary" onClick={()=>setCotWppS(true)}><Ic n="cart"/> Cotar urgentes ({itensUrgentes.length})</Btn>}
+        actions={itensUrgentes.length>0&&<Btn size="sm" v="secondary" onClick={()=>setCotWppS(true)}><Ic n="cart"/> Cotar urgentes ({qtdUrgentes})</Btn>}
       />
-      {cotWppS&&<ModalCotacaoWhatsApp titulo={`Cotação · ${contar(itensUrgentes.length,"item urgente","itens urgentes")} da carteira`}
+      {cotWppS&&<ModalCotacaoWhatsApp titulo={`Cotação · ${contar(itensUrgentes.length,"item urgente","itens urgentes")}`}
         itens={itensUrgentes} fornecedores={fornecedores} pedidos={data.pedidos} materiais={data.materiais} data={data}
         onClose={()=>setCotWppS(false)}/>}
 
       {/* A causa vem no próprio vazio: com uma obra pendente, o vazio diz o que falta e leva à tela certa. */}
       {curva.linhas.length===0&&<EmptyState title="Nenhum material na curva"
         description={unicaPendencia?`${unicaPendencia.obra.name||unicaPendencia.obra.id}: ${causaPendencia(unicaPendencia)}. A curva cruza o orçamento (o que comprar) com o planejamento (quando comprar).`
-          :curva.pendencias.length?`${contar(new Set(curva.pendencias.map(p=>p.obra.id)).size,"obra precisa","obras precisam")} de orçamento ou planejamento. Veja abaixo o que falta em cada uma.`
+          :curva.pendencias.length?`${contar(new Set(curva.pendencias.map(p=>p.obra.id)).size,"obra precisa","obras precisam")} de orçamento ou planejamento. Veja o que falta abaixo.`
           :"Cadastre uma obra com orçamento e planejamento para montar a curva."}
         action={unicaPendencia&&acoesPendencia(unicaPendencia)}/>}
       {curva.pendencias.length>0&&!unicaPendencia&&<TaskDisclosure summary="O que falta em cada obra" defaultOpen={curva.linhas.length===0}>
-        <ul className="grid gap-3">{curva.pendencias.map(pendencia=><li key={`${pendencia.obra.id}-${pendencia.planejamento}`}>
-          <strong>{pendencia.obra.name||pendencia.obra.id}</strong>
-          <p>{causaPendencia(pendencia)}</p>
+        <ul className="grid gap-2">{curva.pendencias.map(pendencia=><li key={`${pendencia.obra.id}-${pendencia.planejamento}`} style={caixa}>
+          <div><strong>{pendencia.obra.name||pendencia.obra.id}</strong>
+          <p>{causaPendencia(pendencia)}</p></div>
           {acoesPendencia(pendencia)}
         </li>)}</ul>
       </TaskDisclosure>}
@@ -252,150 +269,72 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
       {/* filtros comuns */}
       <FilterBar label="Filtros dos materiais" layout="grid">
         <Inp label="Buscar material" value={busca} onChange={setBusca} placeholder="Nome ou código"/>
+        <Sel label="Obra" value={obraNome} onChange={setObraNome} options={[{v:"",l:"Todas as obras"},...[...new Set([...curva.linhas.flatMap(l=>l.obras),...(obraNome?[obraNome]:[])])].map(o=>({v:o,l:o}))]}/>
         <Sel label="Classe" value={filtroClasse} onChange={setFiltroClasse} options={[{v:"todas",l:"Todas as classes"},{v:"A",l:"Classe A"},{v:"B",l:"Classe B"},{v:"C",l:"Classe C"}]}/>
       </FilterBar>
-      {filtrado&&!linhasFiltradas.length&&aba!=="alertas"&&<EmptyState title="Nenhum material neste filtro" description="Procure por outro nome ou código, ou escolha outra classe." action={<Button variant="secondary" onClick={()=>{setBusca("");setFiltroClasse("todas");}}>Limpar filtros</Button>}/>}
+      <p style={legenda}>Classe A: materiais que somam 80% do valor. B: os 15% seguintes. C: os demais.{obraNome&&" As quantidades somam todas as obras que usam o material."}{urgentes.length>20&&" Cotar urgentes leva 20 itens por vez; filtre por obra ou classe para cotar os demais."}</p>
+      {filtrado&&!linhasFiltradas.length&&aba!=="alertas"&&<EmptyState title="Nenhum material neste filtro" description="Procure por outro nome ou código, outra obra ou outra classe." action={<Button variant="secondary" onClick={()=>{setBusca("");setFiltroClasse("todas");setObraNome("");}}>Limpar filtros</Button>}/>}
 
       </>}
 
       {/* ---------- CURVA DE NECESSIDADE ---------- */}
-      {aba==="curva" && linhasCurva.length>0 && (
-        <div style={{ overflow:"auto", border:`var(--arcd-border-width) solid var(--arcd-border-default)`, borderRadius:"var(--arcd-box-radius)", background:"var(--arcd-surface-card)" }}>
-          <table className="arcd-data-table__table" style={{ width:"100%", borderCollapse:"collapse", minWidth:680 }}>
-            <thead><tr style={{ borderBottom:`var(--arcd-border-width) solid var(--arcd-border-default)` }}>
-              {["Material","Classe","Qtd","Comprar até","Situação","Obras"].map((h,i)=>(
-                <th key={h} style={{ textAlign:i===2?"right":"left", padding:"var(--arcd-space-2) var(--arcd-space-2)", color:"var(--arcd-text-secondary)", fontSize:"var(--arcd-type-label)", fontWeight:600, textTransform:"uppercase", whiteSpace:"nowrap" }}>{h}</th>
-              ))}
-            </tr></thead>
-            <tbody>
-              {linhasCurva.map(l=>{
-                return (
-                  <tr key={l.codigo} style={{ borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)` }}>
-                    <td style={{ padding:"var(--arcd-space-2) var(--arcd-space-2)" }}>
-                      <div style={{ fontWeight:600, color:"var(--arcd-text-primary)" }}>{l.descricao}</div>
-                      <div style={{ fontSize:"var(--arcd-type-caption)", color:"var(--arcd-text-secondary)" }}>{l.fonte} {l.codigo}</div>
-                    </td>
-                    <td style={{ padding:"var(--arcd-space-2) var(--arcd-space-2)" }}>
-                      <Badge>{l.classe}</Badge>
-                    </td>
-                    <td style={{ padding:"var(--arcd-space-2) var(--arcd-space-2)", textAlign:"right", color:"var(--arcd-text-primary)", whiteSpace:"nowrap" }}>{l.quantidade.toLocaleString("pt-BR")} {l.unidade}</td>
-                    <td style={{ padding:"var(--arcd-space-2) var(--arcd-space-2)", whiteSpace:"nowrap" }}>
-                      {l.dataCompra ? <span style={{ fontWeight:600 }}>{fmtDate(l.dataCompra)}</span> : <span style={{ color:"var(--arcd-text-secondary)" }}>—</span>}
-                      {l.diasAteComprar!==null && <div style={{ fontSize:"var(--arcd-type-caption)", color:"var(--arcd-text-secondary)" }}>{l.diasAteComprar<0?`há ${contar(-l.diasAteComprar,"dia","dias")}`:l.diasAteComprar?`em ${contar(l.diasAteComprar,"dia","dias")}`:"hoje"}</div>}
-                    </td>
-                    <td style={{ padding:"var(--arcd-space-2) var(--arcd-space-2)" }}>
-                      <StatusBadge status={l.statusCompra} catalog={STAT}/>
-                    </td>
-                    <td style={{ padding:"var(--arcd-space-2) var(--arcd-space-2)", fontSize:"var(--arcd-type-table)", color:"var(--arcd-text-secondary)", maxWidth:130, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{l.obras.join(", ")}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {aba==="curva" && linhasCurva.length>0 && <DataTable key={`${busca}|${filtroClasse}|${obraNome}`} rowKey="codigo" data={linhasCurva}
+        columns={[
+          {key:"descricao",header:"Material",hideable:false,render:l=><><b>{l.descricao}</b><div style={detalhe}>{l.fonte} {l.codigo}</div></>},
+          {key:"classe",header:"Classe",hideable:false,render:l=><Badge>{l.classe}</Badge>},
+          {key:"quantidade",header:"Quantidade",align:"end",sortable:false,hideable:false,render:l=>`${l.quantidade.toLocaleString("pt-BR")} ${l.unidade}`},
+          {key:"dataCompra",header:"Comprar até",hideable:false,render:l=>l.dataCompra?<><b>{fmtDateFull(l.dataCompra)}</b><div style={detalhe}>{l.diasAteComprar<0?`há ${contar(-l.diasAteComprar,"dia","dias")}`:l.diasAteComprar?`em ${contar(l.diasAteComprar,"dia","dias")}`:"hoje"}</div></>:"—"},
+          {key:"statusCompra",header:"Situação",hideable:false,sortValue:l=>ordemStatus[l.statusCompra],render:l=><StatusBadge status={l.statusCompra} catalog={STAT}/>},
+          {key:"obras",header:"Obras",hideable:false,render:l=>l.obras.join(", ")},
+        ]}
+        mobileConfig={{title:l=>l.descricao,subtitle:l=>`Classe ${l.classe} · ${l.fonte||""} ${l.codigo}`,status:l=><StatusBadge status={l.statusCompra} catalog={STAT}/>,primaryFields:["dataCompra","quantidade","obras"]}}/>}
 
       {/* ---------- COMPARAÇÃO DE PREÇOS ---------- */}
-      {aba==="precos" && curva.linhas.length>0 && (
-        <div style={{ display:"flex", flexDirection:"column", gap:"var(--arcd-space-2)" }}>
-          {linhasFiltradas.map(l=>{
-            const temCot = !!l.melhorCotacao;
-            const maisBarato = l.economiaVsBase > 0;
-            return (
-              <div key={l.codigo} style={{ background:"var(--arcd-surface-card)", border:`var(--arcd-border-width) solid var(--arcd-border-default)`, borderRadius:"var(--arcd-box-radius)", padding:"var(--arcd-space-3) var(--arcd-space-3)" }}>
-                <div style={{ display:"flex", justifyContent:"space-between", gap:"var(--arcd-space-2)", marginBottom:"var(--arcd-space-2)", flexWrap:"wrap" }}>
-                  <div style={{ minWidth:0 }}>
-                    <Badge>Classe {l.classe}</Badge>{" "}
-                    <b style={{ fontSize:"var(--arcd-type-body)", color:"var(--arcd-text-primary)" }}>{l.descricao}</b>
-                    <div style={{ fontSize:"var(--arcd-type-caption)", color:"var(--arcd-text-secondary)", marginTop:1 }}>{l.fonte} {l.codigo} · {l.unidade}</div>
-                  </div>
-                  <Btn size="sm" v="secondary" ariaLabel={`Registrar cotação de ${l.descricao}`} onClick={()=>novaCotacao(l)}>
-                    <Ic n="plus"/> Registrar cotação
-                  </Btn>
-                </div>
-                <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:"var(--arcd-space-2)" }}>
-                  <div>
-                    <p style={{ fontSize:"var(--arcd-type-caption)", color:"var(--arcd-text-secondary)", textTransform:"uppercase", letterSpacing:.4 }}>Base ({l.fonte})</p>
-                    <p style={{ fontSize:"var(--arcd-type-body)", fontWeight:600, color:"var(--arcd-text-primary)" }}>{fmt(l.precoBase)}</p>
-                  </div>
-                  <div>
-                    <p style={{ fontSize:"var(--arcd-type-caption)", color:"var(--arcd-text-secondary)", textTransform:"uppercase", letterSpacing:.4 }}>Melhor fornecedor</p>
-                    {temCot
-                      ? <><p style={{ fontSize:"var(--arcd-type-body)", fontWeight:600, color:maisBarato?"var(--arcd-text-primary)":"var(--arcd-danger-text)" }}>{fmt(l.melhorCotacao.preco)}</p>
-                          <p style={{ fontSize:"var(--arcd-type-caption)", color:"var(--arcd-text-secondary)" }}>{l.melhorCotacao.fornecedorNome} · {fmtDate(l.melhorCotacao.data)}</p></>
-                      : <p style={{ fontSize:"var(--arcd-type-body)", color:"var(--arcd-text-secondary)", marginTop:"var(--arcd-space-half)" }}>Sem cotação</p>}
-                  </div>
-                  <div>
-                    <p style={{ fontSize:"var(--arcd-type-caption)", color:"var(--arcd-text-secondary)", textTransform:"uppercase", letterSpacing:.4 }}>Diferença</p>
-                    {temCot
-                      ? <p style={{ fontSize:"var(--arcd-type-body)", fontWeight:600, color:maisBarato?"var(--arcd-text-primary)":"var(--arcd-danger-text)" }}>
-                          {maisBarato?"−":"+"}{fmt(Math.abs(l.economiaVsBase))}
-                          <span style={{ fontSize:"var(--arcd-type-caption)", fontWeight:600 }}> ({Math.round(Math.abs(l.economiaPct))}%)</span>
-                        </p>
-                      : <p style={{ fontSize:"var(--arcd-type-body)", color:"var(--arcd-text-secondary)", marginTop:"var(--arcd-space-half)" }}>—</p>}
-                  </div>
-                </div>
-                {/* Sugestão de fornecedor */}
-                {temCot && (
-                  <div style={{ marginTop:"var(--arcd-space-2)", paddingTop:"var(--arcd-space-2)", borderTop:`var(--arcd-border-width) solid var(--arcd-border-subtle)`, display:"flex", alignItems:"center", gap:"var(--arcd-space-2)" }}>
-                    <Ic n="check" s={13}/>
-                    <span style={{ fontSize:"var(--arcd-type-label)", color:"var(--arcd-text-primary)" }}>
-                      Sugestão: <b>{l.melhorCotacao.fornecedorNome}</b> a {fmt(l.melhorCotacao.preco)}/{l.unidade}
-                      {maisBarato && `, economia de ${fmt(l.economiaVsBase*l.quantidade)} no total`}
-                    </span>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {aba==="precos" && <div style={pilha}>
+        {linhasFiltradas.map(l=>{
+          const cot = l.melhorCotacao, maisBarato = l.economiaVsBase > 0, tom = {...forte,color:maisBarato||!l.economiaVsBase?"var(--arcd-text-primary)":"var(--arcd-danger-text)"};
+          return <div key={l.codigo} style={caixa}>
+            <div style={{minWidth:0}}>
+              <Badge>Classe {l.classe}</Badge>{" "}<b style={forte}>{l.descricao}</b>
+              <div style={detalhe}>{l.fonte} {l.codigo} · {l.unidade}</div>
+            </div>
+            <Btn size="sm" v="secondary" ariaLabel={`Registrar cotação de ${l.descricao}`} onClick={()=>novaCotacao(l)}><Ic n="plus"/> Registrar cotação</Btn>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(3,minmax(0,1fr))", gap:"var(--arcd-space-2)", width:"100%" }}>
+              <div><p style={detalhe}>Base{l.fonte?` (${l.fonte})`:""}</p><p style={forte}>{fmt(l.precoBase)}</p></div>
+              <div><p style={detalhe}>Menor cotação</p>{cot?<><p style={tom}>{fmt(cot.preco)}</p><p style={detalhe}>{cot.fornecedorNome} · {fmtDateFull(cot.data)}</p></>:<p style={legenda}>Sem cotação</p>}</div>
+              <div><p style={detalhe}>Diferença</p>{cot?<><p style={tom}>{l.economiaVsBase?`${maisBarato?"−":"+"}${fmt(Math.abs(l.economiaVsBase))} (${Math.round(Math.abs(l.economiaPct))}%)`:"Mesmo preço"}</p>
+                {maisBarato&&<p style={detalhe}>Economia de {fmt(l.economiaVsBase*l.quantidade)} no total</p>}</>:<p style={legenda}>—</p>}</div>
+            </div>
+          </div>;
+        })}
+      </div>}
 
       {/* ---------- PESQUISA DE PREÇO (ALERTAS ABC) ---------- */}
-      {aba==="alertas" && curva.linhas.length>0 && (
-        <div style={{ display:"flex", flexDirection:"column", gap:"var(--arcd-space-2)" }}>
-          <p style={{ fontSize:"var(--arcd-type-label)", color:"var(--arcd-text-secondary)" }}>
-            Refaça a pesquisa da classe A a cada 30 dias, da B a cada 60 e da C a cada 90. Estes materiais passaram do prazo.
-          </p>
-          {!pesquisasVencidas.length
-            ? <EmptyState title="Nenhuma pesquisa vencida" description={filtrado?"Nenhum material deste filtro passou do prazo de pesquisa.":"Todos os materiais têm cotação dentro do prazo."}/>
-            : pesquisasVencidas.map(l=>(
-              <div key={l.codigo} style={{ background:"var(--arcd-surface-card)", border:`var(--arcd-border-width) solid var(--arcd-border-default)`, borderRadius:"var(--arcd-box-radius)", padding:"var(--arcd-space-2) var(--arcd-space-3)", display:"flex", justifyContent:"space-between", gap:"var(--arcd-space-2)", alignItems:"center", flexWrap:"wrap" }}>
-                <div style={{ minWidth:0 }}>
-                  <div style={{ display:"flex", alignItems:"center", gap:"var(--arcd-space-1)" }}>
-                    <Badge>Classe {l.classe}</Badge>
-                    <b style={{ fontSize:"var(--arcd-type-body)", color:"var(--arcd-text-primary)" }}>{l.descricao}</b>
-                  </div>
-                  <p style={{ fontSize:"var(--arcd-type-caption)", color:"var(--arcd-text-secondary)", marginTop:"var(--arcd-space-half)" }}>
-                    {l.ultimaPesquisa
-                      ? `Última pesquisa há ${contar(l.diasDesdePesquisa,"dia","dias")}, prazo de ${l.periodoPesquisa} dias`
-                      : "Nunca pesquisado"}
-                    {" · "}{l.fonte} {l.codigo}
-                  </p>
-                </div>
-                <Btn size="sm" v="secondary" ariaLabel={`Registrar cotação de ${l.descricao}`} onClick={()=>novaCotacao(l)}>
-                  Registrar cotação
-                </Btn>
-              </div>
-            ))}
-        </div>
-      )}
+      {aba==="alertas" && curva.linhas.length>0 && <div style={pilha}>
+        <p style={legenda}>Refaça a pesquisa da classe A a cada 30 dias, da B a cada 60 e da C a cada 90. Estes materiais passaram do prazo.</p>
+        {!pesquisasVencidas.length
+          ? <EmptyState title="Nenhuma pesquisa vencida" description={filtrado?"Nenhum material deste filtro passou do prazo de pesquisa.":"Todos os materiais têm cotação dentro do prazo."}/>
+          : pesquisasVencidas.map(l=><div key={l.codigo} style={caixa}>
+            <div style={{minWidth:0}}>
+              <Badge>Classe {l.classe}</Badge>{" "}<b style={forte}>{l.descricao}</b>
+              <p style={detalhe}>{l.ultimaPesquisa?`Última pesquisa há ${contar(l.diasDesdePesquisa,"dia","dias")}, prazo de ${l.periodoPesquisa} dias`:"Nunca pesquisado"} · {l.fonte} {l.codigo}</p>
+            </div>
+            <Btn size="sm" v="secondary" ariaLabel={`Registrar cotação de ${l.descricao}`} onClick={()=>novaCotacao(l)}><Ic n="plus"/> Registrar cotação</Btn>
+          </div>)}
+      </div>}
 
       {/* Modal de cotação */}
       {cotModal && (
         <Modal title="Registrar cotação de preço" onClose={()=>setCotModal(null)}>
-          <div style={{ display:"flex", flexDirection:"column", gap:"var(--arcd-space-2)" }}>
-            <div style={{ background:"var(--arcd-surface-card)", borderRadius:"var(--arcd-radius-control)", padding:"var(--arcd-space-2) var(--arcd-space-2)" }}>
-              <p style={{ fontSize:"var(--arcd-type-body)", fontWeight:600, color:"var(--arcd-text-primary)" }}>{cotModal.descricao}</p>
-              <p style={{ fontSize:"var(--arcd-type-caption)", color:"var(--arcd-text-secondary)" }}>{cotModal.codigo} · {cotModal.unidade}</p>
-            </div>
+          <div style={pilha}>
+            <div><p style={forte}>{cotModal.descricao}</p><p style={detalhe}>{cotModal.codigo} · {cotModal.unidade}</p></div>
             <Sel label="Fornecedor *" error={!cotModal.fornecedorId&&!cotModal.fornecedorNome.trim()&&cotModal.erros?.fornecedor||""} value={cotModal.fornecedorId} onChange={v=>setCotModal(f=>({...f,fornecedorId:v}))}
               options={[{v:"",l:"Escolher ou digitar abaixo"}, ...fornecedores.map(f=>({v:f.id,l:f.nome}))]}/>
             {!cotModal.fornecedorId && (
               <Inp label="Ou nome do fornecedor" value={cotModal.fornecedorNome} onChange={v=>setCotModal(f=>({...f,fornecedorNome:v}))} placeholder="Depósito X"/>
             )}
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"var(--arcd-space-2)" }}>
-              <Inp label="Preço unitário (R$) *" error={!(Number(cotModal.preco)>0)&&cotModal.erros?.preco||""} type="number" value={cotModal.preco} onChange={v=>setCotModal(f=>({...f,preco:v}))}/>
+              <Inp label="Preço unitário (R$) *" error={!(Number(cotModal.preco)>0)&&cotModal.erros?.preco||""} type="number" description={referenciaPreco(cotModal)} value={cotModal.preco} onChange={v=>setCotModal(f=>({...f,preco:v}))}/>
               <Inp label="Data" type="date" value={cotModal.data} onChange={v=>setCotModal(f=>({...f,data:v}))}/>
             </div>
             <Inp label="Observação" value={cotModal.obs} onChange={v=>setCotModal(f=>({...f,obs:v}))} placeholder="Prazo de entrega, condição..."/>

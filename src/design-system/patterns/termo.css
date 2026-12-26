@@ -13,10 +13,12 @@
   min-block-size: var(--arcd-icon-size-md);
   inline-size: auto;
   block-size: auto;
+  /* O alvo de toque não pode aumentar a linha do rótulo. */
+  margin-block: -1rem;
   padding: 0;
   color: var(--arcd-text-secondary);
 }
 .mrc-termo-dica svg { inline-size: var(--arcd-icon-size-sm); block-size: var(--arcd-icon-size-sm); }
 @media (pointer: coarse), (max-width: 767px) {
-  [data-theme] .mrc-termo-dica { min-inline-size: var(--arcd-touch-target-min); min-block-size: var(--arcd-touch-target-min); margin-block: calc(var(--arcd-space-3) * -1); }
+  [data-theme] .mrc-termo-dica { min-inline-size: var(--arcd-touch-target-min); min-block-size: var(--arcd-touch-target-min); }
 }

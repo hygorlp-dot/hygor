@@ -25,7 +25,6 @@
 .work-files-actions,.work-files-toolbar,.work-files-breadcrumb { display:flex; flex-wrap:wrap; gap:var(--arcd-space-2); align-items:center; }
 .work-files-toolbar { justify-content:space-between; }
 .work-files-toolbar p,.work-files-status { font-size:.875rem; margin:0; }
-.work-files-status { min-height:1.25rem; }
 .work-files-layout { display:flex; align-items:flex-start; min-width:0; gap:var(--arcd-space-4); }
 .work-files-mobile-folder { display:none; }
 .work-files-sidebar { flex:0 0 230px; min-width:0; padding:var(--arcd-space-4); background:var(--arcd-surface-card); border:var(--arcd-border-width) solid var(--arcd-border-default); border-radius:var(--arcd-radius-md,8px); }

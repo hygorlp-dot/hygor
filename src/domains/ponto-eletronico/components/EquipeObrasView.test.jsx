@@ -36,3 +36,16 @@ it("com consulta anterior e falha nova diz a hora mostrada num só aviso", () =>
   expect(alertas[0].textContent).toContain("Mostrando a consulta das 11:15");
   expect(container.textContent).not.toContain("Consulta automática a cada 20 segundos");
 });
+
+it("o indicador filtra a situação sem zerar os outros, e as obras vazias aparecem pelo nome", () => {
+  const pessoa = (id, nome, situacao, obraId = "") => ({ id, nome, situacao, obraId, pendencias: [], eventos: [] });
+  render({ snapshot: { dia: "2026-12-25", fuso: "America/Recife", servidorMs: "2026-12-25T14:15:00Z", limitacoes: [], obras: [{ id: "a", name: "Obra A" }, { id: "b", name: "Obra B" }],
+    pessoas: [pessoa("1", "Ana", "atividade", "a"), pessoa("2", "Bia", "falta")] } });
+  const kpi = rotulo => [...container.querySelectorAll(".mrc-kpi__action")].find(el => el.textContent.startsWith(rotulo));
+  expect(container.querySelectorAll(".mrc-kpi__action")).toHaveLength(4);
+  expect(container.querySelector(".mrc-task-disclosure").textContent).toContain("Obra B");
+  act(() => kpi("Faltas confirmadas").click());
+  expect(kpi("Faltas confirmadas").getAttribute("aria-pressed")).toBe("true");
+  expect(kpi("Em atividade").querySelector("strong").textContent).toBe("1");
+  expect(container.querySelectorAll(".equipe-obras__pessoa")).toHaveLength(1);
+});

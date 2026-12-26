@@ -42,7 +42,7 @@ export default function EquipeObrasTV() {
   }, [pausado, quantidade]);
   const mover = passo => setIndice(i => (i + passo + quantidade) % quantidade);
   const hora = valor => new Date(valor).toLocaleTimeString("pt-BR", { timeZone: snapshot.fuso, hour: "2-digit", minute: "2-digit" });
-  return <section className="equipe-tv" aria-label="Equipe nas Obras no Modo TV">
+  return <section className="equipe-tv" aria-label="Equipe nas obras no Modo TV">
     <div className="equipe-tv__resumo">
       <span><strong>{snapshot?.pessoas.length ?? "—"}</strong> funcionários</span>
       <span><strong>{snapshot?.pessoas.filter(p => p.situacao === "atividade").length ?? "—"}</strong> em atividade</span>

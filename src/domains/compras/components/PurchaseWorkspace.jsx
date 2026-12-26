@@ -84,7 +84,7 @@ export function PurchaseWorkspace({ model, area, filters, onFiltersChange, onOpe
         : area === "recebimentos" ? "Confira a chegada real dos materiais. Recebimento e pagamento são acompanhados separadamente."
           : "Solicitações, cotações e entregas por prazo."}</p></div><ClipboardList size={26} aria-hidden="true"/></div>}
       <WorkspaceCommandBar label="Comandos de Compras" scope={scopeControl} actions={<>{exportButton&&exportButton(rows)}{commandActions}</>}>
-        <Input label="Buscar na fila" type="search" name="purchase-search" autoComplete="off" value={filters.query} onChange={event => patch({query:event.target.value})} placeholder="Código, título, material, fornecedor ou obra…"/>
+        <Input label="Buscar na fila" type="search" name="purchase-search" autoComplete="off" value={filters.query} onChange={event => patch({query:event.target.value})} placeholder="Código, material ou obra…"/>
         {onLayoutChange&&<Select fieldClassName="mrc-queue-view" label="Visualização" value={layout} onChange={event=>onLayoutChange(event.target.value)} options={[{value:'table',label:'Tabela'},{value:'kanban',label:'Kanban'}]}/>}
         <WorkspaceFilters activeCount={[filters.stage,filters.risk,filters.group].filter(Boolean).length}>
         {area === "fila" && <Select label="Etapa do fluxo" value={filters.stage} onChange={event => patch({stage:event.target.value})}
@@ -99,7 +99,6 @@ export function PurchaseWorkspace({ model, area, filters, onFiltersChange, onOpe
       <RecordAction type="button" aria-pressed={!filters.risk && !filters.stage} onClick={() => patch({risk:"",stage:""})}><span>Em andamento</span><strong>{source.length}</strong><small>{moneyHint(totals.valor).replace(" · ","")}</small></RecordAction>
       <RecordAction type="button" data-tone={model.overdue>0?"danger":undefined} aria-pressed={filters.risk === "overdue"} onClick={() => patch({risk:"overdue",stage:""})}><span>Prazo vencido</span><strong>{model.overdue}</strong><small>{moneyHint(totals.valorAtrasado).replace(" · ","")}</small></RecordAction>
       <RecordAction type="button" title="Vence hoje ou nos próximos 3 dias" data-tone={model.attention>0?"warning":undefined} aria-pressed={filters.risk === "soon"} onClick={() => patch({risk:"soon",stage:""})}><span>Vence em até 3 dias</span><strong>{model.attention}</strong><small>{moneyHint(source.filter(row => row.deadline.tone === "warning").reduce((sum, row) => sum + Number(row.total || 0), 0)).replace(" · ","")}</small></RecordAction>
-      <RecordAction type="button" aria-pressed={filters.stage === "aprovacoes"} onClick={() => patch({stage:"aprovacoes",risk:""})}><span>Em aprovação</span><strong>{model.counts.aprovacoes}</strong></RecordAction>
     </div>}
     <div className="purchase-queue-panel">
 

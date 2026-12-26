@@ -62,3 +62,17 @@ it('painel da TV só oferece rotação quando há o que girar, e as setas trocam
   await act(async()=>{document.body.dispatchEvent(new KeyboardEvent('keydown',{key:' ',bubbles:true,cancelable:true}));});
   expect(botao('Retomar rotação')||botao('Pausar rotação')).toBeTruthy();
 });
+
+it('painel da TV fala em equipe da obra, marca a pausada e não repete o diário pendente no rodapé',async()=>{
+  await act(async()=>root.render(<PainelTV data={{obras:[obraTV('1',{status:'paused',engineer:'Rui'})],employees:[{id:'e',active:true,obra:'1'}],planos:[],rdos:[],conferencias:[],qualidadeRegistros:[],solicitacoesCompra:[]}} ultimaSync={null} onAtualizar={()=>{}} allowedTabs={[]}/>));
+  const cartao=container.querySelector('.desktop-tv-work');
+  expect(cartao.textContent).toContain('Pausada · 1 pessoa na equipe');
+  expect(cartao.textContent).not.toContain('Diário de hoje pendente');
+  expect(cartao.querySelector('footer').textContent).not.toContain('Sem pendências');
+});
+
+it('painel da TV avisa quando o navegador recusa a tela cheia',async()=>{
+  await abrirTV([obraTV('1')]);
+  await act(async()=>container.querySelector('[aria-label="Abrir em tela cheia"]').click());
+  expect(container.querySelector('.arcd-tv-footer').textContent).toContain('não abriu a tela cheia');
+});

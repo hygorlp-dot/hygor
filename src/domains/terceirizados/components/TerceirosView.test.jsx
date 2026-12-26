@@ -61,3 +61,34 @@ it('sem contratos, um só vazio com a ação de cadastrar',async()=>{
   expect(vazios).toHaveLength(1);
   expect([...vazios[0].querySelectorAll('button')].map(b=>b.textContent.trim())).toEqual(['Cadastrar contrato']);
 });
+
+const aba=texto=>[...container.querySelectorAll('.tab-row__tab')].find(b=>b.textContent.trim().startsWith(texto));
+
+it('o contador do Quadro conta os cartões à vista e Mover para alcança todas as etapas',async()=>{
+  const [ativo]=data().terceirizados;
+  await montar({data:data([ativo,{...ativo,id:'t2',name:'José Santos',situacao:'pausado',active:false}])});
+  expect(container.querySelectorAll('.terceiros-kanban-card')).toHaveLength(2);
+  expect(aba('Quadro').textContent.trim()).toBe('Quadro2');
+  const card=[...container.querySelectorAll('.terceiros-kanban-card')].find(c=>c.textContent.includes('Elétrica Silva'));
+  expect([...card.querySelectorAll('.terceiros-kanban-card__actions button')].map(b=>b.textContent.trim())).toEqual(['Contratado','Paralisado','Concluído']);
+  await act(async()=>aba('Cadastro').click());
+  expect(container.textContent).toContain('Paralisado');expect(container.textContent).not.toContain('Inativo');
+});
+
+it('contrato por medição não mostra valor semanal, e sem valor não vira 0% medido',async()=>{
+  const [base]=data().terceirizados;
+  await montar({data:data([{...base,contractValue:0,weeklyRate:2600,tipoContrato:'medicao'}])});
+  expect(container.textContent).toContain('Contrato sem valor');expect(container.textContent).not.toContain('0% medido');
+  await act(async()=>aba('Cadastro').click());
+  expect(container.textContent).not.toContain('/semana');
+});
+
+it('salvar sem nome e obra aponta os campos e não grava',async()=>{
+  const update=vi.fn();
+  await montar({data:data([]),update});
+  await act(async()=>[...container.querySelectorAll('button')].find(b=>b.textContent.trim()==='Cadastrar contrato').click());
+  const dialogo=document.querySelector('.terceiros-form-modal');
+  await act(async()=>[...dialogo.querySelectorAll('button')].find(b=>b.textContent.trim()==='Criar contrato').click());
+  expect(update).not.toHaveBeenCalled();
+  expect(dialogo.textContent).toContain('Informe o nome do prestador.');expect(dialogo.textContent).toContain('Selecione a obra deste contrato.');
+});

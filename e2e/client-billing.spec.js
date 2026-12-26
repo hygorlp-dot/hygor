@@ -76,6 +76,7 @@ for(const [width,theme] of [[390,"marcell"],[390,"noite"],[1440,"marcell"],[1440
     await dialog.getByRole("button",{name:"Confirmar recebimento"}).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText(/Recebimento parcial/)).toContainText("100,00");
+    await page.locator("summary[aria-label^='Mais ações da medição']").click();
     await page.getByRole("button",{name:"Estornar recebimentos",exact:true}).click();
     await dialog.getByLabel("Motivo do estorno").fill("Correção de teste");
     await dialog.getByRole("button",{name:"Confirmar estorno"}).click();
@@ -99,17 +100,18 @@ for(const [width,theme] of [[390,"marcell"],[390,"noite"],[1440,"marcell"],[1440
     const heading=page.getByRole("heading",{name:"Medições a faturar",exact:true});
     await expect(heading).toBeVisible({timeout:15000});
     await expect(page.getByText("Entrada em preparação",{exact:true})).toBeVisible();
-    await expect(page.getByText(/Cobranças próximas e vencidas.*· 1 ·/)).toBeVisible();
+    await expect(page.getByText(/Cobranças próximas e vencidas.*· 1 cobrança/)).toBeVisible();
     await expect(page.getByText(/Saldo a receber/)).toHaveCount(1);
     expect(await scrollWidth()).toBeLessThanOrEqual(1);
-    const earliestDetails=page.getByText("Origem, documento e recebimentos",{exact:true}).first();
+    // A parcela vencida vem primeiro; a entrada em preparação fica depois.
+    const earliestDetails=page.getByText("Origem, documento e recebimentos",{exact:true}).last();
     await earliestDetails.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByText(/Sem boletim vinculado/)).toBeVisible();
     await page.screenshot({path:info.outputPath("entrada-em-preparacao.png"),animations:"disabled"});
     const accessibility=await new AxeBuilder({page}).include("#arcd-main-content").withTags(["wcag2a","wcag21a"]).analyze();
     expect(accessibility.violations).toEqual([]);
-    await page.getByText("Origem, documento e recebimentos",{exact:true}).last().click();
+    await page.getByText("Origem, documento e recebimentos",{exact:true}).first().click();
     await page.getByRole("button",{name:"Ver na Conciliação",exact:true}).click();
     await expect(page.getByText(/PIX da parcela QA/).first()).toBeVisible();
     expect(await scrollWidth()).toBeLessThanOrEqual(1);

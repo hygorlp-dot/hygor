@@ -12,6 +12,9 @@ export function DesktopTVWork({ item, photo }) {
     ["Compras", item.compras, item.compras > 0],
   ];
 
+  // O diário pendente já aparece nos indicadores acima; o rodapé mostra só o que falta dizer.
+  const pendencias = item.necessidades.filter(texto => texto !== "Diário de hoje pendente");
+
   return (
     <article className="desktop-tv-work">
       <header>
@@ -20,7 +23,7 @@ export function DesktopTVWork({ item, photo }) {
             {item.situacaoRotulo ? `${item.situacaoRotulo}${item.motivo ? ` · ${item.motivo}` : ""}` : STATUS[item.severidade]}
           </p>
           <h2>{item.obra.name}</h2>
-          <p>{contar(item.equipe, "pessoa", "pessoas")} em campo{item.obra.engineer && ` · Eng. ${item.obra.engineer}`}</p>
+          <p>{item.pausada && "Pausada · "}{contar(item.equipe, "pessoa", "pessoas")} na equipe{item.obra.engineer && ` · Eng. ${item.obra.engineer}`}</p>
         </div>
         {photo && <img key={photo.url} src={photo.url} alt={photo.legenda} onError={event => { event.currentTarget.hidden = true; }} />}
       </header>
@@ -42,7 +45,7 @@ export function DesktopTVWork({ item, photo }) {
         ))}
       </dl>
       <footer>
-        <span>{item.necessidades.slice(0, 2).join(" · ") || "Sem pendências operacionais"}{item.necessidades.length > 2 && ` · mais ${item.necessidades.length - 2}`}</span>
+        <span>{pendencias.slice(0, 2).join(" · ") || !item.necessidades.length && "Sem pendências operacionais"}{pendencias.length > 2 && ` · mais ${pendencias.length - 2}`}</span>
         {item.prazo !== null && <span data-tone={item.prazo < 0 ? "critical" : undefined}>
           {item.prazo < 0
             ? `Prazo vencido há ${contar(-item.prazo, "dia", "dias")}`

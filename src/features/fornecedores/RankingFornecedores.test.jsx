@@ -76,3 +76,39 @@ it('CNPJ já cadastrado em outro fornecedor pergunta antes de salvar',async()=>{
   expect(dispatch).toHaveBeenCalledOnce();
   await act(async()=>raiz.unmount());host.remove();pergunta.mockRestore();
 });
+
+const render=(dados,dispatch=vi.fn(async()=>({ok:true})))=>act(async()=>root.render(<RankingFornecedores data={dados} showToast={()=>{}} currentUser={{id:'u1',role:'admin'}} dispatchCommand={dispatch}/>));
+
+it('todos inativos: o vazio diz isso e mostra os inativos',async()=>{
+  await render({...data,fornecedores:[data.fornecedores[1]]});
+  const estado=container.querySelector('.arcd-feedback-state[data-state="empty"]');
+  expect(estado.textContent).toContain('Nenhum fornecedor ativo');
+  await act(async()=>[...estado.querySelectorAll('button')].find(b=>b.textContent==='Mostrar inativos').click());
+  expect(container.textContent).toContain('Fornecedor Inativo');
+});
+
+it('Editar na linha abre o cadastro; nome vazio mostra o erro no campo e não grava',async()=>{
+  const dispatch=vi.fn(async()=>({ok:true}));
+  await render(data,dispatch);
+  await act(async()=>container.querySelector('button[aria-label="Editar cadastro de Cimento Forte"]').click());
+  const dialogos=document.querySelectorAll('[role="dialog"]');
+  expect(dialogos).toHaveLength(1);
+  const nome=[...dialogos[0].querySelectorAll('input')].find(i=>i.value==='Cimento Forte');
+  await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(nome,' ');nome.dispatchEvent(new Event('input',{bubbles:true}));});
+  await act(async()=>[...dialogos[0].querySelectorAll('button')].find(b=>b.textContent.trim()==='Salvar').click());
+  expect(dialogos[0].textContent).toContain('Informe o nome do fornecedor.');
+  expect(nome.getAttribute('aria-invalid')).toBe('true');
+  expect(dispatch).not.toHaveBeenCalled();
+});
+
+it('ordena por critério sem mudar a posição no ranking geral',async()=>{
+  const cotacoes=[{id:'q',data:hoje,status:'aberta',itens:[{id:'i',qtd:1}],propostas:[{id:'pa',fornecedorId:'a',prazoDias:20,itens:[{itemId:'i',preco:10}]},{id:'pb',fornecedorId:'b',prazoDias:5,itens:[{itemId:'i',preco:12}]}]}];
+  await render({...data,pedidos:[],cotacoes,fornecedores:[{id:'a',nome:'Alfa'},{id:'b',nome:'Beta'}]});
+  const linhas=()=>[...container.querySelectorAll('tbody tr')].map(tr=>tr.textContent);
+  const antes=Object.fromEntries(linhas().map(t=>[t.includes('Alfa')?'Alfa':'Beta',t.slice(0,2)]));
+  for(const criterio of ['Preço','Prazo']){
+    await act(async()=>[...container.querySelectorAll('th button')].find(b=>b.textContent.startsWith(criterio)).click());
+    expect(container.querySelector('th[aria-sort]').textContent).toContain(criterio);
+    for(const t of linhas())expect(t.slice(0,2)).toBe(antes[t.includes('Alfa')?'Alfa':'Beta']);
+  }
+});

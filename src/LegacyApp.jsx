@@ -756,6 +756,11 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
     .filter(o => o.status==="active" && (!currentUser?.obraId || o.id===currentUser.obraId))
     .sort((a,b)=>a.name.localeCompare(b.name)),
     [data?.obras, currentUser?.obraId]);
+  // O topo lista também as pausadas: as telas que o seguem trabalham com elas. Concluídas ficam no arquivo.
+  const obrasDoTopo = useMemo(() => (data?.obras||[])
+    .filter(o => o.status!=="done" && (!currentUser?.obraId || o.id===currentUser.obraId))
+    .sort((a,b)=>a.name.localeCompare(b.name)),
+    [data?.obras, currentUser?.obraId]);
   // Usuário vinculado a uma obra: o topo mostra só o nome dela, sem escolha. O
   // carimbo vazio levaria as telas com "Todas as obras" para fora da obra dele,
   // e o de outra pessoa (tablet compartilhado, "Trocar de usuário") mostraria
@@ -975,7 +980,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
               {currentUser.financeAccess===true&&<StandardButton variant="secondary" size="sm" onClick={trocarPerfil} disabled={switchingCompany}>
                 {currentUser.role==="financeiro"?"Voltar a Compras":"Entrar em Financeiro"}
               </StandardButton>}
-              <WorkContextStamp obras={obrasMenuEngenharia} todasObras={data?.obras||[]}/>
+              <WorkContextStamp obras={obrasDoTopo} todasObras={data?.obras||[]}/>
             </div>
 
             {/* Usuário logado + ponto rápido */}

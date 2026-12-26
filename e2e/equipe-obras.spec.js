@@ -30,15 +30,15 @@ test("painel responsivo: filtros, detalhes, atualização e reconexão", async (
   // Busca global é acessível em todas as larguras e usa o cadastro real de abas.
   await page.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true })));
   const buscaGlobal = page.getByPlaceholder(/Buscar/i).first();
-  await buscaGlobal.fill("Equipe nas Obras");
-  await page.getByText("Equipe nas Obras", { exact: true }).last().click();
-  await expect(page.getByRole("heading", { name: "Equipe nas Obras", exact: true })).toBeVisible();
+  await buscaGlobal.fill("Equipe nas obras");
+  await page.getByText("Equipe nas obras", { exact: true }).last().click();
+  await expect(page.getByRole("heading", { name: "Equipe nas obras", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^José/ })).toBeVisible();
   // Obras sem equipe ficam ocultas até o usuário pedir para mostrá-las.
-  await expect(page.getByText("Sem funcionários em atividade", { exact: true })).toHaveCount(0);
-  await page.locator("details.mrc-task-disclosure > summary").filter({ hasText: "Obras vazias neste filtro" }).click();
-  await page.getByRole("button", { name: "Mostrar obras vazias", exact: true }).click();
-  await expect(page.getByText("Sem funcionários em atividade", { exact: true })).toBeVisible();
+  const obrasVazias = page.locator("details.mrc-task-disclosure").filter({ hasText: "Obras vazias neste filtro" });
+  await expect(obrasVazias.getByText("Galpão Industrial", { exact: true })).toBeHidden();
+  await obrasVazias.locator("summary").click();
+  await expect(obrasVazias.getByText("Galpão Industrial", { exact: true })).toBeVisible();
   await expect(page.getByText("Faltas confirmadas (1)")).toBeVisible();
   await page.getByRole("button", { name: /^José/ }).click();
   await expect(page.getByRole("dialog")).toContainText("Entrada");

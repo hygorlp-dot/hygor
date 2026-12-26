@@ -77,7 +77,7 @@ it('dados da empresa: um botão principal, sem placeholder que pareça valor, e 
   await open('Dados da empresa');
   const placeholders=[...container.querySelectorAll('input')].map(i=>i.placeholder).filter(Boolean);
   expect(placeholders).toEqual([]);
-  expect(container.textContent).toContain('Só números, com DDI 55 e DDD');
+  expect(container.textContent).toContain('Com DDI 55 e DDD');
   await act(async()=>button('Salvar dados da empresa').click());
   expect(dispatchCommand.mock.calls[0][0](data).type).toBe(OPERATIONAL_COMMAND.COMPANY_CONFIG_SAVED);
   expect(update).not.toHaveBeenCalled();
@@ -159,4 +159,21 @@ it('e-mail inválido mostra erro no campo e não grava; dois cliques gravam uma 
   expect(dispatchCommand).toHaveBeenCalledTimes(1);
   await act(async()=>concluir({ok:true}));
   expect(container.textContent).not.toContain('Há alterações não salvas');
+});
+
+it('WhatsApp fora do formato fica marcado, recebe o foco e não é enviado; com DDI e DDD é aceito',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  await render(base({companyName:'MRC'}),{dispatchCommand});
+  await open('Dados da empresa');
+  const campo=()=>[...container.querySelectorAll('input')].find(i=>i.closest('[data-slot="field"],label,div')?.textContent.includes('Compras'));
+  const alvo=campo();
+  await act(async()=>type(alvo,'81 99999-0000'));
+  await act(async()=>button('Salvar dados da empresa').click());
+  expect(dispatchCommand).not.toHaveBeenCalled();
+  expect(alvo.getAttribute('aria-invalid')).toBe('true');
+  expect(document.activeElement).toBe(alvo);
+  await act(async()=>type(alvo,'+55 (81) 99999-0000'));
+  expect(alvo.getAttribute('aria-invalid')).not.toBe('true');
+  await act(async()=>button('Salvar dados da empresa').click());
+  expect(dispatchCommand).toHaveBeenCalledTimes(1);
 });

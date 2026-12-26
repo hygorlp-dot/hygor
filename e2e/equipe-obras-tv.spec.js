@@ -81,8 +81,8 @@ test('panorama inicia com rotação pausada quando a preferência reduz moviment
 test("equipe na TV pagina, pausa, atualiza e protege registros do APK atual", async ({ page }, info) => {
   await page.clock.install();
   const api = await entrar(page);
-  await page.getByRole("tab", { name: "Equipe nas Obras", exact: true }).click();
-  const painel = page.getByRole("region", { name: "Equipe nas Obras no Modo TV", exact: true });
+  await page.getByRole("tab", { name: "Equipe nas obras", exact: true }).click();
+  const painel = page.getByRole("region", { name: "Equipe nas obras no Modo TV", exact: true });
   await expect(painel.getByRole("heading", { name: "Residencial Alameda" })).toBeVisible();
   await expect(painel.locator(".equipe-tv__pessoa")).toHaveCount(6);
   await expect(painel.getByText("Conferir jornada", { exact: true })).toHaveCount(6);
@@ -128,6 +128,6 @@ test("equipe na TV pagina, pausa, atualiza e protege registros do APK atual", as
 
 test("Modo TV não concede acesso à equipe a perfil sem permissão", async ({ page }) => {
   const api = await entrar(page, false);
-  await expect(page.getByRole("tab", { name: "Equipe nas Obras", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Equipe nas obras", exact: true })).toHaveCount(0);
   expect(api.consultas()).toBe(0);
 });

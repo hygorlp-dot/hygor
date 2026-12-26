@@ -6,7 +6,7 @@ import { C } from "../../legacy/palette.js";
 import { LoadingState, textoUi, Modal, Btn, Inp, CampoCNPJ, Ic } from "../../legacy/ui.jsx";
 import { fmt, fmtDate, rotuloRamo } from "../../legacy/format.js";
 import { lazyWithCssRetry as lazy } from "../../lib/lazy-with-css-retry.js";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { digitsOnly as soDigitos } from "../data/brazilian-documents";
 import { pedidosComItensAtrasados } from "./delivery-schedule";
 import { features } from "../../config/features";
@@ -449,22 +449,28 @@ export function ModalCotacaoWhatsApp({ titulo, itens, obraNome, prazo, fornecedo
 }
 
 
-export function FornecedorEditorPilot({ form, setForm, onSave }) {
-  if (!features.newSupplierEditor) return <ModalFornecedor form={form} setForm={setForm} onSave={onSave} />;
+export function FornecedorEditorPilot({ form, setForm, onSave, busy = false }) {
+  if (!features.newSupplierEditor) return <ModalFornecedor form={form} setForm={setForm} onSave={onSave} busy={busy} />;
   return <Suspense fallback={<Modal title="Carregando fornecedor" onClose={()=>setForm(null)}><LoadingState label="editor de fornecedor"/></Modal>}>
     <LazySupplierEditor open supplier={form} onOpenChange={open=>!open&&setForm(null)} onSave={onSave}/>
   </Suspense>;
 }
 
 
-export function ModalFornecedor({ form, setForm, onSave }) {
+export function ModalFornecedor({ form, setForm, onSave, busy = false }) {
 
   const { formGrid } = useBreakpoint();
   const F = k => v => setForm(f => ({ ...f, [k]: v }));
+  const [tentou, setTentou] = useState(false);
+  const nomeRef = useRef(null);
+  const salvar = () => {
+    if (form.nome?.trim()) return onSave(form);
+    setTentou(true); nomeRef.current?.focus();
+  };
   return (
     <Modal title={form.id ? "Editar fornecedor" : "Novo fornecedor"} onClose={()=>setForm(null)} wide>
       <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-3)"}}>
-        <Inp label="Nome *" value={form.nome} onChange={F("nome")} placeholder="Depósito Caruaru"/>
+        <Inp label="Nome *" value={form.nome} onChange={F("nome")} placeholder="Depósito Caruaru" inputRef={nomeRef} error={tentou&&!form.nome?.trim()?"Informe o nome do fornecedor.":""}/>
         <CampoCNPJ value={form.cnpj} onChange={F("cnpj")} onEncontrado={d=>setForm(f=>{
           // O CNPJ preenche o que estiver vazio: nome, contato, endereco. E,
           // pelo CNAE, ja sugere os ramos que a empresa fornece - o usuario
@@ -578,7 +584,7 @@ export function ModalFornecedor({ form, setForm, onSave }) {
 
         <div style={{gridColumn:"1/-1",display:"flex",gap:"var(--arcd-space-2)"}}>
           <Btn v="ghost" onClick={()=>setForm(null)} full>Cancelar</Btn>
-          <Btn onClick={()=>onSave(form)} full><Ic n="check"/> Salvar</Btn>
+          <Btn onClick={salvar} loading={busy&&"Salvando…"} full><Ic n="check"/> Salvar</Btn>
         </div>
       </div>
     </Modal>

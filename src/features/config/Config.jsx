@@ -26,6 +26,9 @@ const EMAIL_VALIDO = /^\S+@\S+\.\S+$/;
 // Aceita mais de um destinatário, separados por vírgula ou ponto e vírgula.
 const erroEmail = valor => valor && !String(valor).split(/[,;]/).every(email => EMAIL_VALIDO.test(email.trim())) ? "Confira o e-mail. Ex.: nome@empresa.com.br" : "";
 
+// WhatsApp brasileiro: DDI 55, DDD e 8 ou 9 dígitos. Pontuação é aceita.
+const erroWhatsapp = valor => valor && !/^55[1-9]\d9?\d{8}$/.test(String(valor).replace(/[\s()+-]/g, "")) ? "Confira o número: 55, DDD e telefone. Ex.: 5581999990000" : "";
+
 const aliquotasDoFormulario = config => Object.fromEntries(ALIQUOTA_FIELDS.map(field => [field, formatAliquotaInput(config?.[field])]));
 
 //
@@ -95,8 +98,9 @@ export function Config({ data, showToast, currentUser, dispatchAttendanceCommand
     showToast(successMessage);
   };
   const erroHrEmail = erroEmail(form.hrEmail), erroApproverEmail = erroEmail(form.approverEmail);
+  const erroHrPhone = erroWhatsapp(form.hrPhone), erroCompras = erroWhatsapp(form.whatsappCompras);
   const saveCompany = () => {
-    if (erroHrEmail || erroApproverEmail) { showToast("Confira os e-mails destacados antes de salvar.", "error"); return; }
+    if (erroHrEmail || erroApproverEmail || erroHrPhone || erroCompras) { document.querySelector('main [aria-invalid="true"], [aria-invalid="true"]')?.focus(); showToast("Confira os campos destacados antes de salvar.", "error"); return; }
     executar("empresa", () => saveConfig({}, "Dados da empresa salvos."));
   };
   const saveAliquotas = () => {
@@ -150,7 +154,7 @@ export function Config({ data, showToast, currentUser, dispatchAttendanceCommand
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `arcd-obras-backup-${today()}.json`;
+    a.download = `marcell-backup-${today()}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -182,12 +186,12 @@ export function Config({ data, showToast, currentUser, dispatchAttendanceCommand
       {secao === "empresa" && <FormSection title="Dados da empresa">
         <div style={{ display: "grid", gridTemplateColumns:formGrid(2), gap: "var(--arcd-space-3)", alignItems: "start" }}>
           <Inp label="Empresa" value={form.companyName} onChange={setField("companyName")} />
-          <Inp label="Produto" value={form.productName} onChange={setField("productName")} description="Nome do sistema mostrado nos documentos." />
+          <Inp label="Nome do sistema" value={form.productName} onChange={setField("productName")} description="Aparece nos documentos gerados." />
           <CampoCNPJ value={form.cnpj} onChange={setField("cnpj")} onEncontrado={d=>setForm(f=>({...f, companyName: f.companyName||d.razaoSocial||d.nome }))}/>
           <Inp label="Responsável RH" value={form.hrName} onChange={setField("hrName")} />
           <Inp label="E-mail RH" type="email" value={form.hrEmail} onChange={setField("hrEmail")} error={erroHrEmail} />
-          <Inp label="WhatsApp RH" inputMode="tel" value={form.hrPhone} onChange={setField("hrPhone")} description="Só números, com DDI 55 e DDD. Ex.: 5581999990000" />
-          <Inp label="WhatsApp de Compras" inputMode="tel" value={form.whatsappCompras} onChange={setField("whatsappCompras")} description="Só números, com DDI e DDD." />
+          <Inp label="WhatsApp RH" inputMode="tel" value={form.hrPhone} onChange={setField("hrPhone")} error={erroHrPhone} description="Com DDI 55 e DDD. Ex.: 5581999990000" />
+          <Inp label="WhatsApp de Compras" inputMode="tel" value={form.whatsappCompras} onChange={setField("whatsappCompras")} error={erroCompras} description="Com DDI 55 e DDD." />
           <Inp label="E-mail aprovador" type="email" value={form.approverEmail} onChange={setField("approverEmail")} error={erroApproverEmail} description="Recebe um e-mail com o pedido de liberação do ponto quando o perfil de quem pede tem acesso a este endereço. Os pedidos sempre ficam em Liberações do ponto." />
         </div>
         <div style={{ marginTop: "var(--arcd-space-3)" }}>{avisoNaoSalvo}<Btn v="primary" onClick={saveCompany} loading={ocupado === "empresa" && "Salvando…"}><Ic n="check" /> Salvar dados da empresa</Btn></div>

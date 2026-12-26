@@ -167,7 +167,7 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
   await fit(page);await shot(page,tab,width);await search.fill('não existe xyz');await expect(results).toContainText('Nenhum resultado');await fit(page);app.check();
  });
  test('DRE pagina o resumo e mantém indicadores consolidados',async({page})=>{
-  const app=await enter(page,'dre');const results=page.getByRole('region',{name:'Resultados de obras no DRE',exact:true});await expect(results).toContainText('1–12 de');await results.getByRole('button',{name:'Próxima',exact:true}).click();await expect(results).toContainText('13–');await page.getByRole('textbox',{name:'Pesquisar obra no resumo do DRE',exact:true}).fill('Obra 26');await expect(results).toContainText('1–1 de 1');await expect(page.getByRole('note').filter({hasText:'Resumo por obra'})).toContainText('não alteram os totais');await fit(page);app.check();
+  const app=await enter(page,'dre');const results=page.getByRole('region',{name:'Resultados de obras no DRE',exact:true});await expect(results).toContainText('1–12 de');await results.getByRole('button',{name:'Próxima',exact:true}).click();await expect(results).toContainText('13–');await page.getByRole('textbox',{name:'Pesquisar obra no resumo do DRE',exact:true}).fill('Obra 26');await expect(results).toContainText('1–1 de 1');await expect(page.getByText('A busca não altera os totais nem o relatório.')).toBeVisible();await fit(page);app.check();
  });
  test('Pipeline move por seletor e botão, sem arraste, em base fictícia',async({page})=>{
   const app=await enter(page,'com_funil',{allowCommercialSave:true});

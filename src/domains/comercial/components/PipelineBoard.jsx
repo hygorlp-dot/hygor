@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../design-system/primitives/Button.jsx";
 import { RecordAction } from "../../../design-system/primitives/RecordAction.jsx";
 import { SelectControl } from "../../../design-system/primitives/Select.jsx";
+import { TaskDisclosure } from "../../../design-system/patterns/TaskDisclosure.jsx";
 import { contar } from "../../../design-system/copy.js";
 import { COM_ETAPAS, comDias } from "../legacy-model.js";
 import { SEM_PROXIMA_ACAO, gruposDoPipeline } from "../commercial-overview.js";
@@ -37,15 +38,15 @@ function PipelineCard({ lead, owner, onOpen, onMove, busy, now, focusOnMount }) 
       {lead.temperatura && <div><dt>Temperatura</dt><dd>{TEMPERATURA[lead.temperatura] || lead.temperatura}</dd></div>}
       <div><dt>Tempo na etapa</dt><dd data-tone={dias >= 5 ? "warning" : undefined}>Há {contar(dias, "dia", "dias")}</dd></div>
       <div className="pipeline-board__fact--wide"><dt>Próxima ação</dt><dd data-tone={atrasada ? "danger" : undefined}>
-        {atrasada && "Atrasada: "}{lead.proximaAtividade || SEM_PROXIMA_ACAO}{lead.proximaAtividadeEm ? ` · ${fmtDateFull(lead.proximaAtividadeEm.slice(0, 10))}` : ""}
+        {atrasada && "Atrasada: "}{lead.proximaAtividade || (lead.proximaAtividadeEm ? "sem descrição" : SEM_PROXIMA_ACAO)}{lead.proximaAtividadeEm ? ` · ${fmtDateFull(lead.proximaAtividadeEm.slice(0, 10))}` : ""}
       </dd></div>
     </dl>
-    <div className="pipeline-board__move">
+    <TaskDisclosure summary="Mover etapa"><div className="pipeline-board__move">
       <SelectControl aria-label={`Nova etapa de ${lead.nome}`} value={target} disabled={busy || moving} onChange={event => setTarget(event.target.value)}>
         {COM_ETAPAS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </SelectControl>
       <Button variant="secondary" size="sm" disabled={busy || moving || target === lead.etapa} onClick={move}>{moving ? "Movendo…" : "Mover"}</Button>
-    </div>
+    </div></TaskDisclosure>
     {error && <p role="alert" className="pipeline-board__error">{error}</p>}
   </li>;
 }
@@ -71,9 +72,6 @@ export function PipelineBoard({ leads, users = [], onOpen, onMove, busy = false,
     } finally { moving.current = false; }
   };
   const grupos = gruposDoPipeline(leads, { incluirEncerradas:true });
-  // Etapa antiga que o quadro não conhece: o lead continua à vista para ser movido. Arquivado sai de propósito.
-  const soltos = leads.filter(lead => lead.etapa !== "arquivado" && !COM_ETAPAS.some(([id]) => id === lead.etapa));
-  if (soltos.length) grupos.push({ id:"sem-etapa", label:"Etapa não reconhecida", qtd:soltos.length, valor:0, etapas:[{ id:"", label:"Escolha uma etapa", leads:soltos, qtd:soltos.length, valor:0 }] });
   const owner = id => users.find(user => user.id === id)?.nome;
   const leadById = id => leads.find(lead => lead.id === id);
   return <><div role="status" className={aviso ? undefined : "sr-only"}>{aviso && <Alert role="none">{aviso}</Alert>}</div><div className="pipeline-board" role="region" aria-label="Quadro do Pipeline por fase e etapa" tabIndex={0}>

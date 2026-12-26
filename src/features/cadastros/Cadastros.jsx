@@ -42,7 +42,9 @@ function CadastroLinha({ titulo, sub, onEdit, onDel }) {
   </div>;
 }
 
-function CompositionItemsTable({ items, onChange }) {
+function CompositionItemsTable({ items, onChange, invalid = false }) {
+  // Último item removido, para desfazer enquanto a composição ainda não foi salva.
+  const [removido, setRemovido] = useState(null);
   const columns = [
     ["fonte", "Fonte", "22ch"],
     ["codigo", "Código", "22ch"],
@@ -58,7 +60,9 @@ function CompositionItemsTable({ items, onChange }) {
     onChange(current => current.map(item => item.id === id ? { ...item, [field]: value } : item));
   }
 
-  return <div className="arcd-data-table arcd-data-table--scroll arcd-data-table--editing focus-visible:outline-2 focus-visible:outline-[var(--arcd-focus-ring)]"
+  return <>{removido && <div role="status" className="flex flex-wrap items-center gap-[var(--arcd-space-2)]"><span className="arcd-body-muted">{removido.item.descricao || "Item"} saiu da composição.</span>
+    <Btn size="sm" v="secondary" onClick={() => { onChange(current => [...current.slice(0, removido.index), removido.item, ...current.slice(removido.index)]); setRemovido(null); }}>Desfazer</Btn></div>}
+  <div className="arcd-data-table arcd-data-table--scroll arcd-data-table--editing focus-visible:outline-2 focus-visible:outline-[var(--arcd-focus-ring)]"
     role="region" tabIndex={0} aria-label="Insumos e composições auxiliares">
     <table className="arcd-data-table__table">
       <thead><tr>
@@ -85,19 +89,20 @@ function CompositionItemsTable({ items, onChange }) {
           {numbers.map(([field, label]) => <td key={field} style={{ minWidth: "16ch" }}>
             <StandardInput type="number" step="any" className="text-end tabular-nums"
               aria-label={`${label} do item ${row}`} value={item[field]}
+              aria-invalid={invalid && field === "coeficiente" && !(Number(item.coeficiente) > 0) || undefined}
               onChange={event => changeItem(item.id, field, event.target.value)} />
           </td>)}
           <td className="whitespace-nowrap tabular-nums" style={{ textAlign: "end" }}>
             {fmt(Number(item.coeficiente || 0) * Number(item.precoUnit || 0))}
           </td>
           <td><Btn v="destructive" size="sm" iconOnly ariaLabel={`Remover item ${row}`}
-            onClick={() => onChange(current => current.filter(value => value.id !== item.id))}>
+            onClick={() => { setRemovido({ item, index }); onChange(current => current.filter(value => value.id !== item.id)); }}>
             <Ic n="trash" />
           </Btn></td>
         </tr>;
       })}</tbody>
     </table>
-  </div>;
+  </div></>;
 }
 
 export function Cadastros({ data, update, showToast, onTab, currentUser, dispatchCommand }) {
@@ -292,7 +297,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
       precoUnit:Number(i.precoUnit || 0), dataBase:i.dataBase || "", uf:i.uf || "",
     }));
     if (!itens.length || itens.some(i => !(i.coeficiente > 0))) {
-      showToast("Adicione ao menos um insumo e informe coeficientes maiores que zero.", "error"); return;
+      comErro(setCompEmpresaModal, { itens: "Adicione ao menos um insumo, com coeficiente maior que zero em todos." }); return;
     }
     const antiga = compsEmpresa.find(c => c.id === f.id);
     const p = {...f,id:f.id || uid(),codigo,descricao,unidade,
@@ -343,7 +348,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
   const lista = LISTAS[sec];
   const achados = lista ? filtra(lista.itens, lista.campos, busca) : [];
   const pagina = useRecordPage("cad", achados, busca.trim(), sec, 30);
-  const botaoNovo = lista && <Btn onClick={lista.abrir} full><Ic n="plus"/> {lista.novo}</Btn>;
+  const botaoNovo = lista && <Btn onClick={lista.abrir}><Ic n="plus"/> {lista.novo}</Btn>;
 
   const Voltar = () => (
     <Btn v="quiet" size="sm" style={{alignSelf:"flex-start"}} onClick={()=>{setSec("menu");setBusca("");}}>← Cadastros</Btn>
@@ -375,7 +380,8 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
 
   return (
     <div className="anim" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
-      <PageHeader className="workspace-header" title="Cadastros" description="Tabelas de referência que alimentam orçamento, estoque, compras e folha."/>
+      <PageHeader className="workspace-header" title="Cadastros" description="Tabelas de referência que alimentam orçamento, estoque, compras e folha."
+        primaryAction={sec === "categorias" ? <Btn onClick={()=>setCatModal({ v:"", l:"" })}><Ic n="plus"/> Nova categoria</Btn> : lista?.itens.length ? botaoNovo : undefined}/>
 
       {/*  MENU  */}
       {sec === "menu" && (<>
@@ -413,10 +419,10 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
         <div style={{display:"grid",gridTemplateColumns:cols(1,3,3),gap:"var(--arcd-space-2)"}}>
           {podeAcessarAba(currentUser,"obras")&&<Card titulo="Obras" qtd={(data.obras||[]).length}
                 sub="contratos, Kanban" atalho="obras" destino="Obras"/>}
-          {podeAcessarAba(currentUser,"equipe")&&<Card titulo="Equipes" qtd={(data.employees||[]).filter(e=>e.active!==false).length}
-                sub="funcionários ativos" atalho="equipe" destino="Equipes"/>}
+          {podeAcessarAba(currentUser,"equipe")&&<Card titulo="Equipes" qtd={contar((data.employees||[]).filter(e=>e.active!==false).length,"funcionário","funcionários")}
+                sub="equipe ativa" atalho="equipe" destino="Equipes"/>}
           {podeAcessarAba(currentUser,"admin_central")&&<Card titulo="Usuários" qtd={(data.usuarios||[]).length}
-                sub="acesso e papéis" atalho="admin_central" destino="Central"/>}
+                sub="acesso e papéis" atalho="admin_central" destino="Central do administrador"/>}
         </div>
       </>)}
 
@@ -425,7 +431,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
         <Voltar/>
         {sec === "unidades" && <p className="arcd-body-muted">Escolha da lista para somar certo no estoque e no orçamento.</p>}
         {lista.itens.length === 0 ? <EmptyState title={`Ainda não há ${lista.nomes}`} action={botaoNovo}/> : <>
-          {botaoNovo}
+          {sec !== "unidades" && <p className="arcd-body-muted">Para corrigir, toque no nome. Não há exclusão: compras, estoque e obras antigas dependem destes registros.</p>}
           <Inp label={`Pesquisar ${lista.nomes}`} value={busca} onChange={setBusca}/>
           {!achados.length && <EmptyState title="Nenhum resultado para esta pesquisa" action={<Btn v="secondary" onClick={()=>setBusca("")}>Limpar pesquisa</Btn>}/>}
           {pagina.pageCount > 1 && <RecordListPagination pagination={pagina} label={lista.nomes}/>}
@@ -458,7 +464,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
           <h2 className="arcd-heading-card">Composições de estoque (baixa automática)</h2>
           <p className="arcd-body-muted">Quanto cada serviço executado consome dos materiais cadastrados no estoque.</p>
         </div>
-        <Btn onClick={()=>setCompModal({id:"",codigo:proximoCodigoArcd(data),nome:"",unidade:"m2",itens:[{materialId:"",coef:""}]})} full>
+        <Btn onClick={()=>setCompModal({id:"",codigo:proximoCodigoArcd(data),nome:"",unidade:"m2",itens:[{materialId:"",coef:""}]})} v="secondary" style={{alignSelf:"flex-start"}}>
           <Ic n="plus"/> Nova composição de estoque
         </Btn>
         {(data.composicoes||[]).map(c => (
@@ -496,7 +502,6 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
             <strong> EPI</strong>, <strong>Ferramentas</strong>).
             Categoria em uso não pode ser apagada: reclassifique antes.
           </p>
-        <Btn onClick={()=>setCatModal({ v:"", l:"" })} full><Ic n="plus"/> Nova categoria</Btn>
         {categoriasDesp(data).map(c => {
           const emUso = usoCategoria(data, c);
           return <CadastroLinha key={c.v} titulo={c.l} sub={emUso > 0 ? contar(emUso,"lançamento","lançamentos") : ""}
@@ -566,8 +571,9 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
               { id: uid(), fonte: "SINAPI", tipoItem: "INSUMO", codigo: "", descricao: "", unidade: "UN", coeficiente: "1", precoUnit: "0", dataBase: "", uf: "" },
             ] }))}><Ic n="plus" /> Adicionar item manual</Btn>
           </div>
-          <CompositionItemsTable items={compEmpresaModal.itens || []}
-            onChange={change => setCompEmpresaModal(form => ({ ...form, itens: change(form.itens || []) }))} />
+          <CompositionItemsTable items={compEmpresaModal.itens || []} invalid={Boolean(compEmpresaModal.erros?.itens)}
+            onChange={change => setCompEmpresaModal(form => ({ ...form, erros: undefined, itens: change(form.itens || []) }))} />
+          {compEmpresaModal.erros?.itens && <p role="alert" style={{ color: "var(--arcd-danger-text)" }}>{compEmpresaModal.erros.itens}</p>}
         </div>
       </Modal>}
       {compModal && <ModalComposicao form={compModal} setForm={setCompModal} onSave={umaVez(salvarComposicao)}

@@ -59,9 +59,11 @@ export function ModalComposicao({ form, setForm, onSave, materiais, unidades = [
                                borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
             <div className="mrc-dialog-fields__row">
               <Sel label="Insumo" value={it.materialId} onChange={v=>setItem(i,"materialId",v)}
+                   error={it.materialId?"":form.erros?.itens}
                    options={[{v:"",l:"Selecione..."}, ...materiais.map(m=>({v:m.id,l:`${m.descricao} (${m.unidade})`}))]}/>
               <Inp label={`Consumo por 1 ${form.unidade||"un"}`} type="number" value={it.coef}
-                   onChange={v=>setItem(i,"coef",v)} placeholder="0,00"/>
+                   onChange={v=>setItem(i,"coef",v)} placeholder="0,00"
+                   error={form.erros?.itens&&!(Number(it.coef)>0)?"Informe o consumo.":""}/>
             </div>
             {form.itens.length > 1 && (
               <Btn v="quiet" size="sm" onClick={()=>delItem(i)} ariaLabel={`Remover insumo ${i+1}`}>Remover insumo</Btn>

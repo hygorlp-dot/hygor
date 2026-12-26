@@ -7,9 +7,9 @@ import {useWorkspaceState} from '../../navigation/workspace-session.jsx';
 import {useWorkflow} from './WorkflowNavigation.jsx';
 import {Select} from '../../design-system/primitives/Select.jsx';
 import {Button} from '../../design-system/primitives/Button.jsx';
+import {FilterBar} from '../../design-system/patterns/FilterBar.jsx';
 import {FormSection} from '../../design-system/patterns/FormSection.jsx';
 import {EmptyState} from '../../design-system/patterns/FeedbackState.jsx';
-import {ScopeNote} from '../../design-system/patterns/ScopeNote.jsx';
 import {useBreakpoint} from '../../hooks/useBreakpoint.js';
 import {fmtDateFull} from '../../legacy/format.js';
 
@@ -28,10 +28,11 @@ export function SectorTasks({data,user}){
  useEffect(()=>{if(focarLista.current){focarLista.current=false;listaRef.current?.focus();}},[status,search]);
  const page=useRecordPage('chat',tasks,JSON.stringify([status,query,pageSize]),'conferenceTasks',pageSize);
  return <>
-  <FormSection title="Tarefas de conferência" description="Pendências das vistorias: quem corrige, até quando e quem valida.">
-  <ScopeNote title="Escopo">Todas as conferências do seu acesso. Obra em foco não filtra este quadro.</ScopeNote>
+  <FormSection title="Tarefas de conferência" description="Pendências das vistorias de todas as obras do seu acesso. Obra em foco não filtra este quadro.">
+  <FilterBar label="Filtros das tarefas">
   <Select label="Situação das tarefas" value={status} onChange={e=>setStatus(e.target.value)} options={[{value:'open',label:'Em aberto'},{value:'closed',label:'Resolvidas ou canceladas'},{value:'all',label:'Todas'}]}/>
   <Input label="Buscar tarefas" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Obra, responsável ou descrição"/>
+  </FilterBar>
   </FormSection>
   <div ref={listaRef} tabIndex={-1} role="region" aria-label="Lista de tarefas de conferência" className="sector-tasks__lista">
   {tasks.length>0&&<RecordListPagination pagination={page} label="tarefas de conferência"/>}
@@ -48,6 +49,5 @@ export function SectorTasks({data,user}){
    {navigate&&<Button variant="secondary" onClick={()=>navigate('conferencia',{obraId:t.workId},{record:{type:'conferenceFinding',id:t.findingId,conferenceId:t.conferenceId}})}>Abrir pendência · {t.code}</Button>}
   </FormSection>)}
   </div>
-  <ScopeNote title="Acompanhamento">O quadro consulta as pendências existentes e respeita a obra do perfil, quando houver. A conclusão aparece depois da validação na Conferência; uma evidência enviada ainda aguarda essa decisão.</ScopeNote>
  </>;
 }

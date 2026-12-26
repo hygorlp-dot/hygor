@@ -145,3 +145,20 @@ it('categoria é editada pelo nome e excluída pelo menu; Outros não oferece ex
   expect(p.update.mock.calls[0][0]({categoriasDesp:[{v:'epi',l:'EPI'},{v:'outros',l:'Outros'}]}).categoriasDesp).toEqual([{v:'outros',l:'Outros'}]);
   expect(p.showToast).toHaveBeenCalledWith('Categoria removida e alteração salva.');
 });
+
+it('composição da empresa: item removido volta com Desfazer e o erro de itens aparece no próprio diálogo',async()=>{
+  const comp={id:'c1',codigo:'C1',descricao:'Alvenaria',unidade:'m2',itens:[{id:'i1',descricao:'Bloco',unidade:'un',coeficiente:0,precoUnit:2},{id:'i2',descricao:'Cimento',unidade:'kg',coeficiente:1,precoUnit:1}]};
+  const p=await montar({},{...data,composicoesEmpresa:[comp]});
+  await clicar('Composições');
+  await act(async()=>document.querySelector('button[aria-label="Editar C1 · Alvenaria"]')?.click()??[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Alvenaria')).click());
+  const dialogo=()=>document.querySelector('[role="dialog"]');
+  const itens=()=>dialogo().querySelectorAll('tbody tr').length;
+  await act(async()=>dialogo().querySelector('button[aria-label="Remover item 2"]').click());
+  expect(itens()).toBe(1);
+  await clicar('Desfazer');
+  expect(itens()).toBe(2);
+  await clicar('Salvar');
+  expect(dialogo().querySelector('[role="alert"]').textContent).toContain('coeficiente maior que zero');
+  expect([...dialogo().querySelectorAll('[aria-invalid="true"]')].map(i=>i.getAttribute('aria-label'))).toEqual(['Coeficiente do item 1']);
+  expect(p.update).not.toHaveBeenCalled();
+});

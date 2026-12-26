@@ -141,7 +141,7 @@ it("expõe o saldo integral da parcela selecionada na descrição do seletor", (
   mount({ ...base(), medicoes: [{ id: "med", obraId: "obra", descricao: "Parcela de faturamento com descrição muito longa", valorPrevisto: 1000, recebimentos: [{ id: "r", valor: 400 }] }],
     transacoes: [transaction({ valor: 600 })],
   });
-  act(() => button("Validar entrada").click());
+  act(() => button("Classificar entrada").click());
   const dialog = container.querySelector('[role="dialog"]');
   change(field("Origem da entrada", dialog), "medicao");
   change(field("Obra", dialog), "obra");
@@ -169,7 +169,7 @@ it("mostra a medição como recebida e preserva a categoria da entrada ainda sem
 
 it("classifica receita com busca de entrada e envia competência independente da data do extrato", async () => {
   mount({ ...base(), transacoes: [transaction({ valor: 300 })] });
-  act(() => button("Validar entrada").click());
+  act(() => button("Classificar entrada").click());
   act(() => button("Classificar por categoria / ratear entrada").click());
   const dialog = container.querySelector('[role="dialog"]');
   change(field("Vai para", dialog), "empresa");
@@ -412,6 +412,7 @@ it("resume a fila na faixa única sem pintar zero e sem chamar ignorados de conc
  expect(items[2].hasAttribute("data-tone")).toBe(false);
  expect(items[2].textContent).toContain("50%");
  expect(items[2].textContent).toContain("1 conciliado ou ignorado de 2");
+ expect(items[1].textContent).toMatch(/Entradas R\$\s[\d.,]+ · Saídas R\$\s[\d.,]+/);
 });
 
 // FI-R1: o botão do menu some quando o "⋯" fecha; Esc e Cancelar devolvem o foco ao resumo do menu.
