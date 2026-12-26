@@ -1996,7 +1996,7 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440
   await expect(drill).toContainText(/setembro/i);
   const button=drill.getByRole('button',{name:'Conferir notas e medições com o fechamento'});
   await button.focus();await button.press('Enter');
-  if(theme==='noite'){retried=true;await drill.getByRole('button',{name:'Tentar novamente'}).click();}
+  if(theme==='noite'){retried=true;await drill.getByRole('button',{name:'Tentar de novo'}).click();}
   const reconciliation=drill.getByRole('region',{name:'Resultado da conferência de custos'});
   await expect(reconciliation).toContainText(/Fechamento salvo em 01\/10\/2026 · R\$\s*120,00/);
   await expect(reconciliation).toContainText('1 evento divergente');

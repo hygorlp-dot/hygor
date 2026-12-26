@@ -547,7 +547,7 @@ for(const theme of ['marcell','noite','vidro'])test(`Terceirizados distingue o f
   const errors=await enter(page,'terc',state,theme);
   const main=page.locator('main');
   await main.locator('.terceiros-registry-filters').getByLabel('Obra',{exact:true}).selectOption('b');
-  await expect(main.getByRole('region',{name:'Resumo dos terceirizados'})).toContainText('Todas as obras');
+  await expect(main.getByRole('region',{name:'Resumo dos terceirizados'})).toContainText('todas as obras');
   await expect(main.getByRole('region',{name:'Resumo dos terceirizados'})).toContainText('3.000,00');
   await expect(main.getByText('1 contrato encontrado',{exact:true})).toBeVisible();
   await expect(main.getByText('Equipe Beta',{exact:true}).first()).toBeVisible();
