@@ -11,7 +11,7 @@ function Metric({label,value,detail,tone,onClick}) {
 
 /** Presentation only. All amounts come from the existing canonical summary. */
 export function FinancialOverviewMetrics({totals,margin,onSelect}) {
-  return <div className="financial-summary">
+  return <div className="financial-summary" aria-describedby="fin-escopo">
     <section className="mrc-box mrc-box--padded" aria-labelledby="financial-result-heading"><h3 id="financial-result-heading">Resultado por competência</h3>
       <p className="financial-summary__description">Receitas e custos reconhecidos no período, independentemente do pagamento.</p>
       <dl><Metric label="Resultado" value={totals.result} onClick={onSelect?()=>onSelect("result"):undefined} tone={totals.result<0?"danger":undefined} detail={`Margem de ${margin.toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})}%`}/>

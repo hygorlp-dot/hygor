@@ -6,7 +6,7 @@ import { contar } from "../../design-system/copy.js";
 import { ErrorState } from "../../design-system/patterns/FeedbackState.jsx";
 import { FilterBar } from "../../design-system/patterns/FilterBar.jsx";
 import { PageHeader } from "../../design-system/patterns/PageHeader.jsx";
-import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
+import { WorkScopeNote, companyScope } from "../../design-system/patterns/WorkScopeNote.jsx";
 import { Termo } from "../../design-system/patterns/Termo.jsx";
 import { Button as DesignSystemButton } from "../../design-system/primitives/Button.jsx";
 import { allowedTabsForUser } from "../../domains/administracao/abas-acesso.js";
@@ -22,7 +22,7 @@ import { CalendarioEmpresa } from "../painel/CalendarioEmpresa.jsx";
 import { usePendenciasPainel, usePlacarObras } from "./painel-dados.js";
 import "./dashboard.css";
 import { useWorkflow } from "../workflow/WorkflowNavigation.jsx";
-import { setWorkContextObra } from "../workflow/work-context.js";
+import { setWorkContextObra, useWorkContextScreen } from "../workflow/work-context.js";
 import { useWorkspaceState } from "../../navigation/workspace-session.jsx";
 import { useBreakpoint } from "../../hooks/useBreakpoint";
 import { fmt, fullMonth, pct1, today } from "../../legacy/format.js";
@@ -188,6 +188,8 @@ export function Dashboard({ data, update, showToast, onTab, onAbrirObra, ultimaS
   const irMes=delta=>setPeriodo(p=>{const d=new Date(p.y,p.m+delta,1);if(d>new Date(agora.getFullYear(),agora.getMonth(),1))return p;return{y:d.getFullYear(),m:d.getMonth()};});
   const exec=useMemo(()=>calcResumoExecutivo(data,year,month),[data,year,month]);
   const hoje=today();
+  // O painel é da empresa: o topo diz isso, sem escolha de obra.
+  useWorkContextScreen({mode:"company"});
   const abasPermitidas=allowedTabsForUser(currentUser);
   // Pendências e placar vêm das mesmas funções do Modo TV; o mês escolhido nos
   // indicadores não muda esta lista (ela é sempre a de hoje).
@@ -226,9 +228,9 @@ export function Dashboard({ data, update, showToast, onTab, onAbrirObra, ultimaS
         <Button type="button" variant="ghost" size="icon" aria-label="Mês anterior" onClick={()=>irMes(-1)}><ChevronLeft/></Button>
         <span>{fullMonth(month)} {year}</span><Button type="button" variant="ghost" size="icon" aria-label="Próximo mês" onClick={()=>irMes(1)} disabled={ehAtual}><ChevronRight/></Button>
       </div>
-      <ScopeNote title="O que este mês muda">Só os indicadores abaixo, somando todas as obras, por <Termo dica="Mês a que a receita ou o custo pertence, pela data do serviço, mesmo que o pagamento caia em outro mês.">competência</Termo>. O resto é de hoje. Obra em foco não filtra este painel.</ScopeNote>
+      <WorkScopeNote id="dashboard-escopo" {...companyScope(currentUser,data.obras)} source="empresa" extra={<>O mês muda só os indicadores abaixo, por <Termo dica="Mês a que a receita ou o custo pertence, pela data do serviço, mesmo que o pagamento caia em outro mês.">competência</Termo>. O resto é de hoje.</>}/>
     </FilterBar>
-    <section id="dashboard-indicators" className="dashboard-executive-grid" data-expanded={todosIndicadores}>
+    <section id="dashboard-indicators" className="dashboard-executive-grid" data-expanded={todosIndicadores} aria-describedby="dashboard-escopo">
       {[
         // Os quatro primeiros são os que pedem decisão; os demais ficam em "Mais indicadores".
         // Cor só quando há desvio (negativo, crítico, pendente); o resto fica neutro.

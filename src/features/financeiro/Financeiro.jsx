@@ -4,8 +4,9 @@ import { consultarSombraFinanceira, enviarArquivoOneDrive, executarComandoFinanc
 import { Alert, AlertDescription } from "../../components/ui/alert";
 import { Button } from "../../components/ui/button";
 import { Button as StandardButton } from "../../components/ui/button.jsx";
-import { contar, OBRA_EM_FOCO_DESCRICAO } from "../../design-system/copy.js";
+import { contar } from "../../design-system/copy.js";
 import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
+import { WorkScopeNote, workScopeLabel } from "../../design-system/patterns/WorkScopeNote.jsx";
 import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
 import { RecordMore } from "../../design-system/primitives/RecordMore.jsx";
 import { WorkspaceCommandBar, WorkspaceHeading } from "../../design-system/patterns/WorkspaceCommandBar.jsx";
@@ -270,11 +271,10 @@ function CentralFiscal({data,update,showToast,currentUser,obraIdFiltro="all",onO
     </FinancialPreview></Modal>}<ModalLegendaDocumento anexo={anexoFiscal} setAnexo={setAnexoFiscal} onClose={()=>!subindo&&setAnexoFiscal(null)} onSalvar={salvarAnexoFiscal} salvando={subindo} titulo="Legenda do documento fiscal" C={C}/></div>;
 }
 
-function CentralPagamentosFinanceiro({data,showToast,currentUser,onNovaNota,onAbrirFiscal,onReviewInvoice,dispatchCommand,obraId="all",onObraChange,onMemorial,view,onViewChange,onBank,C=C_ARCD_SETOR}){
+function CentralPagamentosFinanceiro({data,showToast,currentUser,onNovaNota,onAbrirFiscal,onReviewInvoice,dispatchCommand,obraId="all",scopeNote,scopeLabel,onMemorial,view,onViewChange,onBank,C=C_ARCD_SETOR}){
   const {navigate}=useWorkflow();
   const selectedInvoice=view?.invoiceId&&(data.notasFiscais||[]).find(note=>String(note.id)===String(view.invoiceId));
   const purchase=selectedInvoice&&financeNextAction(data,{sourceType:'pedido',sourceId:selectedInvoice.pedidoId,obraId:selectedInvoice.obraId},currentUser);
-  const setObraId=onObraChange;
   const filtro=view.filter,busca=view.query;
   const setFiltro=filter=>onViewChange(previous=>({...previous,filter}));
   const setBusca=query=>onViewChange(previous=>({...previous,query}));
@@ -333,7 +333,7 @@ function CentralPagamentosFinanceiro({data,showToast,currentUser,onNovaNota,onAb
     {label:"A conciliar",valor:semConciliar,cor:C.orange,apoio:`${contar(totalAConciliar,"obrigação","obrigações")}`},
   ];
   const openPaymentMetric=label=>{
-    const context=`Posição em ${today()} · ${obraId==="all"?"Todas as obras":obraNome(obraId)}`;
+    const context=`Posição em ${today()} · ${scopeLabel}`;
     if(label==="Autorizado a pagar"){
       const items=autorizadas.map(item=>financialEntry(data,{
         id:item.id,sourceType:"nota_fiscal",sourceId:item.registro.id,obraId:item.obraId,
@@ -368,7 +368,7 @@ function CentralPagamentosFinanceiro({data,showToast,currentUser,onNovaNota,onAb
     {view.invoiceId&&<div className="financial-origin-return"><p role="status">Mostrando somente a obrigação do documento selecionado. Os valores do resumo continuam no escopo da obra.</p>
       {purchase&&navigate&&<Button variant="secondary" onClick={()=>navigate('cmp',{obraId:selectedInvoice.obraId},{action:'open-order',record:{orderId:purchase.id}})}>Abrir compra de origem</Button>}
       <Button variant="secondary" onClick={()=>onViewChange(previous=>({...previous,invoiceId:''}))}>Mostrar todos os documentos</Button></div>}
-    <WorkspaceCommandBar label="Comandos de pagamentos" scope={<Sel label="Obra" value={obraId} onChange={setObraId} options={[{v:"all",l:"Todas as obras"},...obras.map(o=>({v:o.id,l:o.name}))]}/>} actions={<><Btn size="sm" v="secondary" onClick={onAbrirFiscal}><Ic n="file"/> Ver notas fiscais</Btn><Btn size="sm" onClick={onNovaNota}><Ic n="plus"/> Receber documento fiscal</Btn></>}>
+    <WorkspaceCommandBar label="Comandos de pagamentos" scope={scopeNote} actions={<><Btn size="sm" v="secondary" onClick={onAbrirFiscal}><Ic n="file"/> Ver notas fiscais</Btn><Btn size="sm" onClick={onNovaNota}><Ic n="plus"/> Receber documento fiscal</Btn></>}>
       <Sel label="Situação" value={filtro} onChange={setFiltro} options={[{v:"fila",l:"Fila operacional"},{v:"vencidas",l:"Vencidas"},{v:"autorizadas",l:"Autorizadas a pagar"},{v:"conferencia",l:"Em conferência"},{v:"sem_nota",l:"Pedidos sem documento fiscal"},{v:"conciliar",l:"Pagos a conciliar"},{v:"pagas",l:"Pagas"},{v:"todas",l:"Todas"}]}/><Inp label="Pesquisar pagamentos" value={busca} onChange={setBusca} placeholder="Documento, pedido, fornecedor ou obra"/>
     </WorkspaceCommandBar>
     <PaymentOverview metrics={resumoFinanceiro} stages={etapasFluxo} filter={filtro} onStage={setFiltro} onMetric={openPaymentMetric} formatMoney={fmt}/>
@@ -719,7 +719,8 @@ export function Financeiro({ data, update, showToast, currentUser, onOpenWork, d
   const [year,  setYear]  = useSessionState("year",now.getFullYear());
   const [month, setMonth] = useSessionState("month",now.getMonth());
   const [filterObra, setFilterObra] = useSessionState("filterObra","all");
-  useSyncedWorkObra(filterObra,setFilterObra,{allowedIds:(data.obras||[]).map(o=>o.id),allValue:"all"});
+  // O topo é o seletor de obra do Financeiro; as concluídas continuam escolhíveis nele.
+  useSyncedWorkObra(filterObra,setFilterObra,{allowedIds:(data.obras||[]).map(o=>o.id),archivedIds:(data.obras||[]).filter(o=>o.status==="done").map(o=>o.id),allValue:"all"});
   useEffect(()=>{rememberScope?.("fin",{obraId:filterObra==="all"?"":filterObra,year,month,period:"mes"});},[filterObra,year,month,rememberScope]);
   useEffect(()=>{
     if(intent?.tabId!=="fin"||intent.action==="resume"||intent.linked===false)return;
@@ -759,7 +760,7 @@ export function Financeiro({ data, update, showToast, currentUser, onOpenWork, d
     if(!result?.ok)throw new Error(result?.reason||"O servidor não confirmou o vencimento.");
     showToast("Vencimento atualizado na previsão.");
   };
-  const openMetric=key=>setMemorial({title:({result:"Resultado",revenue:"Receita reconhecida",costs:"Custos incorridos",cashIn:"Entradas de caixa",cashOut:"Saídas de caixa",receivable:"Contas a receber",payable:"Contas a pagar"})[key],items:overviewEntries(data,financialView.selected,filterObra,key),totalCents:Math.round(T[key]*100),context:`${fullMonth(month)} ${year} · ${filterObra==="all"?"Todas as obras":data.obras.find(o=>o.id===filterObra)?.name} · ${["receivable","payable"].includes(key)?"Posição acumulada até o fim do mês":["cashIn","cashOut"].includes(key)?"Data do movimento":"Competência"}`});
+  const openMetric=key=>setMemorial({title:({result:"Resultado",revenue:"Receita reconhecida",costs:"Custos incorridos",cashIn:"Entradas de caixa",cashOut:"Saídas de caixa",receivable:"Contas a receber",payable:"Contas a pagar"})[key],items:overviewEntries(data,financialView.selected,filterObra,key),totalCents:Math.round(T[key]*100),context:`${fullMonth(month)} ${year} · ${workScopeLabel(escopoMes)} · ${["receivable","payable"].includes(key)?"Posição acumulada até o fim do mês":["cashIn","cashOut"].includes(key)?"Data do movimento":"Competência"}`});
   const openSecondaryMetric=index=>{
     const titles=["Custos comprometidos","Recebimentos não alocados","Pagamentos não alocados","Estornos e cancelamentos"];
     const keys=["committed","unallocatedReceipts","unallocatedPayments","reversals"];
@@ -792,7 +793,14 @@ export function Financeiro({ data, update, showToast, currentUser, onOpenWork, d
     if(action.kind==='invoice'){conferirNota(action.id);return;}
     setDocumentMonth(row.period||'');setDocumentView({query:'',filter:'all',selected:row.id});setAreaFinanceira('documentos');
   };
-  const workFilter=<Sel label="Obra" description={OBRA_EM_FOCO_DESCRICAO} value={filterObra} onChange={setFilterObra} options={[{v:"all",l:"Todas as obras"},...data.obras.map(o=>({v:o.id,l:o.name}))]}/>;
+  // Só apresentação. Hoje, Pagamentos, Caixa e Documentos mostram posições, não o
+  // mês: o rótulo é só "Todas as obras". Na visão mensal, "Todas as obras" já soma
+  // as concluídas (calcVisaoFinanceira) e o rótulo diz isso quando alguma tem
+  // movimento ou compromisso no mês.
+  const escopoFin=filterObra==="all"?{kind:"todas"}:{kind:"obra",name:(data.obras||[]).find(o=>o.id===filterObra)?.name||""};
+  const escopoMes={...escopoFin,includesDone:filterObra==="all"&&financialView.rows.some(row=>row.status==="done"&&Boolean(row.revenue||row.costs||row.received||row.paid||row.receivable||row.payable||row.committed))};
+  const workScope=workScopeLabel(escopoFin);
+  const workFilter=<WorkScopeNote id="fin-escopo" source="foco" {...escopoFin}/>;
 
 
   // Gráfico: receita vs custo MO por obra
@@ -914,11 +922,11 @@ export function Financeiro({ data, update, showToast, currentUser, onOpenWork, d
   if(areaFinanceira==="hoje")return <div className="financial-overview">{navegacaoFinanceira}{financialPlanningNav}<FinanceToday unified={canPlanFinance} onSaveDue={canPlanFinance?saveExpenseDue:undefined}
     duePeriod={duePeriod} dueRange={dueRange} onDuePeriodChange={value=>{setDuePeriod(value);setTodayQueue("all");}}
     update={update} onReceivableSaved={()=>{setDuePeriod("all");setFilterObra("all");showToast("Cadastro confirmado em A receber.");}}
-    onReconcile={podeAcessarAba(currentUser,"conc")?item=>navigateFinancial?.("conc",{obraId:item.obraId},{action:"review-financial-origin",record:item.sourceType==='company_receivable'?{label:item.description+' · '+item.counterparty,companyReceivableId:item.sourceId}:{label:item.description,transactionIds:(data.rentalInvoiceReceipts||[]).filter(receipt=>receipt.invoiceId===item.sourceId&&receipt.status==="confirmed").map(receipt=>receipt.transactionId)}}):undefined} user={currentUser} config={data.config} scopeControl={workFilter} scope={filterObra} preferences={todayPreferences} onPreferencesChange={setTodayPreferences} active={todayQueue} onActiveChange={setTodayQueue} queues={queues} today={currentDate} work={filterObra==="all"?"Todas as obras":obraName(filterObra)} onOpen={setMemorial} onAllocate={item=>setTodayPayment(item.sourceId)} resolveAction={item=>financeNextAction(data,item,currentUser)} onAction={openTodayAction} emptyAction={podeAcessarAdministrativoFinanceiro&&todayPreferences.direction!=="A receber"?<Button variant="secondary" onClick={abrirNovaNota}>Receber documento fiscal</Button>:undefined}/>{memorialPanel}{todayPayment&&<PaymentDialog data={data} user={currentUser} type="nota" id={todayPayment} pageId="fin" dispatch={dispatchCommand} onClose={()=>setTodayPayment(null)} onSaved={()=>showToast('Operação financeira confirmada.')}/>}{todayPurchase&&<PurchaseDossier data={data} selection={todayPurchase} currentUser={currentUser} onReviewInvoice={invoice=>openTodayAction({sourceType:'nota_fiscal',sourceId:invoice.id,obraId:invoice.obraId})} onClose={()=>setTodayPurchase(null)}/>}</div>;
+    onReconcile={podeAcessarAba(currentUser,"conc")?item=>navigateFinancial?.("conc",{obraId:item.obraId},{action:"review-financial-origin",record:item.sourceType==='company_receivable'?{label:item.description+' · '+item.counterparty,companyReceivableId:item.sourceId}:{label:item.description,transactionIds:(data.rentalInvoiceReceipts||[]).filter(receipt=>receipt.invoiceId===item.sourceId&&receipt.status==="confirmed").map(receipt=>receipt.transactionId)}}):undefined} user={currentUser} config={data.config} scopeControl={workFilter} scope={filterObra} preferences={todayPreferences} onPreferencesChange={setTodayPreferences} active={todayQueue} onActiveChange={setTodayQueue} queues={queues} today={currentDate} work={workScope} onOpen={setMemorial} onAllocate={item=>setTodayPayment(item.sourceId)} resolveAction={item=>financeNextAction(data,item,currentUser)} onAction={openTodayAction} emptyAction={podeAcessarAdministrativoFinanceiro&&todayPreferences.direction!=="A receber"?<Button variant="secondary" onClick={abrirNovaNota}>Receber documento fiscal</Button>:undefined}/>{memorialPanel}{todayPayment&&<PaymentDialog data={data} user={currentUser} type="nota" id={todayPayment} pageId="fin" dispatch={dispatchCommand} onClose={()=>setTodayPayment(null)} onSaved={()=>showToast('Operação financeira confirmada.')}/>}{todayPurchase&&<PurchaseDossier data={data} selection={todayPurchase} currentUser={currentUser} onReviewInvoice={invoice=>openTodayAction({sourceType:'nota_fiscal',sourceId:invoice.id,obraId:invoice.obraId})} onClose={()=>setTodayPurchase(null)}/>}</div>;
   if(areaFinanceira==="etapas"&&podeAcessarAdministrativoFinanceiro)return <div className="financial-overview">{navegacaoFinanceira}{forecastReturn&&<Button variant="secondary" onClick={()=>{setForecastReturn(false);setAreaFinanceira("previsoes");}}>Voltar às previsões gerenciais</Button>}<WorkStageCosts data={data} ledger={stageLedger.ledger} missingStart={stageLedger.missingStart} obraId={filterObra} asOf={currentDate} onOpen={setMemorial} view={costReviewView} onViewChange={setCostReviewView} dispatchCommand={dispatchCommand} currentUser={currentUser}/>{memorialPanel}</div>;
   if(areaFinanceira==="relatorios"&&podeAcessarAdministrativoFinanceiro)return <div className="financial-overview">{navegacaoFinanceira}<FinancialReportCenter data={data} calcPeriod={calcVisaoFinanceira} view={reportView} onViewChange={setReportView} obraId={filterObra} onObraChange={setFilterObra} onOpen={setMemorial} loadSpreadsheet={async()=>{await carregarXLSX();return XLSX;}}/>{memorialPanel}</div>;
   if(areaFinanceira==="documentos"&&podeAcessarAdministrativoFinanceiro)return <div className="financial-overview">{navegacaoFinanceira}{documentReturn&&<Btn v="secondary" onClick={backToMemorial}>Voltar ao memorial de origem</Btn>}<DocumentCenter onExpenseEvidence={conferenceEvidence} onException={currentUser?.role==='admin'&&!currentUser?.obraId?openConferenceClosing:undefined} onBankExpense={podeAcessarAba(currentUser,'conc')?context=>navigateFinancial?.('conc',{obraId:context.obraId},{action:'review-financial-origin',record:context}):undefined} scopeControl={workFilter} onPayments={openInvoicePayments} onBank={podeAcessarAba(currentUser,"conc")?openInvoiceBank:undefined} currentUser={currentUser} onObra={setFilterObra} view={documentView} onViewChange={setDocumentView} data={data} obraId={filterObra} competence={documentMonth} onCompetence={setDocumentMonth} onOpen={setMemorial} onReview={conferirNota} onReceive={abrirNovaNota}/>{memorialPanel}{closingOrigin&&<ClosingOriginEditor key={`${closingOrigin.type}:${closingOrigin.record.id}`} row={closingOrigin} data={data} user={currentUser} dispatch={dispatchCommand} onAdopt={update} onClose={()=>setClosingOrigin(null)}/>}</div>;
-  if(areaFinanceira==="pagamentos"&&podeAcessarAdministrativoFinanceiro)return <div className="anim" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>{navegacaoFinanceira}{memorialPanel}<CentralPagamentosFinanceiro view={paymentView} onViewChange={setPaymentView} onBank={podeAcessarAba(currentUser,"conc")?openInvoiceBank:undefined} obraId={filterObra} onObraChange={setFilterObra} onMemorial={setMemorial} data={data} showToast={showToast} currentUser={currentUser} onNovaNota={abrirNovaNota} onAbrirFiscal={abrirFiscal} onReviewInvoice={invoice=>openTodayAction({sourceType:"nota_fiscal",sourceId:invoice.id,obraId:invoice.obraId})} dispatchCommand={dispatchCommand} C={C}/></div>;
+  if(areaFinanceira==="pagamentos"&&podeAcessarAdministrativoFinanceiro)return <div className="anim" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>{navegacaoFinanceira}{memorialPanel}<CentralPagamentosFinanceiro view={paymentView} onViewChange={setPaymentView} onBank={podeAcessarAba(currentUser,"conc")?openInvoiceBank:undefined} obraId={filterObra} scopeNote={workFilter} scopeLabel={workScope} onMemorial={setMemorial} data={data} showToast={showToast} currentUser={currentUser} onNovaNota={abrirNovaNota} onAbrirFiscal={abrirFiscal} onReviewInvoice={invoice=>openTodayAction({sourceType:"nota_fiscal",sourceId:invoice.id,obraId:invoice.obraId})} dispatchCommand={dispatchCommand} C={C}/></div>;
   if(areaFinanceira==="administrativo"&&podeAcessarAdministrativoFinanceiro)return <div className="anim" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>{navegacaoFinanceira}<FinanceiroAdministrativo data={data} update={update} showToast={showToast} currentUser={currentUser} C={C}/></div>;
   if(areaFinanceira==="fiscal"&&podeAcessarAdministrativoFinanceiro)return <div className="anim" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>{navegacaoFinanceira}{fiscalReturn&&<Btn v="secondary" onClick={()=>{positionToRestore.current=fiscalReturn.positions;setFilterObra(fiscalReturn.obraId);setFiscalReturn(null);setAreaFinanceira("documentos");}}>Voltar à central de documentos</Btn>}{memorialPanel}<CentralFiscal abrirNotaId={notaParaConferir} onNotaAberta={confirmarNotaAberta} obraIdFiltro={filterObra} onObraChange={setFilterObra} onMemorial={setMemorial} data={data} update={update} showToast={showToast} currentUser={currentUser} abrirCadastro={abrirCadastroFiscal} pedidoInicialId={pedidoNovaNota} onCadastroAberto={confirmarAberturaFiscal} dispatchCommand={dispatchCommand}/></div>;
   if(areaFinanceira==="fechamento"&&currentUser?.role==="admin")return <div className="anim" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>{navegacaoFinanceira}{memorialPanel}{closingOrigin&&<ClosingOriginEditor key={`${closingOrigin.type}:${closingOrigin.record.id}`} row={closingOrigin} data={data} user={currentUser} dispatch={dispatchCommand} onAdopt={update} onClose={()=>setClosingOrigin(null)}/>}<FechamentoFinanceiroMensal onCorrect={openClosingOrigin} onBank={podeAcessarAba(currentUser,"conc")?transaction=>navigateFinancial?.("conc",{},{action:"review-financial-origin",record:{transactionIds:transaction?[transaction.id]:[],accountId:transaction?.contaBancariaId||"",label:"Pendência do fechamento"}}):undefined} onMemorial={setMemorial} onDocuments={competence=>{rememberFinancialOrigin();setDocumentMonth(competence);setFilterObra("all");setAreaFinanceira("documentos");}} data={data} update={update} showToast={showToast} currentUser={currentUser} C={C}/></div>;
@@ -931,14 +939,14 @@ export function Financeiro({ data, update, showToast, currentUser, onOpenWork, d
       <header className="financial-heading"><h2>Financeiro por obra</h2><p>Resultado por competência; entradas e saídas pela data do movimento.</p></header>
 
       {/* Filtros */}
-      <div className="financial-overview-filters" style={{display:"grid",gridTemplateColumns:"120px 160px minmax(220px,1fr)",gap:"var(--arcd-space-1)"}}>
+      <div className="financial-overview-filters" style={{display:"grid",gridTemplateColumns:"120px 160px",gap:"var(--arcd-space-1)"}}>
         <Sel label="Ano" value={String(year)} onChange={v=>setYear(Number(v))} options={years}/>
         <Sel label="Mês" value={String(month)} onChange={v=>setMonth(Number(v))} options={Array.from({length:12},(_,i)=>({v:String(i),l:fullMonth(i)}))}/>
-        <Sel label="Obra" value={filterObra} onChange={setFilterObra} options={[{v:"all",l:"Todas as obras"},...data.obras.map(o=>({v:o.id,l:o.name}))]}/>
       </div>
+      <WorkScopeNote id="fin-escopo" source="foco" {...escopoMes}/>
 
       <FinancialOverviewMetrics totals={T} margin={totalMarginPct} onSelect={openMetric}/>{memorialPanel}
-      <div className="mrc-kpi-strip mrc-kpi-strip--summary">
+      <div className="mrc-kpi-strip mrc-kpi-strip--summary" aria-describedby="fin-escopo">
         {[
           ["Custos comprometidos",fmt(T.committed)],
           ["Recebimentos não alocados",fmt(T.unallocatedReceipts),T.unallocatedReceipts],

@@ -6,7 +6,7 @@ import { pedirMotivo } from "../../design-system/confirmacao.js";
 import { contar } from "../../design-system/copy.js";
 import { RecordListPagination } from "../../design-system/data/RecordListPagination.jsx";
 import { useRecordPage } from "../../design-system/data/useRecordPage.js";
-import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
+import { WorkScopeNote, companyScope } from "../../design-system/patterns/WorkScopeNote.jsx";
 import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
 import { Button as DesignSystemButton } from "../../design-system/primitives/Button.jsx";
 import { Dialog as DesignSystemDialog } from "../../design-system/primitives/Dialog.jsx";
@@ -193,14 +193,15 @@ function DRELegado({ data, showToast, currentUser=null, dispatchCommand=null, up
   const {intent}=useWorkflow();
   const useSessionState=(key,initial)=>useWorkspaceState("dre",key,initial);
   useWorkspaceScroll("dre");
-  // O DRE escolhe a obra na própria tela: o topo mostra o carimbo como está, sem segui-lo.
-  useWorkContextScreen({mode:"passthrough"});
   const now   = new Date();
   const [year,  setYear]   = useSessionState("year",now.getFullYear());
   const [month, setMonth]  = useSessionState("month",now.getMonth());
   const [periodoDRE,setPeriodoDRE] = useSessionState("periodoDRE","mes");
   const [view,  setView]   = useSessionState("view","consolidado"); // "consolidado" | "obra" | "historico"
   const [selObra, setSelObra] = useSessionState("selObra",data.obras[0]?.id||"");
+  // Consolidado e evolução são da empresa; em "Por obra" a obra vem de Obra em análise
+  // e o topo mostra só o nome dela.
+  useWorkContextScreen(view==="obra"&&selObra?{mode:"locked",obraId:selObra,allowAll:false}:{mode:"company"});
   useEffect(()=>{
     if(intent?.tabId!=="dre"||intent.action==="resume")return;
     const scope=normalizeWorkflowScope(intent.scope,currentUser);
@@ -728,7 +729,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
           {podeLancarDespesa&&<Btn disabled={carregandoObra} onClick={()=>{setErros({});tentativa.current=null;setDespForm({id:uid(),obraId:(view==="obra"&&obraFinanceiraId)||(data.obras.length===1?data.obras[0].id:""),competencia:`${year}-${String(month+1).padStart(2,"0")}`,categoria:"material",descricao:"",valor:""});setDespModal(true);}}><Ic n="plus"/> Lançar despesa</Btn>}
         </>}
       />
-      <ScopeNote title="Recorte deste DRE">{view==='obra'?`Obra ${data.obras.find(o=>o.id===obraFinanceiraId)?.name||'não disponível'}`:'Consolidado do seu acesso, sem filtrar pela obra em foco'} · {view==='historico'?`Evolução mensal até ${fullMonth(month)} ${year}`:`${fullMonth(month)} ${year} · ${periodoDRE==='mes'?'mês completo':periodoDRE==='q1'?'1ª quinzena (06–20)':'2ª quinzena (21–05)'}`}.</ScopeNote>
+      <WorkScopeNote id="dre-escopo" {...(view==='obra'?{kind:'obra',name:data.obras.find(o=>o.id===obraFinanceiraId)?.name||'não disponível',source:'local'}:{...companyScope(currentUser,data.obras),source:'empresa'})} period={view==='historico'?`Evolução mensal até ${fullMonth(month)} ${year}`:`${fullMonth(month)} ${year} · ${periodoDRE==='mes'?'mês completo':periodoDRE==='q1'?'1ª quinzena (06–20)':'2ª quinzena (21–05)'}`}/>
 
       <section ref={dreControls} className="dre-toolbar" aria-label="Filtros e visualização do DRE">
         {!isDesktop&&<Sel label="Visão do DRE" value={view} onChange={mudarVisaoDRE} options={dreViews}/>}
@@ -773,7 +774,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
       </Alert>}
       {carregandoObra?<LoadingState label="o DRE da obra"/>:<>
       {/* KPI cards do recorte atual */}
-      <div className="dre-kpi-grid">
+      <div className="dre-kpi-grid" aria-describedby="dre-escopo">
         {[
           ["faturamento","Faturamento",  dreResumo.faturamento,  `${period}`],
           ["recebido","Recebido",     dreResumo.recebido,     `A receber: ${fmt(dreResumo.aReceber)}`],

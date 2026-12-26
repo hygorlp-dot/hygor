@@ -5,7 +5,8 @@ import { pedirMotivo } from "../../design-system/confirmacao.js";
 import { contar } from "../../design-system/copy.js";
 import { FilterBar } from "../../design-system/patterns/FilterBar.jsx";
 import { EmptyState, ErrorState } from "../../design-system/patterns/FeedbackState.jsx";
-import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
+import { WorkScopeNote, companyScope } from "../../design-system/patterns/WorkScopeNote.jsx";
+import { useWorkContextScreen } from "../workflow/work-context.js";
 import { Termo } from "../../design-system/patterns/Termo.jsx";
 import { Checkbox } from "../../design-system/primitives/Checkbox.jsx";
 import { Input as DesignSystemInput } from "../../design-system/primitives/Input.jsx";
@@ -57,6 +58,8 @@ export function DREEmpresa(props) {
   const [annual,setAnnual]=useWorkspaceState("dre_emp","annual",false);
   const {navigate,intent}=useWorkflow();
   const user=props.currentUser;
+  // O DRE empresa não segue a Obra em foco: o topo diz "Empresa · todas as obras".
+  useWorkContextScreen({mode:"company"});
   useEffect(()=>{
     if(intent?.tabId==="dre_emp"&&intent.action==="review-company-purchase-expenses"&&
       ["admin","financeiro"].includes(user?.role)&&!user.obraId&&podeAcessarAba(user,"dre_emp"))setAnnual(false);
@@ -540,7 +543,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
 
       {visao}
 
-      <ScopeNote title="Escopo do demonstrativo"><Termo dica="Demonstração do Resultado: receitas menos custos e despesas do período.">DRE</Termo> de toda a empresa, com obras e locações separadas. Obra em foco não filtra este demonstrativo.</ScopeNote>
+      <WorkScopeNote id="dre-emp-escopo" {...companyScope(currentUser,data.obras)} source="empresa" extra={<><Termo dica="Demonstração do Resultado: receitas menos custos e despesas do período.">DRE</Termo> com obras e locações separadas.</>}/>
 
       <div className="dre-company-toolbar" style={{flexDirection:"column",alignItems:"stretch"}}>
         <div className="dre-company-period" style={{gridTemplateColumns:isMobile?"1fr 1fr":"repeat(4,max-content)",alignItems:"end"}}>
@@ -582,7 +585,7 @@ td.val{text-align:right;font-weight:700;min-width:110px}
           {podeAcessarAba(currentUser,"conc")&&navigate&&<Button variant="quiet" onClick={()=>navigate("conc",{year,month})}>Abrir Conciliação</Button>}
         </span>}/>:<>
       {/* KPI bar */}
-      <div className="dre-company-kpis mrc-kpi-strip mrc-kpi-strip--summary">
+      <div className="dre-company-kpis mrc-kpi-strip mrc-kpi-strip--summary" aria-describedby="dre-emp-escopo">
         {[
           ["Faturamento",dre.faturamentoTotal,`Obras ${fmt(dre.faturamentoObras)} · locações ${fmt(dre.receitaLocacoes)}`],
           ["Receita líquida",dre.receitaLiquida,`${pct1(dre.totalDeducoes/Math.max(dre.faturamentoTotal,1)*100)} em deduções`],

@@ -4,7 +4,7 @@ import { obterProjecaoMaoObra } from "../../api.js";
 import { contar } from "../../design-system/copy.js";
 import { EmptyState } from "../../design-system/patterns/FeedbackState.jsx";
 import { FilterBar } from "../../design-system/patterns/FilterBar.jsx";
-import { ScopeNote } from "../../design-system/patterns/ScopeNote.jsx";
+import { WorkScopeNote, companyScope } from "../../design-system/patterns/WorkScopeNote.jsx";
 import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
 import { Termo } from "../../design-system/patterns/Termo.jsx";
 import { RecordAction } from "../../design-system/primitives/RecordAction.jsx";
@@ -34,7 +34,7 @@ import { gerarRelatorioCaixaObraPDF } from "../../reports/work-cash-report.js";
 const LazyRelatoriosChartPanel = lazy(() => import("../../components/charts/RelatoriosChartPanel.jsx"));
 
 /** @typedef {import("../../reports/legacy-standard.js").ReportToast} ReportToast */
-/** @typedef {{id:string, name:string, areaM2?:number|string, hasCaixa?:boolean, contractType:string, adminPercentage?:number|string, cliente?:string, address?:string}} ReportWork */
+/** @typedef {{id:string, name:string, areaM2?:number|string, hasCaixa?:boolean, status?:string, contractType:string, adminPercentage?:number|string, cliente?:string, address?:string}} ReportWork */
 /** @typedef {{id:string, name:string, obra:string, active?:boolean}} ReportEmployee */
 /** @typedef {{materialId:string, descricaoRef?:string, unidadeRef?:string, qtd?:number|string, precoUnit?:number|string}} PurchaseItem */
 /** @typedef {{id:string, status?:string, data?:string, obraId:string, origemPagamento?:string, numero?:string, fornecedorId:string, itens?:PurchaseItem[]}} Purchase */
@@ -68,8 +68,8 @@ const TIPO_LABEL = rescissionLabels;
 
 const CELULA = {padding:"var(--arcd-space-2)",fontSize:"var(--arcd-type-table)"};
 
-/** @param {{itens:{label:string, value:import("react").ReactNode, detail?:import("react").ReactNode, danger?:boolean}[]}} props */
-const Indicadores = ({ itens }) => <div className="mrc-kpi-strip mrc-kpi-strip--summary">
+/** @param {{itens:{label:string, value:import("react").ReactNode, detail?:import("react").ReactNode, danger?:boolean}[], describedBy?:string}} props */
+const Indicadores = ({ itens, describedBy = undefined }) => <div className="mrc-kpi-strip mrc-kpi-strip--summary" aria-describedby={describedBy}>
   {itens.map(i => <div className="mrc-kpi-strip__item" key={i.label} data-tone={i.danger ? "danger" : undefined}>
     <span className="mrc-kpi__label">{i.label}</span>
     <strong className="mrc-kpi__value">{i.value}</strong>
@@ -99,7 +99,7 @@ function RelatorioCaixaObra({ data, showToast }) {
   }
 
   return (
-    <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
+    <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}} aria-describedby="relat-caixa-escopo">
       <Indicadores itens={[
         { label:"Total de entradas", value:fmt(totalAportes) },
         { label:"Total de gastos", value:fmt(totalDespesas) },
@@ -214,7 +214,8 @@ function RelatorioCompras({ data, showToast }) {
         <Sel label="Obra" value={obraId} onChange={setObraId} options={[{v:"all",l:"Todas as obras"},...(data.obras||[]).map(o=>({v:o.id,l:o.name}))]}/>
         <Sel label="Quem pagou" value={origem} onChange={setOrigem} options={[{v:"todas",l:"Todos"},{v:"empresa",l:origemPagamentoLabel("empresa")},{v:"caixa_obra",l:origemPagamentoLabel("caixa_obra")},{v:"cliente_direto",l:origemPagamentoLabel("cliente_direto")}]}/>
       </div>
-      <Indicadores itens={[
+      <WorkScopeNote id="relat-compras-escopo" source="local" {...(obraId === "all" ? { kind: /** @type {const} */ ("todas") } : { kind: /** @type {const} */ ("obra"), name: obraPorIdC.get(obraId)?.name || "-" })}/>
+      <Indicadores describedBy="relat-compras-escopo" itens={[
         { label:"Total comprado", value:fmt(totais.comprado) },
         { label:"Total pago", value:fmt(totais.pago) },
         { label:"Saldo a pagar", value:fmt(totais.pendente) },
@@ -401,7 +402,7 @@ function RelatorioAdministracao({ data, year, month, showToast }) {
   );
 }
 
-/** @param {ReportProps & {currentUser?:{role?:string}}} props */
+/** @param {ReportProps & {currentUser?:{role?:string, obraId?:string}}} props */
 export default function Relatorios({ data, showToast, currentUser }) {
   const [section,setSection]=useWorkspaceState("relat","section","monthly");
   const canViewProjection=["admin","rh","financeiro"].includes(currentUser?.role ?? "");
@@ -415,7 +416,7 @@ export default function Relatorios({ data, showToast, currentUser }) {
   </div>;
 }
 
-/** @param {ReportProps & {currentUser?:{role?:string}}} props */
+/** @param {ReportProps & {currentUser?:{role?:string, obraId?:string}}} props */
 function RelatoriosMensais({ data, showToast, currentUser }) {
   const { navigate } = /** @type {{navigate: null | ((tabId: string, scope: object) => void)}} */ (useWorkflow());
   const { isMobile } = useBreakpoint();
@@ -644,21 +645,22 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
   // O escopo e o destaque andam juntos, tanto na escolha da tela quanto na vinda do carimbo.
   /** @param {string} v */
   const escolherEscopoObra = v => { setFilterObra(v); setHighlightObra(v === "all" ? "" : v); };
-  useSyncedWorkObra(filterObra, escolherEscopoObra, { allowedIds: (data.obras || []).map(o => o.id), allValue: "all" });
+  // Só o Painel analítico segue a Obra em foco (o topo é o seletor dele); as demais abas são da empresa.
+  useSyncedWorkObra(filterObra, escolherEscopoObra, { allowedIds: (data.obras || []).map(o => o.id), archivedIds: (data.obras || []).filter(o => o.status === "done").map(o => o.id), allValue: "all", company: view !== "custos" });
+  const escopoPainel = filterObra === "all" ? { kind: /** @type {const} */ ("todas") } : { kind: /** @type {const} */ ("obra"), name: obraName(filterObra) };
   // Destaque de uma obra que saiu do filtro não tem o que destacar: limpa sozinho (V-08).
   useEffect(() => { if (highlightObra && !filteredRows.some(r => r.id === highlightObra)) setHighlightObra(""); }, [highlightObra, filteredRows]);
 
   return (
     <div className="anim" style={{ display: "flex", flexDirection: "column", gap: "var(--arcd-space-3)" }}>
       <TabRow tabs={[["custos","Painel analítico"],["relatorio","Relatório executivo"],["caixa","Caixa de obra"],["compras","Relatório de compras"],["administracao","Recebimento por administração"]]} active={view} onChange={setView}/>
-      {usesMonthlyPeriod && <TaskDisclosure enabled={isMobile} summary={<>{view === "custos" ? "Período e obra" : "Período"} · {fullMonth(month)} {year}{view === "custos" && filterObra !== "all" && ` · ${obraName(filterObra)}`}</>}><FilterBar className="no-print" label="Período e obra do relatório" legend={undefined} disabled={undefined}>
+      {usesMonthlyPeriod && <TaskDisclosure enabled={isMobile} summary={<>Período · {fullMonth(month)} {year}</>}><FilterBar className="no-print" label="Período e obra do relatório" legend={undefined} disabled={undefined}>
         {/* Mês e ano num seletor só (VG-9): no celular eram dois seletores a mais na pilha. */}
         <Sel label="Mês do relatório" value={`${year}-${month}`} onChange={v => { const [y, m] = v.split("-").map(Number); setYear(y); setMonth(m); }}
           options={Array.from({ length: 4 }, (_, i) => anoInicial + i).flatMap(y => Array.from({ length: 12 }, (_, m) => ({ v: `${y}-${m}`, l: `${fullMonth(m)} ${y}` })))} />
         <Btn v="quiet" disabled={year===anoInicial&&month===0} onClick={()=>mudarMes(-1)}><Ic n="chevL"/> Mês anterior</Btn>
         <Btn v="quiet" disabled={year===anoInicial+3&&month===11} onClick={()=>mudarMes(1)}>Próximo mês <Ic n="chevR"/></Btn>
         {view === "custos" && <>
-          <Sel label="Escopo da análise" value={filterObra} onChange={escolherEscopoObra} options={[{ v: "all", l: "Todas as obras" }, ...data.obras.map(o => ({ v: o.id, l: o.name }))]}/>
           <Btn onClick={exportObraCosts} v="ghost" loading={exportando&&"Gerando…"}><Ic n="download" s={14}/> Exportar Excel</Btn>
         </>}
       </FilterBar></TaskDisclosure>}
@@ -669,7 +671,7 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
 
       {/*  CAIXA DE OBRA  */}
       {view === "caixa" && <>
-        <ScopeNote title="Escopo do caixa de obra">Saldo acumulado das obras com caixa ativo.</ScopeNote>
+        <WorkScopeNote id="relat-caixa-escopo" {...companyScope(currentUser, data.obras)} source="empresa" extra="Saldo acumulado das obras com caixa ativo."/>
         <RelatorioCaixaObra data={data} showToast={showToast}/>
       </>}
 
@@ -681,7 +683,8 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
 
       {/*  INDICADORES (view padrão)  */}
       {view === "custos" && <>
-      <Indicadores itens={[
+      <WorkScopeNote id="relat-escopo" source="foco" period={`${fullMonth(month)} ${year}`} {...escopoPainel}/>
+      <Indicadores describedBy="relat-escopo" itens={[
         { label:"Mão de obra com VT/VR", value:fmt(totals.totalCost), detail:totals.benefitCost ? <>{fmt(totals.laborCost)} sem VT/VR, com encargos e provisões, e {fmt(totals.benefitCost)} de <Termo dica="Vale-transporte e vale-refeição pagos à equipe no mês.">VT/VR</Termo></> : `Com encargos e provisões · ${contar(totals.trabalhadores,"profissional ativo","profissionais ativos")}` },
         { label:"Mão de obra por m²", value:totals.areaM2>0?fmt(totalLaborCostPerM2):"Sem área", detail:`${totals.areaM2.toLocaleString("pt-BR")} m² analisados, sem VT/VR` },
         { label:"Faltas", value:totals.faltas, detail:"registradas no ponto do mês" },
