@@ -12,7 +12,7 @@
   border-right-color:var(--arcd-nav-border) !important;
 }
 [data-theme] .arcd-sidebar button {color:var(--arcd-nav-text) !important;background:transparent !important;border-color:var(--arcd-nav-border) !important;}
-[data-theme] .arcd-sidebar :is(.nav-grp-hd,.nav-item,.nav-count) {color:var(--arcd-nav-text) !important;}
+[data-theme] .arcd-sidebar :is(.nav-grp-hd,.nav-item) {color:var(--arcd-nav-text) !important;}
 [data-theme] .arcd-sidebar :is(.nav-grp-hd,.nav-item):hover {background:var(--arcd-nav-hover-surface) !important;color:var(--arcd-nav-hover-text) !important;}
 [data-theme] .arcd-sidebar .nav-item[data-active="true"] {background:var(--arcd-nav-active-surface) !important;color:var(--arcd-nav-active-text) !important;border-color:var(--arcd-nav-active-text);}
 /* Item atual: filete à esquerda e peso, em todos os temas. Passar o ponteiro só troca o fundo;

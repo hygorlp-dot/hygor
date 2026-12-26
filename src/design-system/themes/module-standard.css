@@ -61,7 +61,6 @@
   }
   [data-theme] .tab-row__count { border-radius:var(--arcd-workspace-count-radius);font-variant-numeric:tabular-nums; }
   [data-theme] .supply-actions>.arcd-field { margin:0;min-width:min(100%,14rem); }
-  [data-theme] .pe-tabs>button { min-height:var(--arcd-control-height);font-family:var(--arcd-font-sans);font-size:var(--arcd-type-control); }
   [data-theme] :is(.supplier-toolbar,.patrimony-filters).arcd-filter-bar[data-layout=grid] { margin:0; }
   [data-theme] .ponto-geral-controls { display:grid;grid-template-columns:minmax(0,1fr) auto !important;gap:var(--arcd-layout-gap);align-items:center; }
   [data-theme] .arcd-main .ponto-geral-controls .ponto-geral-filters {

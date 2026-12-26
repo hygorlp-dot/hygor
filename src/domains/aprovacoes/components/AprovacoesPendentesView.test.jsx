@@ -63,3 +63,22 @@ it('mostra os itens do pedido no cartão, para decidir sem sair da tela',()=>{
  const itens=[...container.querySelectorAll('details')].find(d=>d.querySelector('summary').textContent.includes('Ver itens'));
  expect(itens.textContent).toMatch(/Cimento · 2.* · R\$\s100,00/);
 });
+
+it('avisa há quantos dias a data necessária venceu e filtra por obra quando há mais de uma',()=>{
+ vi.useFakeTimers({now:new Date('2027-01-02T12:00:00'),toFake:['Date']});
+ try{
+  const data=umPedido();data.obras.push({id:'b',name:'Obra B'});
+  data.solicitacoesCompra.push({...data.solicitacoesCompra[0],id:'two',numero:'SC-2',obraId:'b',aprovacaoInstanciaId:'i2',necessidade:'2027-01-10'});
+  data.instanciasAprovacao.push({...data.instanciasAprovacao[0],id:'i2',entidadeId:'two'});
+  render({data,currentUser:usuario,showToast:vi.fn(),dispatchCommand:vi.fn()});
+  expect(container.textContent).toContain('30/12/2026 · vencido há 3 dias');
+  expect(container.textContent.match(/vencido há/g)).toHaveLength(1);
+  const obra=container.querySelector('select');
+  act(()=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(obra,'b');obra.dispatchEvent(new Event('change',{bubbles:true}));});
+  expect([...container.querySelectorAll('h2')].map(h=>h.textContent).join()).toMatch(/^Solicitação SC-2/);
+ }finally{vi.useRealTimers();}
+});
+it('a solicitação sem regra mostra a quantidade de itens e o total',()=>{
+ render({data:{obras:[{id:'a',name:'Obra A'}],solicitacoesCompra:[{id:'s',numero:'SC-5',status:'enviada',obraId:'a',itens:[{descricao:'Cimento',qtd:2,precoRef:50}]}]},currentUser:usuario,showToast:vi.fn()});
+ expect(container.textContent).toMatch(/1 item · R\$\s100,00 · Solicitante/);
+});

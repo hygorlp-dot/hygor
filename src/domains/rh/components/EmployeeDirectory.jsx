@@ -23,7 +23,7 @@ import '../../../design-system/data/styles.css';
 const money=row=>row.amount===null?'Não informada':`${fmt(row.amount)} / ${row.unit}`;
 const options=(values)=>values.map(([value,label])=>({value,label}));
 const date=value=>value?fmtDateFull(value):'Não informada';
-const PENDENCIAS={attention:'A conferir',documents:'Validade vencida',expiring:'Validade a vencer em 30 dias',no_dates:'Sem validade cadastrada',unassigned:'Sem lotação'};
+const PENDENCIAS={attention:'A conferir',documents:'Validade vencida',expiring:'Validade a vencer em 30 dias',no_dates:'Sem validade cadastrada',unassigned:'Sem lotação',advances:'Com adiantamento em aberto'};
 const statusTone=status=>status==='desligamento_agendado'?'warning':'neutral';
 const privateDocument=value=>String(value||'').replace(/\D/g,'').length===11?`***.***.***-${String(value).replace(/\D/g,'').slice(-2)}`:'Não informado';
 
@@ -34,7 +34,7 @@ function Documentation({row}){
     :<span className="employee-directory__secondary">{documentation.recorded?'ASO e NR: nada vencido':'ASO e NR sem validade informada'}</span>;
 }
 
-export function EmployeeDirectory({directory,pagination,works,filters,onFilter,onClear,canManage,workLocked,pendingAction,onOpen,onDismiss,onDetails,onCreate=undefined,selectedId,headingLevel=2}){
+export function EmployeeDirectory({directory,pagination,works,filters,onFilter,onClear,canManage,workLocked,pendingAction,onOpen,onDismiss,onDetails,onCreate=undefined,selectedId,headingLevel=2,sort=['name',1],onSort=undefined}){
   const [filtersExpanded,setFiltersExpanded]=useWorkspaceState('equipe','filtersExpanded',false,workLocked);
   const activeFilters=Number(filters.status!=='ativo')+Number(filters.work!==(workLocked||'all'))+Number(filters.mode!=='all')+Number(filters.pending!=='all');
   const filterSummary=[filters.status==='todos'?'Todas as situações':EMPLOYEE_STATUS_LABELS[filters.status],
@@ -43,6 +43,7 @@ export function EmployeeDirectory({directory,pagination,works,filters,onFilter,o
     filters.pending!=='all'&&PENDENCIAS[filters.pending],
   ].filter(Boolean).join(' · ');
   const Heading=`h${headingLevel}`;
+  const ordenavel=(key,label)=><th aria-sort={sort[0]!==key?undefined:sort[1]>0?'ascending':'descending'}><Button variant="quiet" className="arcd-data-table__sort" onClick={()=>onSort?.([key,sort[0]===key?-sort[1]:1])}>{label}{sort[0]===key&&<span aria-hidden="true">{sort[1]>0?'↑':'↓'}</span>}</Button></th>;
   const stats=[
     {label:'Todas as situações',value:directory.total,detail:'Com a busca, a lotação e o regime',selected:filters.status==='todos'&&filters.pending==='all',action:()=>{onFilter('status','todos');onFilter('pending','all');}},
     {label:'Ativos',value:directory.counts.ativo,detail:'Sem saída agendada',selected:filters.status==='ativo'&&filters.pending==='all',action:()=>{onFilter('status','ativo');onFilter('pending','all');}},
@@ -60,7 +61,7 @@ export function EmployeeDirectory({directory,pagination,works,filters,onFilter,o
       <Select label="Situação da equipe" value={filters.status} onChange={event=>onFilter('status',event.target.value)} options={options([['ativo',`Ativos · ${directory.counts.ativo}`],['desligamento_agendado',`Saídas agendadas · ${directory.counts.desligamento_agendado}`],['desligado',`Desligados · ${directory.counts.desligado}`],['arquivado',`Arquivados · ${directory.counts.arquivado}`],['todos','Todas as situações']])}/>
       {!workLocked&&<Select label="Filtrar por lotação" value={filters.work} onChange={event=>onFilter('work',event.target.value)} options={options([['all','Todas as lotações'],['__administrativo__','Administrativo'],['__sem_obra__','Sem lotação'],...works.map(work=>[work.id,work.name])])}/>}
       <Select label="Regime da equipe" value={filters.mode} onChange={event=>onFilter('mode',event.target.value)} options={options([['all','Todos os regimes'],['daily','Diária'],['clt','CLT mensal'],['mei','Contrato MEI']])}/>
-      <Select label="Pendências da equipe" value={filters.pending} onChange={event=>onFilter('pending',event.target.value)} options={options([['all','Todas'],...Object.entries(PENDENCIAS)])}/>
+      <Select label="Pendências da equipe" value={filters.pending} onChange={event=>onFilter('pending',event.target.value)} options={options([['all','Todas'],...Object.entries(PENDENCIAS).filter(([key])=>canManage||key!=='advances')])}/>
       </WorkspaceFilters>
     </WorkspaceCommandBar>
     <section className="employee-directory" aria-label="Lista de funcionários">
@@ -69,7 +70,7 @@ export function EmployeeDirectory({directory,pagination,works,filters,onFilter,o
       </header>
       {!pagination.count?<EmptyState inset headingLevel={headingLevel} title={directory.all.length?'Nenhum funcionário neste recorte':'Nenhum funcionário cadastrado'} description={directory.all.length?'Revise busca, situação, lotação, regime e pendências.':canManage?'Comece pelo primeiro cadastro.':'Peça o cadastro ao RH ou ao administrador.'}
         action={directory.all.length?<Button variant="secondary" onClick={onClear}>Limpar filtros</Button>:canManage&&onCreate?<Button variant="secondary" onClick={onCreate}>Cadastrar funcionário</Button>:null}/>
-      :<div className="employee-directory__table"><table className="arcd-data-table__table"><caption className="sr-only">Equipe por funcionário, regime, remuneração, lotação, admissão, pendências e situação</caption><thead><tr><th>Funcionário / função</th><th>Regime / remuneração</th><th>Lotação</th><th>Admissão</th><th>Pendências</th><th>Situação</th><th>Ações</th></tr></thead><tbody>{pagination.rows.map(row=>{
+      :<div className="employee-directory__table"><table className="arcd-data-table__table"><caption className="sr-only">Equipe por funcionário, regime, remuneração, lotação, admissão, pendências e situação</caption><thead><tr>{ordenavel('name','Funcionário / função')}<th>Regime / remuneração</th>{ordenavel('work','Lotação')}{ordenavel('start','Admissão')}<th>Pendências</th><th>Situação</th><th>Ações</th></tr></thead><tbody>{pagination.rows.map(row=>{
         const employee=row.employee;
         return <tr key={employee.id} className="employee-directory__row">
           <th scope="row"><div className="employee-directory__identity"><span className="employee-directory__initials" aria-hidden="true">{employee.name.split(/\s+/).filter(Boolean).slice(0,2).map(word=>word[0]).join('')}</span><div><RecordAction onClick={()=>onOpen(employee)} aria-label={`Abrir ficha de ${employee.name}`} title={employee.name}>{employee.name}</RecordAction><p className="employee-directory__secondary" title={employee.role}>{employee.role||'Função não informada'}</p></div></div></th>

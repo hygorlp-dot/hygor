@@ -887,7 +887,7 @@ for(const [width,theme] of [[390,"marcell"],[390,"noite"],[1440,"marcell"],[1440
       state.fornecedores.push({id:"empty",nome:"Fornecedor sem amostra",ativo:true});
     }});
     await openSuppliers(page);
-    if(width<1100)await page.getByText("Obra e período",{exact:true}).click();
+    if(width<1100)await page.getByText("Obra, período e situação",{exact:true}).click();
     const work=page.getByLabel("Obra",{exact:true}).last();
     if(scoped) await expect(work).toBeDisabled();
     else await work.selectOption("a");
@@ -1515,7 +1515,7 @@ test("comparativo por obra ordena por risco, abre a obra escolhida e explica a f
     }
   };
   await openOrcado();
-  await expect(page.getByRole("status").filter({hasText:"Sem baseline aprovada."})).toBeVisible();
+  await expect(page.getByRole("status").filter({hasText:"Sem orçamento de controle."})).toBeVisible();
 
   // Em "Todas as obras" o orçado × comprado vira o comparativo, não um beco sem saída.
   await page.locator(".purchase-context-bar").getByLabel("Obra",{exact:true}).selectOption("all");
@@ -1523,7 +1523,7 @@ test("comparativo por obra ordena por risco, abre a obra escolhida e explica a f
   await expect(page.getByRole("heading",{name:"Orçado × comprado por obra"})).toBeVisible();
   await page.getByRole("button",{name:"Abrir compras de Residencial Alameda",exact:true}).click();
   await expect(page.locator(".purchase-context-bar").getByLabel("Obra",{exact:true})).toHaveValue("a");
-  await expect(page.getByRole("status").filter({hasText:"Sem baseline aprovada."})).toBeVisible();
+  await expect(page.getByRole("status").filter({hasText:"Sem orçamento de controle."})).toBeVisible();
   expect(app.errors).toEqual([]);
 });
 

@@ -10,7 +10,7 @@ import UnsavedChangesPrompt from '../../../features/workflow/UnsavedChangesPromp
 // migration/RLS). Ver docs/PLANO_REDUCAO_LEGACYAPP_SUPABASE.md.
 // ===================================================================
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useBreakpoint } from "../../../hooks/useBreakpoint";
 import { Badge, Btn, Ic, Inp, Modal, PageHero, Sel, TabRow } from "../../../legacy/ui.jsx";
 import { EmptyState } from "../../../design-system/patterns/FeedbackState.jsx";
@@ -40,7 +40,7 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
   const emptyForm = {
     empId: "", empName: "", empCPF: "", empFuncao: "", obraId: "", obraName: "",
     admissao: "", demissao: today(), valorMensal: "", diasNoMes: "",
-    tipo: "sem_justa_causa",
+    tipo: "",
     // Preenchido por selectEmp() quando o funcionário já tem terminationType
     // registrado em Equipe, só para controlar a nota "herdado" abaixo do
     // campo - nunca trava o campo, o usuário pode sobrescrever livremente.
@@ -54,6 +54,7 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
 
   const [form, setForm]       = useState(emptyForm);
   const [history, setHistory] = useState(false); // aba Histórico
+  const [salva, setSalva] = useState("");
   const [busca, setBusca] = useState("");
   const [erroMotivo, setErroMotivo] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -61,10 +62,13 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
   const [rescCancelReason, setRescCancelReason] = useState("");
   const resetDraft=useUnsavedChanges(form,()=>setForm(emptyForm),{identity:"rescission-calculation",busy:salvando});
   const F = k => v => setForm(f => ({ ...f, [k]: v }));
+  // Depois de salvar, o foco vai para o registro no histórico, onde está Gerar PDF.
+  useEffect(() => { if (history && salva) { campos.current[salva]?.focus(); setSalva(""); } }, [history, salva]);
+  const semHerdado = f => f.tipoHerdado && f.tipoHerdado === f.tipo ? "" : f.tipo;
 
   // Ao selecionar funcionário da lista
   const selectEmp = empId => {
-    if (!empId) { setForm(f => ({ ...f, empId:"", empName:"", empCPF:"", empFuncao:"", obraId:"", obraName:"", admissao:"", valorMensal:"", diasNoMes:"", tipoHerdado:"" })); return; }
+    if (!empId) { setForm(f => ({ ...f, empId:"", empName:"", empCPF:"", empFuncao:"", obraId:"", obraName:"", admissao:"", valorMensal:"", diasNoMes:"", tipo:semHerdado(f), tipoHerdado:"" })); return; }
     const emp = data.employees.find(e => e.id === empId);
     if (!emp) return;
     const obra = data.obras.find(o => o.id === emp.obra);
@@ -86,7 +90,7 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
       admissao: emp.startDate||"",
       valorMensal: String(Math.round(vm)),
       descAdiantamento: pendAdv > 0 ? String(pendAdv) : "",
-      tipo: tipoHerdado || f.tipo,
+      tipo: tipoHerdado || semHerdado(f),
       tipoHerdado,
     }));
   };
@@ -102,8 +106,10 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
     !form.demissao && ["demissao", "Informe a data de rescisão."],
     erroRescisao && ["demissao", erroRescisao],
     !(Number(form.valorMensal) > 0 || Number(form.valorFixoAcordo) > 0) && ["valorMensal", "Informe o valor mensal."],
+    !form.tipo && ["tipo", "Escolha o motivo da rescisão."],
     faltaDias && ["diasNoMes", "Informe os dias trabalhados no mês ou desmarque Saldo de salário."],
   ].filter(Boolean);
+  const avisoAplica = ["sem_justa_causa", "acordo_mutuo"].includes(form.tipo);
   const motivoBloqueio = pendencias.map(([, texto]) => texto).join(" ");
   const reabrir = async registro => {
     if ((form.empName || form.valorMensal) && !await confirmar({ title: `Reabrir a rescisão de ${registro.empName}?`,
@@ -118,6 +124,7 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
     if (!await confirmar({ title: `Salvar a rescisão de ${form.empName.trim()}?`, confirmLabel: "Salvar rescisão", cancelLabel: "Continuar editando",
       description: `Rescisão em ${fmtDateFull(form.demissao)} · líquido de ${fmt(calc.totalLiquido)}. Depois de salva, a correção é cancelar o registro e reabrir.` })) return;
     setSalvando(true);
+    const id = uid();
     let result;
     try{
       result=await dispatchCommand(() => ({
@@ -126,7 +133,7 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
         expectedVersion:0,
         actorId:currentUser?.id||"",
         actorName:currentUser?.nome||"",
-        payload:{ rescission:{ ...form, id:uid() } },
+        payload:{ rescission:{ ...form, id } },
       }));
     }catch{
       result={ok:false,reason:"O servidor não respondeu ao registro da rescisão."};
@@ -135,7 +142,8 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
     }
     if (!result.ok) { showToast(result.reason||"Não foi possível salvar a rescisão.", "error"); return; }
     setForm(emptyForm);
-    showToast("Rescisão salva no histórico.");
+    setBusca(""); setSalva(id); setHistory(true);
+    showToast(`Rescisão de ${form.empName.trim()} salva no histórico.`);
   };
 
   const cancelarRescisao = registro => { setRescCancelModal(registro); setRescCancelReason(""); setErroMotivo(""); };
@@ -199,7 +207,6 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:'Arial',sans-serif;color:#111;background:#fff;padding:32px;font-size:12px}
   .header{display:flex;align-items:center;gap:16px;padding-bottom:16px;border-bottom:3px solid #111;margin-bottom:20px}
-  .logo-box{background:#080808;color:#D4AF37;padding:10px 16px;font-family:Georgia,serif;font-size:26px;font-weight:900;letter-spacing:2px;flex-shrink:0}
   .company-info h1{font-size:18px;font-weight:900;letter-spacing:1px}
   .company-info p{font-size:11px;color:#555;margin-top:3px}
   h2{font-size:15px;font-weight:900;text-transform:uppercase;letter-spacing:1px;margin:18px 0 10px;border-bottom:1px solid #ccc;padding-bottom:5px}
@@ -227,7 +234,6 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
 <button onclick="window.print()" style="position:fixed;top:10px;right:10px;background:#111;color:#D4AF37;border:none;padding:10px 18px;font-size:13px;font-weight:700;cursor:pointer;z-index:99"> Imprimir / PDF</button>
 
 <div class="header">
-  <div class="logo-box">ArcD</div>
   <div class="company-info">
     <h1>${escapeHtml(data.config.companyName||"ArcD Construtora")}</h1>
     ${data.config.cnpj?`<p>CNPJ: ${escapeHtml(data.config.cnpj)}</p>`:""}
@@ -349,9 +355,9 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
           <span>Último dia cadastrado em Equipes: {fmtDateFull(cadastro.endDate)}.</span>
           <Btn v="secondary" size="sm" onClick={()=>F("demissao")(cadastro.endDate)}>Usar esta data</Btn>
         </div>}
-        <Sel label="Motivo da rescisão *" value={form.tipo} onChange={F("tipo")} options={RESCISSION_TYPES} description="Acordo interno paga o valor fixo combinado por mês trabalhado, sem 13º, férias e aviso."/>
+        <div ref={el=>{campos.current.tipo=el?.querySelector("select");}}><Sel label="Motivo da rescisão *" value={form.tipo} onChange={F("tipo")} options={[{v:"",l:"Selecione o motivo"},...RESCISSION_TYPES]} description="Acordo interno paga o valor fixo combinado por mês trabalhado, sem 13º, férias e aviso."/></div>
         {form.tipoHerdado && form.tipoHerdado === form.tipo && (
-          <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:-4}}>Herdado do desligamento registrado em Equipe - revise se necessário.</p>
+          <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:-4}}>Herdado do desligamento registrado em Equipes. Revise se necessário.</p>
         )}
 
         {/* Acordo interno - campo especial */}
@@ -380,7 +386,7 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
         {form.admissao && form.demissao && calc && (
             <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)"}}>
                {calc.anos > 0 ? `${contar(calc.anos,"ano","anos")}, ` : ""}{contar(calc.totalMeses % 12,"mês","meses")} e {contar(calc.diasResto,"dia","dias")} de serviço{" · "}
-               <span style={{color:"var(--arcd-text-muted)"}}>{contar(calc.avos13,"avo","avos")} para 13º e férias</span>
+               <span style={{color:"var(--arcd-text-muted)"}}>{contar(calc.avos13,"mês contado","meses contados")} para o 13º e {calc.avosFerias} para férias</span>
             </p>
         )}
       </div>
@@ -396,14 +402,14 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
           ["incluirAviso",  "Aviso prévio indenizado (30 dias)"],
         ].map(([key, label]) => (
           <div key={key} style={{padding:"var(--arcd-space-2)",borderRadius:"var(--arcd-box-radius)",border:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
-              <Checkbox className="w-full" label={label} checked={form[key]} onChange={event=>F(key)(event.target.checked)} aria-describedby={calc&&form[key]?`rescisao-${key}`:undefined}/>
-              {calc && form[key] && (
+              <Checkbox className="w-full" label={label} checked={form[key]&&(key!=="incluirAviso"||avisoAplica)} disabled={key==="incluirAviso"&&!avisoAplica} onChange={event=>F(key)(event.target.checked)} aria-describedby={(calc&&form[key])||(key==="incluirAviso"&&!avisoAplica)?`rescisao-${key}`:undefined}/>
+              {key==="incluirAviso" && !avisoAplica ? <p id="rescisao-incluirAviso" style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{form.tipo?"Não se aplica a este motivo.":"Escolha o motivo da rescisão para liberar."}</p>
+              : calc && form[key] && (
                 <p id={`rescisao-${key}`} style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>
                   {key==="incluirSaldo"  && `${form.diasNoMes||0} dias x ${fmt(Number(form.valorMensal||0)/30)} = ${fmt(calc.saldoSalario)}`}
                   {key==="incluir13"     && `${calc.avos13}/12 x ${fmt(Number(form.valorMensal||0))} = ${fmt(calc.dec13)}`}
                   {key==="incluirFerias" && `${calc.avosFerias}/12 x ${fmt(Number(form.valorMensal||0))} x 4/3 = ${fmt(calc.feriasTotal)}`}
-                  {key==="incluirAviso"  && (form.tipo==="sem_justa_causa"||form.tipo==="acordo_mutuo") && `${form.tipo==="acordo_mutuo"?"Metade do valor mensal":"Um valor mensal"} = ${fmt(calc.avisoPrevio)}`}
-                  {key==="incluirAviso"  && form.tipo!=="sem_justa_causa" && form.tipo!=="acordo_mutuo" && <span>não aplicável neste tipo de rescisão</span>}
+                  {key==="incluirAviso"  && `${form.tipo==="acordo_mutuo"?"Metade do valor mensal":"Um valor mensal"} = ${fmt(calc.avisoPrevio)}`}
                 </p>
               )}
           </div>
@@ -434,10 +440,11 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
           <p aria-live="polite" style={{fontWeight:"var(--arcd-font-weight-semibold)",fontSize:"var(--arcd-type-page-title)",fontVariantNumeric:"tabular-nums"}}>{fmt(calc.totalLiquido)}</p>
           <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{valorPorExtenso(calc.totalLiquido)}</p>
           <p style={{fontSize:"var(--arcd-type-label)",marginTop:"var(--arcd-space-2)"}}>Vencimentos {fmt(calc.totalBruto)} · Descontos {fmt(calc.totalDesc)}</p>
+          {calc.totalDesc > calc.totalBruto && <p role="alert" style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-warning-text)",marginTop:"var(--arcd-space-2)"}}>Os descontos passam dos vencimentos em {fmt(calc.totalDesc - calc.totalBruto)}, por isso o líquido ficou em zero. Confira os descontos.</p>}
         </div>
       ) : <p style={{color:"var(--arcd-text-secondary)"}}>Preencha as datas e o valor mensal para calcular.</p>}
 
-      {pendencias.length>0&&<div style={{fontSize:"var(--arcd-type-label)"}}>
+      {pendencias.length>0&&<div style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:"var(--arcd-space-2)",fontSize:"var(--arcd-type-label)"}}>
         <p>Falta para gerar o PDF ou salvar:</p>
         {pendencias.map(([k,texto])=><RecordAction key={k} onClick={()=>campos.current[k]?.focus()}>{texto}</RecordAction>)}
       </div>}
@@ -460,7 +467,7 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
         <div key={r.id} style={CAIXA}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)"}}>
             <div>
-              <p style={{fontFamily:"var(--arcd-font-sans)",fontWeight:"var(--arcd-font-weight-semibold)",fontSize:"var(--arcd-type-card-title)"}}>{r.empName} {cancelada(r)&&<Badge tone="danger">Cancelada</Badge>}</p>
+              <p ref={campo(r.id)} tabIndex={-1} style={{fontWeight:"var(--arcd-font-weight-semibold)",fontSize:"var(--arcd-type-card-title)"}}>{r.empName} {cancelada(r)&&<Badge tone="danger">Cancelada</Badge>}</p>
               <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
                 {r.empFuncao&&`${r.empFuncao} · `}{r.obraName&&`${r.obraName} · `}
                 {fmtDateFull(r.admissao)} → {fmtDateFull(r.demissao)}
@@ -468,7 +475,7 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
               <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)",marginTop:"var(--arcd-space-half)"}}>{RESCISSION_TYPE_LABEL[r.tipo]||r.tipo}</p>
             </div>
             <div style={{textAlign:"right",flexShrink:0}}>
-              <p style={{fontFamily:"var(--arcd-font-sans)",fontWeight:"var(--arcd-font-weight-semibold)",fontSize:"var(--arcd-type-section-title)",fontVariantNumeric:"tabular-nums"}}>{fmt(r.totalLiquido)}</p>
+              <p style={{fontWeight:"var(--arcd-font-weight-semibold)",fontSize:"var(--arcd-type-section-title)",fontVariantNumeric:"tabular-nums"}}>{fmt(r.totalLiquido)}</p>
               <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{new Date(r.createdAt).toLocaleDateString("pt-BR")}</p>
             </div>
           </div>
@@ -486,7 +493,7 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
               <Ic n="edit"/> Reabrir
             </Btn>}
             <Btn size="sm" v="secondary" onClick={()=>gerarPDF(r)}>
-              <Ic n="file"/> PDF
+              <Ic n="file"/> Gerar PDF
             </Btn>
             {!cancelada(r)&&<RecordMore label={`Mais ações da rescisão de ${r.empName}`}><Btn size="sm" v="destructive" disabled={salvando} onClick={()=>cancelarRescisao(r)}>Cancelar rescisão</Btn></RecordMore>}
           </div>

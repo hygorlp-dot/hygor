@@ -34,8 +34,7 @@ function PipelineCard({ lead, owner, onOpen, onMove, busy, now, focusOnMount }) 
     {lead.servico && <p className="pipeline-board__service">{lead.servico}</p>}
     <dl className="pipeline-board__facts">
       <div><dt>Responsável</dt><dd>{owner || "Não informado"}</dd></div>
-      <div><dt>Probabilidade</dt><dd>{Number(lead.probabilidade) || 0}%</dd></div>
-      {lead.temperatura && <div><dt>Temperatura</dt><dd>{TEMPERATURA[lead.temperatura] || lead.temperatura}</dd></div>}
+      <div><dt>Probabilidade</dt><dd>{Number(lead.probabilidade) || 0}%{lead.temperatura && ` · ${TEMPERATURA[lead.temperatura] || lead.temperatura}`}</dd></div>
       <div><dt>Tempo na etapa</dt><dd data-tone={dias >= 5 ? "warning" : undefined}>Há {contar(dias, "dia", "dias")}</dd></div>
       <div className="pipeline-board__fact--wide"><dt>Próxima ação</dt><dd data-tone={atrasada ? "danger" : undefined}>
         {atrasada && "Atrasada: "}{lead.proximaAtividade || (lead.proximaAtividadeEm ? "sem descrição" : SEM_PROXIMA_ACAO)}{lead.proximaAtividadeEm ? ` · ${fmtDateFull(lead.proximaAtividadeEm.slice(0, 10))}` : ""}

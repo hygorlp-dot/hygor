@@ -30,7 +30,7 @@ test('Patrimônio: busca e estado sem resultados mantêm o contexto',async({page
 });
 test('Marcos e Curva A: controles compartilhados mantêm parâmetros e áreas',async({page})=>{
  const errors=await enter(page,'plan_suprimentos');
- await expect(page.getByLabel('Perfil de fornecimento',{exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Marcos e Curva A',exact:true})).toBeVisible();
  const label='Áreas dos suprimentos estratégicos';
  if(page.viewportSize().width<1100)await page.getByRole('combobox',{name:label,exact:true}).selectOption('config');
  else await page.getByRole('navigation',{name:label,exact:true}).getByRole('button',{name:'Configuração',exact:true}).click();

@@ -2,6 +2,9 @@ import { contar } from "../../../design-system/copy.js";
 import { confirmar, pedirMotivo } from "../../../design-system/confirmacao.js";
 import { Checkbox } from "../../../design-system/primitives/Checkbox.jsx";
 import { EmptyState } from "../../../design-system/patterns/FeedbackState.jsx";
+import {WorkspaceCommandBar} from '../../../design-system/patterns/WorkspaceCommandBar.jsx';
+import {RecordListPagination} from '../../../design-system/data/RecordListPagination.jsx';
+import {useRecordPage} from '../../../design-system/data/useRecordPage.js';
 import {TaskDisclosure} from '../../../design-system/patterns/TaskDisclosure.jsx';
 import {ScopeNote} from '../../../design-system/patterns/ScopeNote.jsx';
 import {useSyncedWorkObra,workContextObraId} from '../../../features/workflow/work-context.js';
@@ -43,12 +46,12 @@ import { toLocalISODate } from "../../ponto/attendance-engine";
 const BILLING_LABELS = {
   mensal_fixo: "Parcela mensal fixa",
   percentual:  "Por % de avanço",
-  livre:       "Livre",
+  livre:       "Valor avulso",
 };
 
 /** Rótulo e valor de um componente da medição. */
 const Dado=({label,children})=><div><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",fontWeight:600}}>{label}</p><p style={{fontSize:"var(--arcd-type-body)",fontWeight:600}}>{children}</p></div>;
-const Barra=({label,value,alerta=false})=><div style={{display:"grid",gap:"var(--arcd-space-1)"}}>
+const Barra=({label,value,alerta=false})=><div className="grid gap-1">
   <p style={{display:"flex",justifyContent:"space-between",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}><span>{label}</span><strong>{pct1(value)}</strong></p>
   <div aria-hidden="true" style={{height:5,background:"var(--arcd-border-default)",borderRadius:"var(--arcd-radius-pill)",overflow:"hidden"}}>
     <div style={{height:"100%",width:`${Math.min(value,100)}%`,background:alerta?"var(--arcd-danger-text)":"var(--arcd-action-primary)"}}/>
@@ -111,10 +114,13 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
     .filter(m => m.obraId === selObra)
     .sort((a,b) => String(a.competencia||"").localeCompare(String(b.competencia||""))),
     [data.medicoes, selObra]);
-  // Vencidas primeiro; as demais seguem em ordem de competência. Só a exibição muda.
-  const listadas = useMemo(()=>[...medicoes].sort((a,b)=>Number(situacaoDe(b)==="vencida")-Number(situacaoDe(a)==="vencida")),[medicoes]);
   const podeGerarParcelas = obra?.billingType==="mensal_fixo" && obra.parcelaMensal>0 && obra.contractStart;
   const linkedBillingId = billingIntent?.record?.measurementId;
+  // A cobrança aberta por atalho e as vencidas vêm primeiro; as demais seguem a competência. Só a exibição muda.
+  const temVencida = medicoes.some(m=>situacaoDe(m)==="vencida");
+  const peso = m => m.id===linkedBillingId ? 2 : Number(situacaoDe(m)==="vencida");
+  const listadas = medicoes.filter(m=>!situacao||situacaoDe(m)===situacao).sort((a,b)=>peso(b)-peso(a));
+  const pagina = useRecordPage("medicoes",listadas,JSON.stringify([situacao,billingIntent?.sequence]),selObra);
   useEffect(()=>{
     billingTarget.current?.querySelector("summary")?.focus();
   },[billingIntent?.sequence,selObra]);
@@ -314,6 +320,15 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
     }
 
     if (novas.length === 0) { showToast("Todas as parcelas já estão lançadas.","warn"); return; }
+
+    if (gerarOpts.sobreescrever) {
+      // Mesmo recorte que o servidor cancela ao substituir (saveGeneratedClientMeasurements).
+      const chave = m => `${m.numeroParcela||""}|${m.dataVencimento||""}`;
+      const chaves = new Set(novas.map(chave));
+      const trocadas = medicoes.filter(m=>isClientMeasurementMutable(m)&&(m.origem==="geracao_contrato"||chaves.has(chave(m))));
+      if (trocadas.length && !await confirmar({title:`Substituir ${contar(trocadas.length,"medição","medições")} de ${obra.name}?`,confirmLabel:"Substituir medições",tone:"danger",
+        description:`${fmt(trocadas.reduce((s,m)=>s+Number(m.valorPrevisto||0),0))} em cobranças lançadas serão cancelados e ficam no histórico. ${contar(novas.length,"parcela nova entra","parcelas novas entram")} no lugar.`})) return;
+    }
 
     setMeasurementCommandPending(true);
     try {
@@ -563,7 +578,10 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
           ?"Seu perfil não pode consultar as parcelas."
           :!mayRegisterReceipt&&!mayReverseReceipt?"Seu perfil pode consultar as parcelas, mas não pode registrar ou estornar recebimentos."
           :mayRegisterReceipt?"Seu perfil não pode estornar recebimentos.":"Seu perfil não pode registrar recebimentos."} Peça ao administrador que confira seu acesso.</ScopeNote>}
+      <WorkspaceCommandBar label="Filtros das medições">
       <Sel label="Obra das medições" value={selObra} disabled={Boolean(editing)} onChange={setSelObra} options={data.obras.map(o=>({v:o.id,l:BILLING_LABELS[o.billingType]?`${o.name} · ${BILLING_LABELS[o.billingType]}`:o.name}))}/>
+      {medicoes.length>1 && <Sel label="Situação da cobrança" value={situacao} onChange={setSituacao} options={[{v:"",l:"Todas"},{v:"vencida",l:"Vencidas"},{v:"aberta",l:"A vencer ou sem vencimento"},{v:"recebida",l:"Recebidas"}]}/>}
+      </WorkspaceCommandBar>
       {aFaturar.length > 0 && <TaskDisclosure summary={contar(aFaturar.length,"boletim aprovado sem faturamento","boletins aprovados sem faturamento")}>
         <ul>{aFaturar.map(item=><li key={item.id}>{item.numero || item.id} · {financialDateLabel(item.data)}</li>)}</ul>
         {navigate && podeAcessarAba(currentUser,"med") && <Button variant="secondary" onClick={()=>navigate("med",{obraId:selObra})}>Abrir medições da obra</Button>}
@@ -630,7 +648,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
                 </p>
               )}
             </div>
-            {canManage && <div style={{display:"flex",gap:"var(--arcd-space-2)",flexWrap:"wrap"}}>
+            {canManage && <div className="flex flex-wrap gap-2">
               {/* Botão gerar parcelas - só para mensal fixo */}
               {podeGerarParcelas && (
                 <Btn size="sm" v="secondary" onClick={()=>setGerarModal(true)}>Gerar parcelas</Btn>
@@ -650,7 +668,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
               <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginBottom:"var(--arcd-space-2)"}}>
                 {contar(contratoInfo.mesesDecorridos,"mês decorrido","meses decorridos")}{contratoInfo.total ? ` de ${contratoInfo.total} previstos` : " · total de meses não informado"}
               </p>
-              <div style={{display:"grid",gap:"var(--arcd-space-2)"}}>
+              <div className="grid gap-2">
                 <Barra label="Prazo usado" value={contratoInfo.pctTempo}/>
                 <Barra label="Faturado do contrato" value={pctFaturado} alerta={pctFaturado>100}/>
                 <Barra label="Recebido do contrato" value={pctRecebido} alerta={pctRecebido>100}/>
@@ -658,12 +676,12 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
             </div>
           )}
 
-          {/* Indicadores na faixa única; cor só para desvio (pendente em atenção, saldo negativo). */}
+          {/* Indicadores na faixa única; cor só para desvio (cobrança vencida, saldo negativo). */}
           <div style={{padding:"var(--arcd-space-2) var(--arcd-space-4)"}}><dl className="mrc-kpi-strip mrc-kpi-strip--summary measurement-kpis" aria-label={`Resumo das medições de ${obra.name}`}>
             {[
               ["Faturado",   fmt(totalPrevisto), undefined, "Cobranças lançadas ao cliente"],
               ["Recebido",   fmt(totalRecebido), undefined, "Baixas confirmadas"],
-              ["Pendente",   fmt(totalPendente), totalPendente>0?"warning":undefined, medicoes.some(m=>active(m)&&entradaEmPreparacao(m))?"Sem contar a entrada em preparação":totalPendente>0?"Faturado ainda não recebido":"Nada a receber"],
+              ["Pendente",   fmt(totalPendente), temVencida?"warning":undefined, medicoes.some(m=>active(m)&&entradaEmPreparacao(m))?"Sem contar a entrada em preparação":totalPendente>0?"Faturado ainda não recebido":"Nada a receber"],
               ["Falta receber do contrato", contratoVigente>0?fmt(saldo):"Contrato não informado", contratoVigente>0&&saldo<0?"danger":undefined, contratoVigente>0?`Contrato vigente de ${fmt(contratoVigente)} menos o recebido`:"Informe o valor no cadastro da obra"],
             ].map(([label,value,tone,detail])=>(
               <div key={label} className="mrc-kpi-strip__item" data-tone={tone}>
@@ -682,10 +700,11 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
             ? <Btn onClick={()=>setGerarModal(true)} v="secondary">Gerar todas as parcelas</Btn>
             : <Btn onClick={openNew} v="secondary">Lançar a primeira medição</Btn>)}/>}
 
-        {medicoes.length>1 && <Sel label="Situação da cobrança" value={situacao} onChange={setSituacao} options={[{v:"",l:"Todas"},{v:"vencida",l:"Vencidas"},{v:"aberta",l:"A vencer ou sem vencimento"},{v:"recebida",l:"Recebidas"}]}/>}
-        {situacao && medicoes.length>0 && !medicoes.some(m=>situacaoDe(m)===situacao) && <EmptyState inset title="Nenhuma medição nesta situação" action={<Button variant="secondary" onClick={()=>setSituacao("")}>Ver todas</Button>}/>}
-        {listadas.map(m => {
-          if (situacao && situacaoDe(m)!==situacao) return null;
+        {situacao && medicoes.length>0 && !listadas.length && <EmptyState inset title="Nenhuma medição nesta situação" action={<Button variant="secondary" onClick={()=>setSituacao("")}>Ver todas</Button>}/>}
+        {pagina.rows.map(m => {
+          const mes = compLabel(m.competencia);
+          const detalhe = (m.descricao||"").replace(` · ${mes}`,"") || (isFinancialDate(m.dataVencimento)?`vencimento ${financialDateLabel(m.dataVencimento)}`:"");
+          const titulo = [mes,detalhe].filter(Boolean).join(" · ");
           const linked = Boolean(linkedBillingId)&&m.id===linkedBillingId&&active(m);
           const prevMeds = medicoes.slice(0,medicoes.indexOf(m)).filter(x=>x.tipo==="percentual");
           const prevPct  = prevMeds.length ? prevMeds[prevMeds.length-1].percentualAcumulado : 0;
@@ -733,7 +752,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
                 <div style={{flex:1,minWidth:0,overflowWrap:"anywhere"}}>
                   <div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-2)",flexWrap:"wrap",marginBottom:"var(--arcd-space-1)"}}>
                     {m.numeroParcela && <span style={{fontSize:"var(--arcd-type-label)",fontWeight:600,color:"var(--arcd-text-secondary)"}}>#{m.numeroParcela}</span>}
-                    <p style={{fontWeight:600,fontSize:"var(--arcd-type-card-title)",color:"var(--arcd-text-primary)"}}>{compLabel(m.competencia)}</p>
+                    <p style={{fontWeight:600,fontSize:"var(--arcd-type-card-title)",color:"var(--arcd-text-primary)"}}>{titulo}</p>
                     <span style={{
                       fontSize:"var(--arcd-type-label)",fontWeight:600,padding:"var(--arcd-space-half) var(--arcd-space-2)",borderRadius:"var(--arcd-radius-control)",
                       background:`${statusColor}18`,color:statusColor,
@@ -745,9 +764,8 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
                     {receiptStatus==="parcial" && " · Recebimento parcial"}
                     {m.billingDetails?.retencao>0 && ` · Retenção informada ${fmt(m.billingDetails.retencao)}`}
                   </p>}
-                  {m.descricao&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginBottom:"var(--arcd-space-1)"}}>{m.descricao}</p>}
 
-                  <div style={{display:"flex",gap:"var(--arcd-space-3)",flexWrap:"wrap"}}>
+                  <div className="flex flex-wrap gap-3">
                     {m.valorMOFixo>0&&<Dado label="Mão de obra fixa">{fmt(m.valorMOFixo)}</Dado>}
                     {m.valorAdminPct>0&&<Dado label={`Administração ${obra?.adminPercentage||0}%`}>{fmt(m.valorAdminPct)}</Dado>}
                     {m.valorPrevisto>0&&<Dado label="Total previsto">{fmt(m.valorPrevisto)}</Dado>}
@@ -782,7 +800,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
                 {editable && <div className="client-billing-actions">
                 {statusVenc==="sem_data" && <Button variant="secondary" onClick={()=>openBilling(m)}>Definir vencimento</Button>}
                 {mayRegisterReceipt && saldoReceber(m)>0 && <Button variant="secondary" onClick={()=>openReceipt({...m,obraName:obra.name})}>Registrar recebimento</Button>}
-                <RecordMore label={`Mais ações da medição de ${compLabel(m.competencia)}`} className="record-more--end">
+                <RecordMore label={`Mais ações da medição de ${titulo}`} className="record-more--end">
                   <Button variant="quiet" onClick={()=>openEdit(m)}>Editar medição</Button>
                   {mayReverseReceipt && totalRecebidoMedicao(m)>0 && <Button variant="quiet" onClick={()=>openReceipt({...m,obraName:obra.name},true)}>Estornar recebimentos</Button>}
                   <Button variant="destructive" onClick={()=>deleteMedicao(m)}>Cancelar medição</Button>
@@ -793,21 +811,23 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
           );
         })}
 
+        {pagina.pageCount>1 && <RecordListPagination pagination={pagina} label="medições"/>}
+
         <AditivosContrato obra={obra} currentUser={currentUser} dispatchCommand={dispatchCommand} showToast={showToast}/>
       </>)}
 
       {/* Modal: nova/editar medição */}
       {modal && obra && (
-        <Modal title={editId?"Editar medição":"Nova medição"} onClose={()=>setModal(false)}>
-          <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
+        <Modal title={editId?"Editar medição":"Nova medição a faturar"} onClose={()=>setModal(false)}>
+          <div className="flex flex-col gap-3">
             {/* Tipo */}
             <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:"var(--arcd-space-1)"}}>
-              {[["mensal_fixo","Fixo"],["percentual","% de avanço"],["livre","Livre"]].map(([v,l])=>(
+              {[["mensal_fixo","Parcela fixa"],["percentual","% de avanço"],["livre","Valor avulso"]].map(([v,l])=>(
                 <button key={v} type="button" aria-pressed={form.tipo===v} onClick={()=>F("tipo")(v)} style={{
                   padding:"var(--arcd-space-2) var(--arcd-space-1)",border:`2px solid ${form.tipo===v?C.yellow:C.border}`,
                   background:form.tipo===v?`${C.yellow}15`:"transparent",
                   color:form.tipo===v?"var(--arcd-text-primary)":"var(--arcd-text-secondary)",
-                  fontFamily:"var(--arcd-font-sans)",fontWeight:600,fontSize:"var(--arcd-type-control)",
+                  fontWeight:600,fontSize:"var(--arcd-type-control)",
                   cursor:"pointer",borderRadius:"var(--arcd-radius-control)",textAlign:"center",
                 }}>{l}</button>
               ))}
@@ -874,7 +894,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
               </div>
             )}
 
-            <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
+            <div className="flex gap-2">
               <Btn v="secondary" disabled={measurementCommandPending} onClick={()=>setModal(false)} full>Cancelar</Btn>
               <Btn onClick={saveMedicao} loading={measurementCommandPending&&"Salvando…"} full><Ic n="check"/> Salvar medição</Btn>
             </div>
@@ -901,7 +921,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
         );
         return (
           <Modal title={`Parcela vencida ${conciliar.idx+1} de ${conciliar.fila.length}`} onClose={conciliarDecidirDepois}>
-            <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
+            <div className="flex flex-col gap-3">
               <div style={{background:"var(--arcd-surface-card)",border:`var(--arcd-border-width) solid var(--arcd-border-default)`,borderLeft:`var(--arcd-border-width) solid ${C.red}`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-3) var(--arcd-space-3)"}}>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:"var(--arcd-space-2)"}}>
                   <p style={{fontSize:"var(--arcd-type-body)",fontWeight:600,color:"var(--arcd-text-primary)"}}>{obra?.name}</p>
@@ -925,7 +945,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
               )}
               {opcao("aberto","Ainda não foi paga","A parcela continua em aberto e aparece como vencida no painel.")}
 
-              <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
+              <div className="flex gap-2">
                 <Btn v="secondary" onClick={conciliarDecidirDepois} full>Decidir depois</Btn>
                 <Btn onClick={()=>conciliarAplicar()} full><Ic n="check"/> Confirmar</Btn>
               </div>
@@ -958,7 +978,8 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
             </>}
             <div className="client-billing-actions">
               <Button variant="quiet" disabled={measurementCommandPending} onClick={()=>setPagarModal(null)}>Cancelar</Button>
-              <Button type="submit" disabled={!canSubmitReceipt||measurementCommandPending}>
+              <Button type="submit" loading={measurementCommandPending} loadingLabel="Registrando…" disabled={!canSubmitReceipt}
+                disabledReason={pagarModal.reverse?"Informe o motivo do estorno.":receiptCents>receiptBalanceCents?"O valor passa do saldo da parcela.":"Informe o valor e a data do recebimento."}>
                 {pagarModal.reverse ? "Confirmar estorno" : "Confirmar recebimento"}
               </Button>
             </div>
@@ -978,14 +999,15 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
             onChange={event=>setBillingModal(value=>({...value,retencao:event.target.value}))}/>
           <div className="client-billing-actions">
             <Button variant="quiet" disabled={measurementCommandPending} onClick={()=>setBillingModal(null)}>Cancelar</Button>
-            <Button type="submit" disabled={!canSubmitBilling||measurementCommandPending}>Salvar dados da cobrança</Button>
+            <Button type="submit" loading={measurementCommandPending} loadingLabel="Salvando…" disabled={!canSubmitBilling}
+              disabledReason="Confira as datas e a retenção, que vai de zero ao valor da parcela.">Salvar dados da cobrança</Button>
           </div>
         </form>
       </Dialog>}
 
       {gerarModal && obra && (
         <Modal title="Gerar parcelas automaticamente" onClose={()=>setGerarModal(false)}>
-          <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
+          <div className="flex flex-col gap-3">
             <div style={{background:"var(--arcd-surface-card)",border:`1.5px solid var(--arcd-border-default)`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-3) var(--arcd-space-3)"}}>
               <p style={{fontWeight:600,fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",marginBottom:"var(--arcd-space-1)"}}>{obra.name}</p>
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"var(--arcd-space-1)"}}>
@@ -1014,7 +1036,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
             <Checkbox label="Substituir medições existentes" checked={gerarOpts.sobreescrever} onChange={event=>setGerarOpts({sobreescrever:event.target.checked})}/>
             <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Se desmarcado, pula os meses que já têm medição.</p>
 
-            <div style={{display:"flex",gap:"var(--arcd-space-2)"}}>
+            <div className="flex gap-2">
               <Btn v="secondary" disabled={measurementCommandPending} onClick={()=>setGerarModal(false)} full>Cancelar</Btn>
               <Btn v="primary" loading={measurementCommandPending&&"Gerando…"} onClick={gerarParcelasFixas} full>Gerar {contar(obra.totalParcelas||12,"parcela","parcelas")}</Btn>
             </div>

@@ -1,8 +1,9 @@
-import {Button as StandardButton} from '../../../components/ui/button.jsx';
 import {RecordAction} from '../../../design-system/primitives/RecordAction.jsx';
 import {ChoiceControl} from '../../../design-system/primitives/ChoiceControl.jsx';
 import {Input as StandardInput} from '../../../components/ui/input.jsx';
+import {FilterBar} from "../../../design-system/patterns/FilterBar.jsx";
 import {PageHeader} from "../../../design-system/patterns/PageHeader.jsx";
+import {WorkspaceNavigation} from "../../../design-system/patterns/WorkspaceNavigation.jsx";
 import {RecordMore} from '../../../design-system/primitives/RecordMore.jsx';
 import {EmptyState, ErrorState} from "../../../design-system/patterns/FeedbackState.jsx";
 import {UI_TEXT} from "../../../design-system/copy.js";
@@ -17,6 +18,7 @@ import {C} from "../../../legacy/palette.js";
 import { funcionariosDaObra } from "../funcionarios.js";
 import { FUSO_OBRA, dataLocal, horaLocal, situacaoAparelho } from "../painel.js";
 import { usePontoEletronico } from "../usePontoEletronico.js";
+import { useWorkspaceState } from "../../../navigation/workspace-session.jsx";
 import { useSyncedWorkObra } from "../../../features/workflow/work-context.js";
 import ConferenciaBatidas from "./ConferenciaBatidas.jsx";
 import BancoHorasView from "./BancoHorasView.jsx";
@@ -26,7 +28,7 @@ import AcessoComprovantes from "./AcessoComprovantes.jsx";
 import "./ponto-eletronico.css";
 
 const VAZIO = Object.freeze([]);
-const ABAS = [["batidas", "Batidas"], ["banco", "Banco de horas"], ["relatorios", "Relatórios por obra"], ["configuracoes", "Configurações"]];
+const ABAS = [{ id: "batidas", label: "Batidas" }, { id: "banco", label: "Banco de horas" }, { id: "relatorios", label: "Relatórios por obra" }, { id: "configuracoes", label: "Configurações" }];
 const corDoTom = { ok: C.green, atencao: C.orange, critico: C.red, neutro: C.muted };
 const FUSOS = {
   "America/Recife": "Recife (UTC−3)",
@@ -69,8 +71,11 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
   const [obraId, setObraId] = useState(() => [...obras]
     .map(o => ({ id: String(o.id), n: funcionariosDaObra(data?.employees, o.id).length }))
     .sort((a, b) => b.n - a.n)[0]?.id || "");
-  const [dia, setDia] = useState(() => dataLocal(new Date().toISOString()));
-  const [aba, setAba] = useState("batidas");
+  // Só o dia escolhido é lembrado: quem não escolheu volta sempre no dia de hoje.
+  const [hoje] = useState(() => dataLocal(new Date().toISOString()));
+  const [diaEscolhido, setDiaEscolhido] = useWorkspaceState("ponto_app", "dia", "");
+  const dia = diaEscolhido || hoje;
+  const [aba, setAba] = useWorkspaceState("ponto_app", "aba", "batidas");
   const [somenteBioPendente, setSomenteBioPendente] = useState(true);
   const [pareamento, setPareamento] = useState(null);
   const [pinModal, setPinModal] = useState(null);
@@ -116,6 +121,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
   const online = ativos.filter(d => situacaoAparelho(d).tom === "ok").length;
   const ultimoContato = ativos.map(d => d.ultimoContatoEm).filter(v => Number.isFinite(Date.parse(v))).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
   const estabDaObra = estabelecimentos.find(e => (e.obras || []).some(id => String(id) === String(obraId))) || null;
+  const fusoAtual = estabModal?.timezone || "America/Recife";
   const codigoExpirado = Boolean(pareamento?.codigo && Date.parse(pareamento.expiraEm) <= agoraMs);
   const nomeDaMarcacao = m => m.tipoRegistro === "acesso_terceiro"
     ? nomeTerceiro.get(String(m.terceiroId)) || "terceirizado"
@@ -266,19 +272,11 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
   };
   // A seção só pode ser rolada depois que a aba dela aparece.
   const abrirConfiguracao = ref => { flushSync(() => setAba("configuracoes")); abrirSecao(ref); };
-  const navegarAbas = event => {
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-    event.preventDefault();
-    const ids = ABAS.map(([id]) => id);
-    const proxima = event.key === 'Home' ? ids[0] : event.key === 'End' ? ids.at(-1) : ids.at((ids.indexOf(aba)+(event.key==='ArrowLeft'?-1:1))%ids.length);
-    setAba(proxima);
-    event.currentTarget.querySelector(`#pe-tab-${proxima}`)?.focus();
-  };
 
-  if (!obras.length) return <div className="pe-page"><PageHeader title="Ponto eletrônico" description="Registros recebidos do app Ponto de Obra."/><EmptyState title="Nenhuma obra disponível" description="Cadastre uma obra no MARCELL para parear o primeiro aparelho de ponto."/></div>;
+  if (!obras.length) return <div className="pe-page"><PageHeader title="Ponto eletrônico (app)" description="Registros recebidos do app Ponto de Obra."/><EmptyState title="Nenhuma obra disponível" description="Cadastre uma obra no MARCELL para parear o primeiro aparelho de ponto."/></div>;
 
   return <div className="pe-page">
-    <PageHeader className="pe-header" title="Ponto eletrônico" description="Registros recebidos do app Ponto de Obra." secondaryActions={<span><Badge color={C.orange}>Em teste</Badge></span>}>
+    <PageHeader className="pe-header" title="Ponto eletrônico (app)" description="Registros recebidos do app Ponto de Obra." secondaryActions={<span><Badge color={C.orange}>Em teste: só entra na folha depois de conferida</Badge></span>}>
       <details className="pe-context-help">
         <summary>Uso dos registros e situação formal</summary>
         <div className="pe-help-copy">
@@ -289,32 +287,30 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
       </details>
     </PageHeader>
 
-    <div className="pe-tabs" role="tablist" aria-label="Consultas do ponto eletrônico" onKeyDown={navegarAbas}>
-      {ABAS.map(([id, rotulo]) => <StandardButton key={id} variant="secondary" id={`pe-tab-${id}`} type="button" role="tab" aria-selected={aba === id} aria-controls={`pe-panel-${id}`} tabIndex={aba === id ? 0 : -1} onClick={() => setAba(id)}>{rotulo}</StandardButton>)}
-    </div>
+    <WorkspaceNavigation label="Consultas do ponto eletrônico" active={aba} onChange={setAba} items={ABAS}/>
 
-    <div className="pe-context" hidden={aba === 'relatorios'}>
+    {aba !== 'relatorios' && <FilterBar layout="grid" label="Filtros do ponto eletrônico">
       <div className="pe-work-selector"><Sel label="Obra" value={obraId} onChange={setObraId} disabled={ocupado} options={obras.map(o => ({ v: String(o.id), l: o.name }))} /></div>
       {aba === "batidas" && <>
-        <div className="pe-day-selector"><Inp label="Dia" type="date" value={dia} onChange={v => v && setDia(v)} disabled={ocupado} /></div>
+        <div><Inp label="Dia" type="date" value={dia} onChange={v => v && setDiaEscolhido(v === hoje ? "" : v)} disabled={ocupado} /></div>
         <div className="pe-update" hidden={falhaGeral}>
           <p role="status">{recursos.marcacoes.lastUpdated ? `Última consulta: ${instanteLegivel(recursos.marcacoes.lastUpdated)}` : recursos.marcacoes.error ? "Consulta ainda não concluída" : "Consultando as batidas…"}</p>
           <span>Horários de {FUSOS[FUSO_OBRA] || FUSO_OBRA}</span>
         </div>
         {!falhaGeral && <Btn v="secondary" onClick={() => refresh()} loading={carregando ? "Atualizando…" : false} disabled={ocupado}><Ic n="refresh" /> Atualizar</Btn>}
       </>}
-    </div>
+    </FilterBar>}
 
     {erroAcao && !pareamento && !pinModal && !estabModal && <div className="pe-inline-error" role="alert">{erroAcao}</div>}
     {falhaGeral && ["batidas", "configuracoes"].includes(aba) && <ErrorState title="Não foi possível consultar o ponto eletrônico" description="Batidas, aparelhos e cadastros não responderam. Nada foi alterado; as batidas continuam guardadas nos aparelhos."
         action={<Btn v="secondary" onClick={() => refresh()} loading={carregando ? "Tentando…" : false}>{UI_TEXT.actions.retry}</Btn>}/>}
-    <div id="pe-panel-relatorios" role="tabpanel" aria-labelledby="pe-tab-relatorios" tabIndex={0} hidden={aba !== 'relatorios'}>
+    <div id="pe-panel-relatorios" hidden={aba !== 'relatorios'}>
       {aba === 'relatorios' && <RelatoriosObraView data={data} obraId={obraId} currentUser={currentUser} dia={dia}/>}
     </div>
-    <div id="pe-panel-banco" role="tabpanel" aria-labelledby="pe-tab-banco" tabIndex={0} hidden={aba !== "banco"}>
+    <div id="pe-panel-banco" hidden={aba !== "banco"}>
       {aba === "banco" && <BancoHorasView data={data} obraId={obraId} currentUser={currentUser} showToast={showToast} dia={dia} />}
     </div>
-    <div id="pe-panel-batidas" className="pe-batidas-panel" role="tabpanel" aria-labelledby="pe-tab-batidas" tabIndex={0} hidden={aba !== "batidas"}>
+    <div id="pe-panel-batidas" className="pe-batidas-panel" hidden={aba !== "batidas"}>
       {!falhaGeral && <>
       <section className="pe-sync" aria-label="Recebimento e conexão dos aparelhos">
         <Ic n="smartphone" />
@@ -344,7 +340,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
       </>}
     </div>
     {/* Na falha geral a aba continua, com a situação de cada cadastro e nova tentativa. */}
-    <div id="pe-panel-configuracoes" role="tabpanel" aria-labelledby="pe-tab-configuracoes" tabIndex={0} hidden={aba !== "configuracoes"}>
+    <div id="pe-panel-configuracoes" hidden={aba !== "configuracoes"}>
       {(!falhaGeral || aba === "configuracoes") && <section className="pe-settings" aria-labelledby="pe-settings-heading">
         <h2 id="pe-settings-heading">Configurações e cadastros</h2>
         <details className="pe-disclosure" id="pe-aparelhos" ref={aparelhosRef}>
@@ -461,8 +457,7 @@ export default function PontoEletronicoView({ data, showToast, currentUser, disp
         {estabModal.tipoInscricao && <Inp label={`Número do ${estabModal.tipoInscricao.toUpperCase()}`} value={estabModal.numeroInscricao || ""} disabled={ocupado} onChange={v => setEstabModal(e => ({ ...e, numeroInscricao: v }))} />}
         <Inp label="CNO (12 dígitos)" description="Cadastro Nacional de Obras, na Receita Federal." value={estabModal.cno || ""} disabled={ocupado} onChange={v => setEstabModal(e => ({ ...e, cno: v }))} />
         <Inp label="CAEPF (14 dígitos)" description="Cadastro de Atividade Econômica da Pessoa Física, para empregador com CPF." value={estabModal.caepf || ""} disabled={ocupado} onChange={v => setEstabModal(e => ({ ...e, caepf: v }))} />
-        <label className="arcd-field pe-native-field" htmlFor="pe-timezone"><span>Fuso horário</span><StandardInput id="pe-timezone" className="arcd-field-control" type="text" list="pe-timezones" aria-describedby="pe-timezone-hint" value={estabModal.timezone ?? "America/Recife"} disabled={ocupado} onChange={event => setEstabModal(e => ({ ...e, timezone: event.target.value }))} /><small id="pe-timezone-hint">{FUSOS[estabModal.timezone] || "Use um fuso IANA, como America/Recife."}</small></label>
-        <datalist id="pe-timezones">{Object.entries(FUSOS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</datalist>
+        <Sel label="Fuso horário" value={fusoAtual} disabled={ocupado} onChange={v => setEstabModal(e => ({ ...e, timezone: v }))} options={Object.entries({ [fusoAtual]: fusoAtual, ...FUSOS }).map(([v, l]) => ({ v, l }))} />
         {!estabModal.id && <label className="pe-check"><ChoiceControl type="checkbox" checked={Boolean(estabModal.vincular)} disabled={ocupado} onChange={event => setEstabModal(e => ({ ...e, vincular: event.target.checked }))} />Vincular a obra {estabModal.obraNome} a este estabelecimento</label>}
         <Btn type="submit" disabled={ocupado || !String(estabModal.nome || "").trim()} loading={acaoEmCurso === "estabelecimento" ? "Salvando…" : false}>Salvar estabelecimento</Btn>
       </form>

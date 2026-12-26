@@ -2,8 +2,8 @@ import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {afterEach,beforeAll,expect,it,vi} from 'vitest';
 
-const xlsx=vi.hoisted(()=>({rows:null}));
-vi.mock('../../../legacy/files.js',async original=>({...(await original()),carregarXLSX:async()=>{},XLSX:{utils:{json_to_sheet:rows=>{xlsx.rows=rows;return {};},book_new:()=>({}),book_append_sheet:()=>{}},writeFile:async()=>{}}}));
+const xlsx=vi.hoisted(()=>({rows:null,abas:[]}));
+vi.mock('../../../legacy/files.js',async original=>({...(await original()),carregarXLSX:async()=>{},XLSX:{utils:{json_to_sheet:rows=>{xlsx.rows??=rows;return {};},book_new:()=>({}),book_append_sheet:(_wb,_ws,nome)=>{xlsx.abas.push(nome);}},writeFile:async()=>{}}}));
 vi.mock('../../../hooks/useBreakpoint',()=>({useBreakpoint:()=>({isMobile:false,cols:()=>'1fr',formGrid:()=>'1fr'})}));
 import Comercial from './ComercialView.jsx';
 import {WorkflowContext} from '../../../features/workflow/WorkflowNavigation.jsx';
@@ -11,7 +11,7 @@ import {RealEstateCommercial} from '../RealEstateCommercial.jsx';
 
 beforeAll(()=>{window.matchMedia??=()=>({matches:true,addEventListener(){},removeEventListener(){}});});
 let host,root;
-afterEach(()=>{act(()=>root?.unmount());host?.remove();root=null;xlsx.rows=null;});
+afterEach(()=>{act(()=>root?.unmount());host?.remove();root=null;xlsx.rows=null;xlsx.abas=[];});
 const admin={id:'u',nome:'Ana',email:'a@x.test',role:'admin',active:true};
 const mes=new Date().toISOString().slice(0,7);
 const data={usuarios:[admin],obras:[],comercial:{
@@ -84,6 +84,7 @@ it('relatórios: o período muda as tabelas e a exportação',async()=>{
  await act(async()=>[...el.querySelectorAll('button')].find(b=>b.textContent==='Exportar Excel').click());
  expect(xlsx.rows[0]).toMatchObject({Vendedor:'Ana',Leads:1,Vendas:0});
  expect(xlsx.rows[0].Período).not.toBe('todo o histórico');
+ expect(xlsx.abas).toEqual(['Comercial','Origens','Fases do funil']);
 });
 
 it('atalho para outra tela some para perfil sem acesso a ela (M4)',()=>{
@@ -108,4 +109,56 @@ it('no painel, tocar no ícone da definição abre a dica sem navegar (R3)',()=>
  const tip=document.getElementById(hint.getAttribute('aria-describedby'));
  expect(tip.dataset.state).toBe('open');
  expect(tip.textContent).toContain('Receita: soma dos valores das vendas');
+});
+
+// Uma tela só, com as preferências da sessão guardadas entre as abas, como no app.
+const sessao=(onTab,dados=data)=>{const views=new Map();return v=><WorkflowContext.Provider value={{navigate:null,views,intent:null}}><Comercial data={dados} update={vi.fn()} dispatchCommand={vi.fn()} showToast={vi.fn()} currentUser={admin} view={v} onTab={onTab} allowedTabs={['com_real_estate']}/></WorkflowContext.Provider>;};
+const botao=(el,texto)=>[...el.querySelectorAll('button')].find(b=>b.textContent.trim()===texto);
+const nomes=el=>[...el.querySelectorAll('.commercial-lead-row__main>b')].map(b=>b.textContent);
+
+it('relatórios: a origem abre os leads dela e Limpar filtros fica ao lado da contagem',()=>{
+ const onTab=vi.fn(),tela=sessao(onTab),el=render(tela('com_management'));
+ act(()=>el.querySelector('button[aria-label="Ver leads da origem Site"]').click());
+ expect(onTab).toHaveBeenCalledWith('com_leads');
+ act(()=>root.render(tela('com_relationships')));
+ expect(nomes(el)).toEqual(['Maria','Pedro']);
+ act(()=>botao(el,'Limpar filtros').click());
+ expect(nomes(el)).toHaveLength(3);
+ expect(botao(el,'Limpar filtros')).toBeUndefined();
+});
+
+it('relatórios: período sem dados oferece Ver todo o histórico',()=>{
+ const vazio={...data,comercial:{leads:[{...data.comercial.leads[1]}],vendas:[]}};
+ const el=render(sessao(vi.fn(),vazio)('com_management'));
+ change([...el.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.textContent==='Todo o histórico')),`mes:${mes}`);
+ expect(el.textContent).toContain('Nenhum lead cadastrado no período');
+ act(()=>botao(el,'Ver todo o histórico').click());
+ expect(el.querySelector('button[aria-label="Ver leads de Ana"]')).not.toBeNull();
+});
+
+it('relatórios: o atalho dos imóveis abre a área de relatórios, não a visão geral',async()=>{
+ const tela=sessao(vi.fn()),el=render(tela('com_management'));
+ act(()=>[...el.querySelectorAll('button')].find(b=>b.textContent.includes('Relatórios dos imóveis')).click());
+ await act(async()=>root.render(tela('com_real_estate')));
+ expect(el.querySelector('nav [aria-current="page"], [aria-current="page"]').textContent).toContain('Relatórios');
+});
+
+it('metas: mês por extenso, equipe quando não há vendedor e situação da comissão em português',()=>{
+ const el=render(sessao(vi.fn(),{...data,comercial:{...data.comercial,metas:[{id:'m',periodo:'2020-02',responsavelId:'',receita:3000}],comissoes:[{id:'c',responsavelId:'u',base:1000,percentual:1.5,valor:15,status:'prevista'}]}})('com_metas'));
+ expect(el.textContent).toContain('fevereiro de 2020 · Equipe');
+ expect(el.textContent).toContain('33,3%');
+ expect(el.textContent).toContain('1,5% · Prevista');
+ expect(el.querySelector('button[aria-label="Editar meta de fevereiro de 2020 · Equipe"]')).not.toBeNull();
+});
+
+it('clientes: a busca acha por documento com ou sem pontuação e oferece limpar',()=>{
+ const clientes=[{id:'a',nome:'Construtora Sol',tipoPessoa:'PJ',documento:'11222333000181'},{id:'b',nome:'José Lima',tipoPessoa:'PF',documento:''}];
+ const el=render(sessao(vi.fn(),{...data,comercial:{...data.comercial,clientes}})('com_clientes'));
+ const buscar=texto=>act(()=>{const campo=el.querySelector('input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo,texto);campo.dispatchEvent(new Event('input',{bubbles:true}));});
+ const cartoes=()=>[...el.querySelectorAll('.commercial-proposal b')].map(b=>b.textContent);
+ buscar('11.222.333');expect(cartoes()).toEqual(['Construtora Sol']);
+ buscar('jose');expect(cartoes()).toEqual(['José Lima']);
+ buscar('nada disso');expect(cartoes()).toEqual([]);
+ act(()=>botao(el,'Limpar busca').click());
+ expect(cartoes()).toHaveLength(2);
 });

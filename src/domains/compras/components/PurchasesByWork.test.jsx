@@ -63,10 +63,10 @@ describe("PurchasesByWork", () => {
   it("obra sem orçamento de controle mostra o motivo, traço no orçado e nenhuma barra", () => {
     const { container } = render(model());
     const row = container.querySelectorAll("tbody tr")[2];
-    expect(norm(row.textContent)).toContain("Sem baseline aprovada");
+    expect(norm(row.textContent)).toContain("Sem orçamento de controle");
     expect(row.querySelector(".purchase-work-bar")).toBeNull();
     expect(row.querySelector('[aria-label="sem orçamento de controle"]').textContent).toBe("—");
-    expect(row.querySelector(".purchase-chip[title]").getAttribute("title")).toContain("Aprovar baseline");
+    expect(row.querySelector(".purchase-chip[title]").getAttribute("title")).toContain("Aprovar para controle");
     expect(norm(container.querySelector(".purchase-by-work__note").textContent)).toBe("1 de 3 obras sem orçamento de controle");
   });
 
@@ -105,8 +105,8 @@ describe("PurchasesByWork", () => {
 describe("motivoSemControle", () => {
   it("separa 'sem orçamento' de 'falta aprovar a baseline' e dá a providência de cada caso", () => {
     expect(motivoSemControle({ temOrcamento: false, motivoSemControle: "baseline_ausente" }).label).toBe("Sem orçamento");
-    expect(motivoSemControle({ temOrcamento: true, motivoSemControle: "baseline_ausente" }).dica).toContain("Aprovar baseline");
-    expect(motivoSemControle({ temOrcamento: true, motivoSemControle: "baseline_ambigua" }).label).toBe("Baseline duplicada");
-    expect(motivoSemControle({ temOrcamento: true, motivoSemControle: "versao_ausente" }).label).toBe("Baseline sem versão");
+    expect(motivoSemControle({ temOrcamento: true, motivoSemControle: "baseline_ausente" }).dica).toContain("Aprovar para controle");
+    expect(motivoSemControle({ temOrcamento: true, motivoSemControle: "baseline_ambigua" }).label).toBe("Controle duplicado");
+    expect(motivoSemControle({ temOrcamento: true, motivoSemControle: "versao_ausente" }).label).toBe("Controle sem versão");
   });
 });

@@ -66,3 +66,15 @@ it('os rótulos dizem que é mão de obra e a diferença entre os dois totais',a
   expect(texto).toContain('Com encargos e provisões');
   expect(texto).not.toContain('Custo total de mão de obra');
 });
+
+it('Mês anterior e Próximo mês mudam o mês do relatório, inclusive na virada do ano',async()=>{
+  await render(vi.fn());
+  const mes=[...container.querySelectorAll('select')].find(s=>s.labels[0]?.textContent.includes('Mês do relatório'));
+  const agora=new Date(),valor=delta=>{const d=new Date(agora.getFullYear(),agora.getMonth()+delta,1);return `${d.getFullYear()}-${d.getMonth()}`;};
+  await act(async()=>botao('Próximo mês').click());
+  expect(mes.value).toBe(valor(1));
+  await act(async()=>botao('Mês anterior').click());await act(async()=>botao('Mês anterior').click());
+  expect(mes.value).toBe(valor(-1));
+  while(!botao('Mês anterior').disabled)await act(async()=>botao('Mês anterior').click());
+  expect(mes.value).toBe(`${agora.getFullYear()-1}-0`);
+});

@@ -49,7 +49,7 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
   await search.pressSequentially('Residencial');
   await expect(search).toBeFocused();
   await expect(search).toHaveValue('Residencial');
-  const trigger=page.getByRole('button',{name:'Imóvel',exact:true});
+  const trigger=page.getByRole('button',{name:'Novo imóvel',exact:true});
   await trigger.click();
   const dialog=page.getByRole('dialog',{name:'Novo imóvel',exact:true});
   await expect(dialog).toBeVisible();
@@ -191,7 +191,7 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
   }
   await selector.selectOption('primeiro_contato');
   expect(app.writes).toEqual([]);
-  const moveButton=page.getByRole('button',{name:'Mover lead',exact:true});
+  const moveButton=page.getByRole('button',{name:'Mover',exact:true});
   if(width<600)await moveButton.tap();else{await moveButton.focus();await page.keyboard.press('Enter');}
   await expect.poll(()=>app.data.comercial.leads.find(l=>l.id==='lead-27').etapa).toBe('primeiro_contato');
   expect(app.writes).toHaveLength(1);
@@ -242,6 +242,6 @@ test('320px com texto ampliado mantém filtros e ações acessíveis',async({pag
  await page.addStyleTag({content:'html{font-size:200%}'});
  await page.getByRole('textbox',{name:'Pesquisar no Pipeline',exact:true}).fill('Contato 28');
  await page.locator('summary').getByText('Mover etapa',{exact:true}).click();
- await expect(page.getByRole('button',{name:'Mover lead',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Mover',exact:true})).toBeVisible();
  await fit(page);app.check();
 });

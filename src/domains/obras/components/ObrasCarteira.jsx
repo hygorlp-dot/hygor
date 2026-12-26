@@ -6,6 +6,7 @@ import { Button as StandardButton } from "../../../components/ui/button.jsx";
 import { Input as StandardInput } from "../../../components/ui/input.jsx";
 import { confirmar } from "../../../design-system/confirmacao.js";
 import { contar } from "../../../design-system/copy.js";
+import { EmptyState } from "../../../design-system/patterns/FeedbackState.jsx";
 import { RecordListPagination } from "../../../design-system/data/RecordListPagination.jsx";
 import { useRecordPage } from "../../../design-system/data/useRecordPage.js";
 import { ChoiceControl } from "../../../design-system/primitives/ChoiceControl.jsx";
@@ -112,15 +113,30 @@ const clienteContratualVazio = () => ({id:"",leadId:"",nome:"",tipoPessoa:"PF",d
 /** @typedef {{id:string,ok:boolean, workspace?:{driveId?:string,folderId?:string,folders?:Record<string,unknown>,webUrl?:string}, migracao?:{conflitos?:number,movidos?:number}}} FolderResult */
 /** @typedef {WorkRecord & {_fase?:WorkPhase,_equipe:WorkEmployee[],_diasPrazo:number|null,_alertas:string[],_planejamento:boolean,_execucao:boolean,_completude:number}} WorkSummary */
 
+/** @type {(keyof ContractClient)[]} */
+const CLIENTE_OBRIGATORIO = ["nome","documento","telefone","email","endereco","numero","cidade","uf"];
+
+const CAIXA_NEUTRA={gridColumn:"1/-1",background:"var(--arcd-surface-muted)",borderRadius:"var(--arcd-box-radius)",padding:"var(--arcd-space-2) var(--arcd-space-3)"};
+/** @param {string} titulo */
+const secao=titulo=><p style={{gridColumn:"1/-1",fontWeight:"var(--arcd-font-weight-semibold)",borderTop:"var(--arcd-border-width) solid var(--arcd-border-default)",paddingTop:"var(--arcd-space-3)"}}>{titulo}</p>;
+
 /** @param {{form:ContractClient,setForm:import("react").Dispatch<import("react").SetStateAction<ContractClient|null>>,onClose:()=>void,onSave:()=>void,formGrid:(count:number)=>string}} props */
 function ClienteContratualModal({form,setForm,onClose,onSave,formGrid}){
   const F=(/** @type {keyof ContractClient} */ k)=>(/** @type {string} */ v)=>setForm(f=>({.../** @type {ContractClient} */ (f),[k]:v}));
+  const [conferir,setConferir]=useState(false);
+  const falta=(/** @type {keyof ContractClient} */ k)=>!String(form[k]||"").trim();
+  const erro=(/** @type {keyof ContractClient} */ k)=>conferir&&falta(k)?"Preencha este campo.":"";
+  const salvar=()=>{
+    if(!CLIENTE_OBRIGATORIO.some(falta)){onSave();return;}
+    setConferir(true);
+    requestAnimationFrame(()=>/** @type {HTMLElement|null} */ ([...document.querySelectorAll('[role="dialog"] [aria-invalid="true"]')][0])?.focus());
+  };
   const civis=["Solteiro(a)","Casado(a)","União estável","Divorciado(a)","Separado(a)","Viúvo(a)"];
   return <Modal title={form.id?"Editar cliente":"Novo cliente contratual"} onClose={onClose} wide><div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
-    <div style={{display:"grid",gridTemplateColumns:formGrid(3),gap:"var(--arcd-space-2)"}}><Sel label="Tipo de pessoa *" value={form.tipoPessoa} onChange={v=>setForm(f=>({.../** @type {ContractClient} */ (f),tipoPessoa:v,documento:""}))} options={[{v:"PF",l:"Pessoa física"},{v:"PJ",l:"Pessoa jurídica"}]}/><Inp label={form.tipoPessoa==="PJ"?"Nome para identificação *":"Nome completo *"} value={form.nome} onChange={F("nome")}/><Inp label={`${form.tipoPessoa==="PJ"?"CNPJ":"CPF"} *`} value={maskDoc(form.documento,form.tipoPessoa)} onChange={v=>F("documento")(soDigitos(v))}/></div>
+    <div style={{display:"grid",gridTemplateColumns:formGrid(3),gap:"var(--arcd-space-2)"}}><Sel label="Tipo de pessoa *" value={form.tipoPessoa} onChange={v=>setForm(f=>({.../** @type {ContractClient} */ (f),tipoPessoa:v,documento:""}))} options={[{v:"PF",l:"Pessoa física"},{v:"PJ",l:"Pessoa jurídica"}]}/><Inp label={form.tipoPessoa==="PJ"?"Nome para identificação *":"Nome completo *"} value={form.nome} onChange={F("nome")} error={erro("nome")}/><Inp label={`${form.tipoPessoa==="PJ"?"CNPJ":"CPF"} *`} value={maskDoc(form.documento,form.tipoPessoa)} onChange={v=>F("documento")(soDigitos(v))} error={erro("documento")}/></div>
     {form.tipoPessoa==="PF"?<><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",textTransform:"uppercase"}}>Qualificação pessoal</p><div style={{display:"grid",gridTemplateColumns:formGrid(3),gap:"var(--arcd-space-2)"}}><Inp label="RG / identidade *" value={form.rg} onChange={F("rg")}/><Inp label="Órgão expedidor / UF *" value={form.orgaoExpedidor} onChange={F("orgaoExpedidor")}/><Inp label="Data de nascimento" type="date" value={form.dataNascimento} onChange={F("dataNascimento")}/><Inp label="Nacionalidade *" value={form.nacionalidade} onChange={F("nacionalidade")}/><Sel label="Estado civil *" value={form.estadoCivil} onChange={F("estadoCivil")} options={[{v:"",l:"Selecione"},...civis.map(v=>({v,l:v}))]}/><Inp label="Regime de bens" value={form.regimeBens} onChange={F("regimeBens")}/><Inp label="Profissão *" value={form.profissao} onChange={F("profissao")}/></div>{["Casado(a)","União estável"].includes(form.estadoCivil)&&<div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}><Inp label="Nome do cônjuge/companheiro" value={form.conjugeNome} onChange={F("conjugeNome")}/><Inp label="CPF do cônjuge/companheiro" value={maskDoc(form.conjugeCpf,"PF")} onChange={v=>F("conjugeCpf")(soDigitos(v))}/></div>}</>:<><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",textTransform:"uppercase"}}>Empresa e representante legal</p><div style={{display:"grid",gridTemplateColumns:formGrid(3),gap:"var(--arcd-space-2)"}}><Inp label="Razão social *" value={form.razaoSocial} onChange={F("razaoSocial")}/><Inp label="Nome fantasia" value={form.nomeFantasia} onChange={F("nomeFantasia")}/><Inp label="Inscrição estadual" value={form.inscricaoEstadual} onChange={F("inscricaoEstadual")}/><Inp label="Inscrição municipal" value={form.inscricaoMunicipal} onChange={F("inscricaoMunicipal")}/><Inp label="Representante legal *" value={form.representanteNome} onChange={F("representanteNome")}/><Inp label="CPF do representante *" value={maskDoc(form.representanteCpf,"PF")} onChange={v=>F("representanteCpf")(soDigitos(v))}/><Inp label="RG / órgão expedidor" value={`${form.representanteRg}${form.representanteOrgaoExpedidor?` · ${form.representanteOrgaoExpedidor}`:""}`} onChange={F("representanteRg")}/><Inp label="Cargo / poderes *" value={form.representanteCargo} onChange={F("representanteCargo")}/><Inp label="Nacionalidade" value={form.representanteNacionalidade} onChange={F("representanteNacionalidade")}/><Sel label="Estado civil" value={form.representanteEstadoCivil} onChange={F("representanteEstadoCivil")} options={[{v:"",l:"Selecione"},...civis.map(v=>({v,l:v}))]}/><Inp label="Profissão" value={form.representanteProfissao} onChange={F("representanteProfissao")}/></div></>}
-    <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",textTransform:"uppercase"}}>Contato e domicílio contratual</p><div style={{display:"grid",gridTemplateColumns:formGrid(3),gap:"var(--arcd-space-2)"}}><Inp label="Telefone *" value={form.telefone} onChange={F("telefone")}/><Inp label="WhatsApp" value={form.whatsapp} onChange={F("whatsapp")}/><Inp label="E-mail *" type="email" value={form.email} onChange={F("email")}/><Inp label="CEP *" value={form.cep} onChange={F("cep")}/><Inp label="Logradouro *" value={form.endereco} onChange={F("endereco")}/><Inp label="Número *" value={form.numero} onChange={F("numero")}/><Inp label="Complemento" value={form.complemento} onChange={F("complemento")}/><Inp label="Bairro *" value={form.bairro} onChange={F("bairro")}/><Inp label="Cidade *" value={form.cidade} onChange={F("cidade")}/><Inp label="UF *" value={form.uf} onChange={v=>F("uf")(v.toUpperCase().slice(0,2))}/></div><Inp label="Observações contratuais" value={form.observacoes} onChange={F("observacoes")} multiline/>
-    <div style={{display:"flex",gap:"var(--arcd-space-2)"}}><Btn v="secondary" onClick={onClose} full>Cancelar</Btn><Btn onClick={onSave} full><Ic n="check"/> Salvar cliente</Btn></div>
+    <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",textTransform:"uppercase"}}>Contato e domicílio contratual</p><div style={{display:"grid",gridTemplateColumns:formGrid(3),gap:"var(--arcd-space-2)"}}><Inp label="Telefone *" value={form.telefone} onChange={F("telefone")} error={erro("telefone")}/><Inp label="WhatsApp" value={form.whatsapp} onChange={F("whatsapp")}/><Inp label="E-mail *" type="email" value={form.email} onChange={F("email")} error={erro("email")}/><Inp label="CEP *" value={form.cep} onChange={F("cep")}/><Inp label="Logradouro *" value={form.endereco} onChange={F("endereco")} error={erro("endereco")}/><Inp label="Número *" value={form.numero} onChange={F("numero")} error={erro("numero")}/><Inp label="Complemento" value={form.complemento} onChange={F("complemento")}/><Inp label="Bairro *" value={form.bairro} onChange={F("bairro")}/><Inp label="Cidade *" value={form.cidade} onChange={F("cidade")} error={erro("cidade")}/><Inp label="UF *" value={form.uf} onChange={v=>F("uf")(v.toUpperCase().slice(0,2))} error={erro("uf")}/></div><Inp label="Observações contratuais" value={form.observacoes} onChange={F("observacoes")} multiline/>
+    <div style={{display:"flex",gap:"var(--arcd-space-2)"}}><Btn v="secondary" onClick={onClose} full>Cancelar</Btn><Btn onClick={salvar} full><Ic n="check"/> Salvar cliente</Btn></div>
   </div></Modal>;
 }
 
@@ -151,7 +167,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
     setForm({...obra,areaM2:String(obra.areaM2||""),diaVenc1:String(obra.diaVenc1||DIA_VENC_1_PADRAO),diaVenc2:String(obra.diaVenc2||DIA_VENC_2_PADRAO)});setModal(true);
   },[data.obras]);
   const salvarClienteDaObra=async()=>{
-    const f=clienteModal;if(!f?.nome?.trim()||!f.documento||!f.telefone||!f.email||!f.endereco||!f.numero||!f.cidade||!f.uf){showToast("Preencha nome, documento, contato e endereço contratual.","error");return;}
+    const f=clienteModal;if(!f)return;
     const cliente={...clienteContratualVazio(),...f,id:f.id||uid(),nome:f.nome.trim(),createdAt:f.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
     const lista=f.id?clientes.map(c=>c.id===f.id?cliente:c):[...clientes,cliente];
     const result=await update({...data,comercial:{...(data.comercial||{}),clientes:lista}});
@@ -198,13 +214,13 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
   },[data,ehAdmin,oneDriveStatus,showToast,sincronizandoPastas,update]);
 
   //  Kanban
-  const [vista,      setVista]      = useState("lista");   // "lista" | "quadro"
+  const [vista,      setVista]      = useWorkspaceState("obras","view","lista");   // "lista" | "quadro"
   const [faseModal,  setFaseModal]  = useState(/** @type {{modo:"nova",fase:null}|{modo:"editar",fase:WorkPhase}|null} */ (null));
   const [faseNome,   setFaseNome]   = useState("");
+  const [faseErro,   setFaseErro]   = useState("");
   const [faseCor,    setFaseCor]    = useState(CORES_FASE[0]);
   const [arrastando, setArrastando] = useState(/** @type {string|null} */ (null)); // id da obra em arraste
   const [sobreFase,  setSobreFase]  = useState(/** @type {string|null} */ (null)); // id da coluna sob o cursor
-  const [menuCard,   setMenuCard]   = useState(/** @type {string|null} */ (null)); // id da obra com menu aberto
   const [categoria,  setCategoria]  = useWorkspaceState("obras","category","todas");
   const [ordem,      setOrdem]      = useWorkspaceState("obras","order","");
 
@@ -253,7 +269,6 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
     const result=await dispatchCommand(atual=>{const vigente=(atual.obras||[]).find(o=>o.id===obraId);return {type:OPERATIONAL_COMMAND.PROJECT_SAVED,idempotencyKey:`obra-mover-${obraId}-${uid()}`,expectedVersion:Number(vigente?.version||0),payload:{project:{...vigente,faseId}}};});
     if(!result?.ok){showToast(result?.reason||"Não foi possível mover a obra.","error");return;}
     setUndoMove({obraId,obraName:obra.name,from:anterior,to:faseId});
-    setMenuCard(null);
     showToast(`"${obra.name}" movida para ${fase?.nome || "-"}.`);
   };
 
@@ -274,19 +289,19 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
 
   //  Fases: criar / renomear / excluir / reordenar
   const abrirNovaFase = () => {
-    setFaseModal({ modo: "nova", fase: null });
+    setFaseModal({ modo: "nova", fase: null }); setFaseErro("");
     setFaseNome("");
     setFaseCor(CORES_FASE[fases.length % CORES_FASE.length]);
   };
   /** @param {WorkPhase} fase */
   const abrirEditarFase = (fase) => {
-    setFaseModal({ modo: "editar", fase });
+    setFaseModal({ modo: "editar", fase }); setFaseErro("");
     setFaseNome(fase.nome);
     setFaseCor(fase.cor);
   };
 
   const salvarFase = async () => {
-    if (!faseNome.trim()) { showToast("Informe o nome da fase.", "error"); return; }
+    if (!faseNome.trim()) { setFaseErro("Informe o nome da fase."); return; }
     if (!faseModal) return;
     const { modo, fase } = faseModal;
     if (modo === "editar") {
@@ -429,7 +444,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
       return;
     }
     if (data.employees.some(e => e.obra === id || e.lastObra === id)) {
-      showToast("Esta obra tem histórico de funcionários e não pode ser excluída. Para tirá-la da operação, edite a obra e mude o Status para Concluída.", "error");
+      showToast("Esta obra tem histórico de funcionários e não pode ser excluída. Para tirá-la da operação, edite a obra e mude a Situação para Concluída.", "error");
       return;
     }
     const obra=(data.obras||[]).find(item=>item.id===id);
@@ -497,6 +512,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
   const termoBusca=search.toLocaleLowerCase("pt-BR");
   const list = obrasComando.filter(o => correspondeCategoria(o) && [o.name,o.cliente,o.address,o.engineer,o._fase?.nome].some(v=>String(v||"").toLocaleLowerCase("pt-BR").includes(termoBusca)));
   if(ordem)list.sort((a,b)=>ordem==="nome"?a.name.localeCompare(b.name,"pt-BR"):ordem==="valor"?Number(b.contractValue||0)-Number(a.contractValue||0):String(a.contractEnd||"9999").localeCompare(String(b.contractEnd||"9999")));
+  const visiveis=new Set(list.map(o=>o.id));
   const worksPage=useRecordPage('obras',list,JSON.stringify([categoria,search,ordem]));
 
   const buscaObras = (
@@ -540,7 +556,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
             {[["lista","Painel"],["quadro","Quadro por fase"]].map(([v,l])=><StandardButton variant="secondary" type="button" aria-pressed={vista===v} data-active={vista===v} key={v} onClick={()=>setVista(v)}>{l}</StandardButton>)}
           </div>
         </div>
-        {vista==="lista"&&<div style={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:"var(--arcd-space-2)"}}>{buscaObras}<div style={{flex:"0 1 14rem"}}><SelectControl aria-label="Ordenar obras" value={ordem} onChange={event=>setOrdem(event.target.value)}><option value="">Ordem de cadastro</option><option value="prazo">Prazo mais próximo</option><option value="valor">Maior contrato</option><option value="nome">Nome</option></SelectControl></div></div>}
+        <div style={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:"var(--arcd-space-2)"}}>{buscaObras}{vista==="lista"&&<div style={{flex:"0 1 14rem"}}><SelectControl aria-label="Ordenar obras" value={ordem} onChange={event=>setOrdem(event.target.value)}><option value="">Ordem de cadastro</option><option value="prazo">Prazo mais próximo</option><option value="valor">Maior contrato</option><option value="nome">Nome</option></SelectControl></div>}</div>
       </section>
 
       {undoMove&&<div className="works-undo" role="status"><div><strong>Obra movida</strong><span>“{undoMove.obraName}” mudou de fase e a alteração foi registrada.</span></div><Btn v="secondary" onClick={desfazerMovimento}>Desfazer</Btn></div>}
@@ -548,37 +564,16 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
       {/*  QUADRO (KANBAN)  */}
       {vista === "quadro" && (<>
 
-        {/* Conferência: a soma das colunas TEM que bater com o total de obras.
-            O contador dentro de cada coluna é só daquela coluna - sem este
-            resumo, não dá pra saber se alguma obra sumiu ou só está fora da
-            tela, numa coluna que exige rolar. */}
-        <div style={{
-          background:"var(--arcd-surface-muted)", border:"var(--arcd-border-width) solid var(--arcd-border-default)", borderRadius:"var(--arcd-radius-control)",
-          padding:"var(--arcd-space-2) var(--arcd-space-3)", display:"flex", justifyContent:"space-between",
-          alignItems:"center", gap:"var(--arcd-space-2)", flexWrap:"wrap",
-        }}>
-          <div>
-            <p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",
-                       fontFamily:"var(--arcd-font-sans)"}}>
-              {contar((data.obras||[]).length,"obra","obras")} no quadro
-            </p>
-            <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
-              {fases.filter(f => (porFase[f.id]||[]).length > 0)
-                    .map(f => `${(porFase[f.id]||[]).length} em ${f.nome}`)
-                    .join(" · ") || "nenhuma posicionada"}
-            </p>
-          </div>
-          {somaQuadro !== (data.obras||[]).length && (
-            <span style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-danger-text)",
-                          background:"color-mix(in srgb, var(--arcd-danger-text) 7%, transparent)",padding:"var(--arcd-space-1) var(--arcd-space-2)",borderRadius:"var(--arcd-radius-control)"}}>
-              ! {somaQuadro} exibidas de {(data.obras||[]).length}
-            </span>
-          )}
-        </div>
+        {/* Cada coluna mostra o próprio total; aqui fica a soma, que TEM que bater com a carteira. */}
+        <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>
+          {contar(obrasComando.length,"obra","obras")} no quadro{list.length<obrasComando.length&&` · ${contar(list.length,"visível","visíveis")} com este filtro`}
+          {somaQuadro!==obrasComando.length&&<strong style={{color:"var(--arcd-danger-text)"}}> · só {somaQuadro} aparecem nas colunas</strong>}
+        </p>
 
         <div style={{...KB.scroll, margin:"var(--arcd-space-0) calc(var(--arcd-space-3) * -1)", padding:"var(--arcd-space-0) var(--arcd-space-3) var(--arcd-space-2)"}}>
           {fases.map((fase, fi) => {
-            const obrasDaFase = porFase[fase.id] || [];
+            const todasDaFase = porFase[fase.id] || [];
+            const obrasDaFase = todasDaFase.filter(o => visiveis.has(o.id));
             const alvo = sobreFase === fase.id;
             return (
               <div key={fase.id}
@@ -607,25 +602,23 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
                       <Btn v="secondary" size="sm" iconOnly onClick={()=>moverFase(fase.id,+1)} disabled={fi===fases.length-1} title="Mover coluna p/ direita" ariaLabel="Mover coluna para a direita">
                         <Ic n="chevR" s={11}/>
                       </Btn>
-                      <Btn v="secondary" size="sm" iconOnly onClick={()=>abrirEditarFase(fase)} title="Renomear / cor" ariaLabel="Renomear fase">
-                        <Ic n="edit" s={11}/>
-                      </Btn>
-                      <Btn v="secondary" size="sm" iconOnly onClick={()=>excluirFase(fase)} title="Excluir fase" ariaLabel="Excluir fase">
-                        <Ic n="x" s={11}/>
-                      </Btn>
+                      <RecordMore label="Mais ações da fase">
+                        <Btn v="secondary" size="sm" onClick={()=>abrirEditarFase(fase)}><Ic n="edit" s={12}/> Editar fase</Btn>
+                        <Btn v="destructive" size="sm" onClick={()=>excluirFase(fase)}><Ic n="trash" s={12}/> Excluir fase</Btn>
+                      </RecordMore>
                     </div>}
                   </div>
                   <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
-                    {obrasDaFase.length} obra{obrasDaFase.length===1?"":"s"}
+                    {contar(obrasDaFase.length,"obra","obras")}{obrasDaFase.length<todasDaFase.length&&` de ${todasDaFase.length}`}
                   </p>
                 </div>
 
                 {/* Cards */}
-                <div style={KB.colBody}>
+                <div style={{...KB.colBody,minHeight:"18rem"}}>{/* altura para os menus não serem cortados em coluna curta */}
                   {obrasDaFase.map(o => {
                     const st    = statusMap[o.status] || statusMap.active;
+                    const prazo = prazoObra(o);
                     const count = data.employees.filter(e => e.active!==false && e.obra===o.id).length;
-                    const menu  = menuCard === o.id;
                     return (
                       <div key={o.id}
                         draggable={ehAdmin}
@@ -637,13 +630,14 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
                           opacity: arrastando===o.id ? .4 : 1,
                           position:"relative",
                         }}>
-                        <div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-1)",alignItems:"flex-start"}}>
-                          <p style={{
-                            flex:1, minWidth:0,
-                            fontFamily:"var(--arcd-font-sans)",
-                            fontSize:"var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)", color:"var(--arcd-text-primary)", lineHeight:"var(--arcd-line-height-normal)",
-                          }}>{o.name}</p>
-                          {ehAdmin&&<Btn v="secondary" size="sm" iconOnly onClick={()=>setMenuCard(menu ? null : o.id)} title="Mover ou editar obra" ariaLabel="Mover ou editar obra" style={{flexShrink:0}}>⋮</Btn>}
+                        <div style={{display:"flex",justifyContent:"space-between",gap:"var(--arcd-space-1)"}}>
+                          <strong style={{flex:1,fontSize:"var(--arcd-type-body)"}}><RecordAction onClick={()=>onAbrirObra?.(o.id)} title="Abrir obra">{o.name}</RecordAction></strong>
+                          {ehAdmin&&<RecordMore label="Mover ou editar obra">
+                            <small>Mover para</small>
+                            {/* Caminho do celular, onde arrastar não existe. */}
+                            {fases.filter(f=>f.id!==fase.id).map(f=><Btn v="secondary" size="sm" key={f.id} onClick={()=>moverObra(o.id,f.id)}>{f.nome}</Btn>)}
+                            <Btn v="secondary" size="sm" onClick={()=>abrirEditorObra(o)}><Ic n="edit" s={12}/> Editar obra</Btn>
+                          </RecordMore>}
                         </div>
 
                         {o.cliente && (
@@ -672,57 +666,18 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
                           </p>
                         )}
 
-                        {/* Datas: inicio e finalizacao prevista, com prazo restante */}
-                        {(o.contractStart || o.contractEnd) && (() => {
-                          const prz = prazoObra(o);
-                          return (
-                            <div style={{marginTop:"var(--arcd-space-1)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-half)"}}>
-                              <div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-1)",fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>
-                                <Ic n="calendar" s={11} color={C.muted}/>
-                                <span>
-                                  {o.contractStart ? fmtDate(o.contractStart) : "?"}
-                                  {" a "}
-                                  {o.contractEnd ? fmtDate(o.contractEnd) : "?"}
-                                </span>
-                              </div>
-                              {prz && (
-                                <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:prz.cor}}>{prz.rotulo}</span>
-                              )}
-                            </div>
-                          );
-                        })()}
+                        {(o.contractStart||o.contractEnd)&&<p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>
+                          {o.contractStart?fmtDate(o.contractStart):"?"} a {o.contractEnd?fmtDate(o.contractEnd):"?"}
+                          {prazo&&<><br/><strong style={{color:prazo.cor}}>{prazo.rotulo}</strong></>}
+                        </p>}
 
-                        {/* Menu "Mover para" - é o caminho que funciona no celular,
-                            onde arrastar (HTML5 drag) simplesmente não existe. */}
-                        {menu && (
-                          <div style={{
-                            position:"absolute", top:28, right:8, zIndex:20,
-                            background:"var(--arcd-surface-page)", border:"1.5px solid var(--arcd-border-default)",
-                            borderRadius:"var(--arcd-radius-control)", boxShadow:`0 6px 20px ${C.shadow}`,
-                            minWidth:180, padding:"var(--arcd-space-1)",
-                          }}>
-                            <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-secondary)",textTransform:"uppercase",
-                                       letterSpacing:"var(--arcd-letter-spacing-body)",padding:"var(--arcd-space-1) var(--arcd-space-2)"}}>Mover para</p>
-                            {fases.filter(f=>f.id!==fase.id).map(f=>(
-                              <StandardButton variant="secondary" key={f.id} onClick={()=>moverObra(o.id, f.id)} className="w-full justify-start text-left">
-                                <span style={{width:7,height:7,borderRadius:"var(--arcd-radius-control)",background:f.cor,flexShrink:0}}/>
-                                {f.nome}
-                              </StandardButton>
-                            ))}
-                            <div style={{height:1,background:"var(--arcd-border-default)",margin:"var(--arcd-space-1) var(--arcd-space-0)"}}/>
-                            {ehAdmin&&<StandardButton variant="secondary" onClick={()=>{abrirEditorObra(o);setMenuCard(null);}}
-                              className="w-full justify-start text-left">
-                               Editar obra
-                            </StandardButton>}
-                          </div>
-                        )}
                       </div>
                     );
                   })}
 
                   {obrasDaFase.length === 0 && (
                     <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",textAlign:"center",padding:"var(--arcd-space-3) var(--arcd-space-1)"}}>
-                      Mova uma obra para esta fase
+                      {todasDaFase.length?"Nenhuma obra desta fase com este filtro":"Nenhuma obra nesta fase"}
                     </p>
                   )}
                 </div>
@@ -762,7 +717,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
             <div className="works-card-body" style={{padding:"var(--arcd-space-3)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)",flex:1}}>
               <div className="works-card-identity" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"var(--arcd-space-2)"}}>
                 <div style={{minWidth:0}}><p style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",color:"var(--arcd-text-secondary)"}}>Cliente</p><p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:o.cliente?"var(--arcd-text-primary)":"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{o.cliente||"Não vinculado"}</p></div>
-                <div title={o.engineer||"Sem responsável"} style={{width:34,height:34,flexShrink:0,borderRadius:"var(--arcd-radius-pill)",display:"grid",placeItems:"center",background:o.engineer?"var(--arcd-text-primary)":"var(--arcd-surface-muted)",border:`var(--arcd-border-width) solid ${o.engineer?"var(--arcd-text-primary)":"var(--arcd-border-default)"}`,color:o.engineer?"var(--arcd-text-inverse)":"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)"}}>{(o.engineer||"?").split(" ").slice(0,2).map(n=>n[0]).join("")}</div>
+                <div style={{minWidth:0,textAlign:"right"}}><p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)"}}>Responsável</p><p className="brk" style={{fontSize:"var(--arcd-type-label)",marginTop:"var(--arcd-space-half)"}}>{o.engineer||"Não definido"}</p></div>
               </div>
 
               <div className="works-card-metrics" style={{display:"grid",gridTemplateColumns:"minmax(0,1.6fr) repeat(2,minmax(0,1fr))",gap:"var(--arcd-space-1)"}}>
@@ -776,9 +731,8 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
 
               {risco&&<div className="works-alerts"><StandardButton variant="secondary" type="button" style={{justifyContent:"flex-start"}} aria-expanded={expandedAlerts.has(o.id)} onClick={()=>setExpandedAlerts(current=>{const next=new Set(current);next.has(o.id)?next.delete(o.id):next.add(o.id);return next;})}><Ic n="alert" s={14}/><span><strong>{contar(o._alertas.length,"pendência","pendências")}</strong><small>{expandedAlerts.has(o.id)?"Ocultar ações":"Ver como corrigir"}</small></span><Ic n="chevron" s={12}/></StandardButton>{expandedAlerts.has(o.id)&&<div className="works-alerts__list">{o._alertas.map(alert=>{const action=projectAlertAction(alert);return <div key={alert}><span>{alert}</span><StandardButton variant="secondary" type="button" onClick={()=>ehAdmin?abrirEditorObra(o):onAbrirObra?.(o.id)}>{ehAdmin?action.label:"Abrir obra"}</StandardButton></div>;})}</div>}</div>}
 
-              <div className="works-card-deadline" style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"var(--arcd-space-2)",minHeight:18}}>
+              <div className="works-card-deadline">
                 <span style={{fontSize:"var(--arcd-type-caption)",fontWeight:"var(--arcd-font-weight-semibold)",color:prazo?.cor||"var(--arcd-text-secondary)"}}>{prazo?.rotulo||"Prazo não definido"}</span>
-                <span style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",whiteSpace:"nowrap"}}>Eng. {o.engineer?.split(" ")[0]||"não definido"}</span>
               </div>
 
               <div className="works-card-open" style={{display:"grid",gridTemplateColumns:ehAdmin&&o.oneDriveUrl?"1fr auto":"1fr",gap:"var(--arcd-space-1)",marginTop:"auto"}}>
@@ -792,7 +746,9 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
             </div>
           </article>;
         })}
-        {!list.length&&<div style={{gridColumn:"1/-1",textAlign:"center",padding:"var(--arcd-space-10)",background:"var(--arcd-surface-card)",border:"var(--arcd-border-width) dashed var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)"}}><div style={{width:46,height:46,borderRadius:"var(--arcd-radius-pill)",display:"grid",placeItems:"center",margin:"var(--arcd-space-0) auto",background:"var(--arcd-surface-muted)",color:"var(--arcd-text-secondary)"}}><Ic n="building" s={22}/></div><p style={{fontSize:"var(--arcd-type-body)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-text-primary)",marginTop:"var(--arcd-space-2)"}}>Nenhuma obra nesta categoria</p><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>Altere o filtro ou a busca para ampliar os resultados.</p></div>}
+        {!list.length&&(obrasComando.length
+          ?<EmptyState span title="Nenhuma obra com este filtro" description="Limpe a busca e a situação para ver toda a carteira." action={<Btn v="secondary" onClick={()=>{setSearch("");setCategoria("todas");}}>Limpar filtros</Btn>}/>
+          :<EmptyState span title="Nenhuma obra cadastrada" description={ehAdmin?"Use Nova obra para cadastrar a primeira.":"Peça ao administrador para cadastrar a obra ou liberar seu acesso."}/>)}
       </div>
       </>}
 
@@ -801,7 +757,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
         <Modal title={faseModal.modo==="editar" ? "Editar fase" : "Nova fase"}
                onClose={()=>{setFaseModal(null);setFaseNome("");}}>
           <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-3)"}}>
-            <Inp label="Nome da fase *" value={faseNome} onChange={setFaseNome}
+            <Inp label="Nome da fase *" value={faseNome} onChange={nome=>{setFaseNome(nome);setFaseErro("");}} error={faseErro}
               placeholder="Ex.: Análise da Prefeitura"/>
 
             <div>
@@ -810,16 +766,6 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
                 {CORES_FASE.map((c,i)=>(
                   <ColorSwatch key={c} color={c} label={NOMES_COR[i]} selected={faseCor===c} onClick={()=>setFaseCor(c)}/>
                 ))}
-              </div>
-            </div>
-
-            {/* Prévia da coluna */}
-            <div style={{background:"var(--arcd-surface-muted)",border:"1.5px solid var(--arcd-border-default)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
-              <div style={{display:"flex",alignItems:"center",gap:"var(--arcd-space-1)"}}>
-                <span style={{width:9,height:9,borderRadius:"var(--arcd-radius-control)",background:faseCor}}/>
-                <p style={{fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)",color:"var(--arcd-text-primary)"}}>
-                  {faseNome || "Nome da fase"}
-                </p>
               </div>
             </div>
 
@@ -856,16 +802,13 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
             </div>}
             <Sel label="Fase (quadro)" value={form.faseId || (fases[0]?.id||"")} onChange={setField("faseId")}
               options={fases.map(f=>({v:f.id,l:f.nome}))}/>
-            <Sel label="Status" value={form.status} onChange={setField("status")} options={[
+            <Sel label="Situação" value={form.status} onChange={setField("status")} options={[
               { v: "active", l: "Ativa" },
               { v: "paused", l: "Pausada" },
               { v: "done", l: "Concluída" },
             ]} />
             {ehAdmin&&<>
-            <div style={{ gridColumn:"1/-1", height:1, background:"linear-gradient(90deg,transparent,var(--arcd-border-default),transparent)", margin:"var(--arcd-space-1) var(--arcd-space-0)" }}/>
-            <div style={{ gridColumn:"1/-1" }}>
-              <p style={{ fontSize:"var(--arcd-type-label)", fontWeight:"var(--arcd-font-weight-semibold)", color:"var(--arcd-action-primary)", textTransform:"uppercase", letterSpacing:"var(--arcd-letter-spacing-body)", marginBottom:"var(--arcd-space-2)" }}>Contrato financeiro</p>
-            </div>
+            {secao("Contrato financeiro")}
             <Sel label="Modalidade do contrato *" value={form.contractType} onChange={setField("contractType")} options={CONTRACT_TYPES}/>
             <Inp label="Valor total do contrato (R$)" type="number" min="0" value={form.contractValue} onChange={setField("contractValue")} placeholder="0,00" error={projectErrors.contractValue}/>
             {(form.contractType === "fixed_labor_admin" || form.contractType === "admin_only") && (
@@ -899,8 +842,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
             {(form.contractType === "fixed_labor" || form.contractType === "fixed_labor_admin") && (
               <Inp label="Valor parcela MO fixo (R$)" type="number" min="0" value={form.parcelaMensal} onChange={setField("parcelaMensal")} placeholder="Ex.: 15.000"/>
             )}
-            <div style={{gridColumn:"1/-1",height:1,background:"var(--arcd-border-default)",margin:"var(--arcd-space-1) var(--arcd-space-0)"}}/>
-            <p style={{gridColumn:"1/-1",fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)"}}>Cronograma de cobrança</p>
+            {secao("Cronograma de cobrança")}
             <Sel label="Frequência de cobrança *" value={form.billingFrequency} onChange={setField("billingFrequency")} options={FREQ_OPTS}/>
             <Inp label="Total de parcelas" type="number" min="1" value={form.totalParcelas} onChange={setField("totalParcelas")} placeholder={form.billingFrequency==="quinzenal"?"Ex.: 24":"Ex.: 12"} error={projectErrors.totalParcelas}/>
 
@@ -914,7 +856,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
             ) : (
               <Sel label="Dia de vencimento *" value={String(form.diaVenc1||DIA_VENC_1_PADRAO)} onChange={setField("diaVenc1")} options={DIA_OPTS} error={projectErrors.diaVenc1}/>
             )}
-            <div style={{gridColumn:"1/-1",background:"color-mix(in srgb, var(--arcd-action-primary) 7%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 27%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
+            <div style={CAIXA_NEUTRA}>
               <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-muted)",lineHeight:"var(--arcd-line-height-normal)"}}>
                 {form.billingFrequency === "quinzenal"
                   ? <>Cada mês gera 2 parcelas: uma no dia <b>{form.diaVenc1||DIA_VENC_1_PADRAO}</b> e outra no dia <b>{form.diaVenc2||DIA_VENC_2_PADRAO}</b>. Padrão do contrato: 15 e 30.</>
@@ -922,8 +864,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
                 {" "}Em meses mais curtos, o dia 29/30/31 cai no último dia do mês (fev → 28).
               </p>
             </div>
-            <div style={{gridColumn:"1/-1",height:1,background:"var(--arcd-border-default)",margin:"var(--arcd-space-1) var(--arcd-space-0)"}}/>
-            <p style={{gridColumn:"1/-1",fontSize:"var(--arcd-type-label)",fontWeight:"var(--arcd-font-weight-semibold)",color:"var(--arcd-action-primary)",textTransform:"uppercase",letterSpacing:"var(--arcd-letter-spacing-body)"}}>Período e entrada</p>
+            {secao("Período e entrada")}
             <Inp label="Início do contrato *" type="date" value={form.contractStart} onChange={setField("contractStart")} error={projectErrors.contractStart}/>
             <Inp label="Fim previsto" type="date" value={form.contractEnd} onChange={setField("contractEnd")} error={projectErrors.contractEnd}/>
             {form.contractType !== "admin_only" && (<>
@@ -931,15 +872,14 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
               <Inp label="Data da entrada" type="date" value={form.entradaDate} onChange={setField("entradaDate")} error={projectErrors.entradaDate}/>
             </>)}
             {form.contractValue && form.totalParcelas && Number(form.totalParcelas)>0 && form.contractType !== "admin_only" && !form.parcelaMensal && (
-              <div style={{gridColumn:"1/-1",background:"color-mix(in srgb, var(--arcd-action-primary) 7%, transparent)",border:"var(--arcd-border-width) solid color-mix(in srgb, var(--arcd-action-primary) 27%, transparent)",borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-2) var(--arcd-space-3)"}}>
+              <div style={CAIXA_NEUTRA}>
                 <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Parcela MO sugerida: <strong style={{color:"var(--arcd-action-primary)"}}>{(((Number(form.contractValue)-Number(form.entrada||0))/Number(form.totalParcelas))).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</strong></p>
                 <Btn v="primary" size="sm" style={{marginTop:"var(--arcd-space-1)"}} onClick={()=>setField("parcelaMensal")(String(Math.round((Number(form.contractValue)-Number(form.entrada||0))/Number(form.totalParcelas))))}>
                   Usar este valor →
                 </Btn>
               </div>
             )}
-            {/* Caixa de obra */}
-            <div style={{gridColumn:"1/-1",height:1,background:"var(--arcd-border-default)",margin:"var(--arcd-space-1) var(--arcd-space-0)"}}/>
+            {secao("Caixa da obra")}
             <label className="works-check works-check--wide" data-checked={form.hasCaixa} style={{gridColumn:"1/-1"}}>
               <ChoiceControl type="checkbox" checked={form.hasCaixa} onChange={e=>setField("hasCaixa")(e.target.checked)}/>
               <div>

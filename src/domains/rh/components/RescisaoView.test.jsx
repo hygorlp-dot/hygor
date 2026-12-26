@@ -59,7 +59,7 @@ it('lista tudo o que falta e cada item leva ao campo',async()=>{
 
 it('CPF errado avisa no campo sem impedir, e salvar só grava depois de confirmar nome, data e líquido',async()=>{
   const dispatchCommand=vi.fn(async()=>({ok:true})),confirm=vi.spyOn(window,'confirm').mockReturnValue(false);
-  await montar({dispatchCommand});await escolherAna();await escrever(campo('Dias trabalhados no mês'),'10');
+  await montar({dispatchCommand});await escolherAna();await escrever(campo('Motivo da rescisão'),'sem_justa_causa');await escrever(campo('Dias trabalhados no mês'),'10');
   await escrever(campo('CPF'),'11111111111');
   expect(container.textContent).toContain('CPF incompleto ou com dígito errado');
   await act(async()=>botao('Salvar no histórico').click());
@@ -79,4 +79,47 @@ it('o histórico fica numa aba com busca, conserva o rascunho e marca só a canc
   expect(container.textContent).toContain('Carla Dias');expect(container.textContent).not.toContain('Bruno Lima');
   await act(async()=>aba('Cálculo').click());
   expect(campo('Nome completo').value).toBe('Rascunho');
+});
+
+it('sem motivo escolhido não salva, e o aviso prévio só libera quando se aplica',async()=>{
+  const dispatchCommand=vi.fn();await montar({dispatchCommand});await escolherAna();
+  expect(campo('Motivo da rescisão').value).toBe('');
+  expect(campo('Aviso prévio').disabled).toBe(true);
+  await act(async()=>botao('Escolha o motivo da rescisão.').click());
+  expect(document.activeElement).toBe(campo('Motivo da rescisão'));
+  await act(async()=>botao('Salvar no histórico').click());
+  expect(dispatchCommand).not.toHaveBeenCalled();
+  await escrever(campo('Motivo da rescisão'),'sem_justa_causa');
+  expect(campo('Aviso prévio').disabled).toBe(false);
+  await escrever(campo('Motivo da rescisão'),'pedido_demissao');
+  expect(campo('Aviso prévio').disabled).toBe(true);
+  expect(container.textContent).toContain('Não se aplica a este motivo.');
+});
+
+it('o motivo herdado de um funcionário não passa para o seguinte',async()=>{
+  const base=data();base.employees[0].terminationType='justa_causa';
+  base.employees.push({...base.employees[0],id:'e2',name:'Bia Reis',terminationType:''});
+  await montar({data:base});await escolherAna();
+  expect(campo('Motivo da rescisão').value).toBe('justa_causa');
+  await escrever([...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='e2')),'e2');
+  expect(campo('Motivo da rescisão').value).toBe('');
+});
+
+it('avisa quando os descontos passam dos vencimentos',async()=>{
+  await montar();await escolherAna();await escrever(campo('Motivo da rescisão'),'pedido_demissao');
+  await escrever(campo('Dias trabalhados no mês'),'10');
+  expect(container.textContent).not.toContain('Os descontos passam dos vencimentos');
+  await escrever(campo('Outros descontos'),'999999');
+  expect(container.querySelector('[role="alert"]').textContent).toContain('Os descontos passam dos vencimentos');
+});
+
+it('depois de salvar abre o histórico com o foco no registro novo',async()=>{
+  vi.spyOn(window,'confirm').mockReturnValue(true);
+  const base=data(),showToast=vi.fn(),dispatchCommand=vi.fn(async criar=>{base.rescisoes.push({...criar().payload.rescission,totalLiquido:1});return {ok:true};});
+  await montar({data:base,dispatchCommand,showToast});await escolherAna();
+  await escrever(campo('Motivo da rescisão'),'pedido_demissao');await escrever(campo('Dias trabalhados no mês'),'10');
+  await act(async()=>botao('Salvar no histórico').click());
+  expect(showToast).toHaveBeenCalledWith('Rescisão de Ana Souza salva no histórico.');
+  expect(botao('Gerar PDF')).toBeTruthy();
+  expect(document.activeElement.textContent).toContain('Ana Souza');
 });

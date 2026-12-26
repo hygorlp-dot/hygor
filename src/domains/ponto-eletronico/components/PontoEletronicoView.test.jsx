@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chamarPontoEletronico } from "../../../api";
 import { usePontoEletronico } from "../usePontoEletronico.js";
+import { WorkflowContext } from "../../../features/workflow/WorkflowNavigation.jsx";
 import PontoEletronicoView from "./PontoEletronicoView.jsx";
 
 vi.mock("../../../api", () => ({ chamarPontoEletronico: vi.fn() }));
@@ -119,7 +120,7 @@ describe("consulta de batidas", () => {
     await clicar(botao("Tentar de novo"));
     expect(snapshot.refresh).toHaveBeenCalledOnce();
     // As configurações continuam acessíveis, com a situação de cada cadastro.
-    await clicar(container.querySelector("#pe-tab-configuracoes"));
+    await clicar(botao("Configurações"));
     expect(container.querySelector("#pe-panel-configuracoes").hidden).toBe(false);
     expect(container.querySelector("#pe-panel-configuracoes").textContent).toContain("Aparelhos da obra");
     expect(container.textContent).toContain("Não foi possível consultar o ponto eletrônico");
@@ -129,7 +130,7 @@ describe("consulta de batidas", () => {
     renderizar();
     Element.prototype.scrollIntoView ||= () => {};
     await clicar(botao("Ver aparelhos"));
-    expect(container.querySelector("#pe-tab-configuracoes").getAttribute("aria-selected")).toBe("true");
+    expect(botao("Configurações").getAttribute("aria-current")).toBe("page");
     expect(container.querySelector("#pe-aparelhos").open).toBe(true);
   });
 
@@ -144,7 +145,7 @@ describe("consulta de batidas", () => {
 
   it("filtra por pessoa e situação sem alterar as batidas; expõe nomes e legenda úteis", async () => {
     renderizar();
-    expect(container.querySelector("h1").textContent).toBe("Ponto eletrônico");
+    expect(container.querySelector("h1").textContent).toBe("Ponto eletrônico (app)");
     expect(container.querySelector(".punch-conference__table table caption").textContent).toContain("Obra Norte");
     expect(container.querySelectorAll('.punch-conference__table table th[scope="col"]')).toHaveLength(3);
     expect(container.querySelectorAll('.punch-conference__table table th[scope="row"]')).toHaveLength(3);
@@ -165,26 +166,33 @@ describe("consulta de batidas", () => {
     expect(chamarPontoEletronico).not.toHaveBeenCalled();
   });
 
-  it("navega entre abas por teclado e conserva contexto da obra", () => {
+  it("troca de área conserva a obra e mostra só o painel escolhido", async () => {
     renderizar();
-    const batidas = container.querySelector("#pe-tab-batidas");
-    act(() => batidas.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
-    expect(container.querySelector("#pe-tab-banco").getAttribute("aria-selected")).toBe("true");
-    expect(document.activeElement).toBe(container.querySelector("#pe-tab-banco"));
-    expect(container.querySelector("#pe-panel-banco").hidden).toBe(false);
-    expect(container.querySelector("#pe-panel-batidas").hidden).toBe(true);
+    const visiveis = () => ["batidas", "banco", "relatorios", "configuracoes"].filter(id => !container.querySelector(`#pe-panel-${id}`).hidden);
+    expect(visiveis()).toEqual(["batidas"]);
+    await clicar(botao("Banco de horas"));
+    expect(botao("Banco de horas").getAttribute("aria-current")).toBe("page");
+    expect(visiveis()).toEqual(["banco"]);
     expect(container.textContent).toContain("Consulta do banco de horas: obra-a");
     expect(controle("Dia")).toBeUndefined();
-    act(() => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true })));
-    expect(container.querySelector("#pe-tab-configuracoes").getAttribute("aria-selected")).toBe("true");
-    expect(document.activeElement).toBe(container.querySelector("#pe-tab-configuracoes"));
-    expect(container.querySelector("#pe-panel-configuracoes").hidden).toBe(false);
-    expect(container.querySelector("#pe-panel-batidas").hidden).toBe(true);
-    act(() => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })));
-    expect(container.querySelector("#pe-panel-relatorios").hidden).toBe(false);
-    act(() => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true })));
-    expect(container.querySelector("#pe-tab-batidas").getAttribute("aria-selected")).toBe("true");
+    await clicar(botao("Relatórios por obra"));
+    expect(visiveis()).toEqual(["relatorios"]);
+    await clicar(botao("Batidas"));
+    expect(visiveis()).toEqual(["batidas"]);
     expect(controle("Dia")).toBeTruthy();
+  });
+
+  it("ao sair e voltar, a área e o dia escolhidos continuam", async () => {
+    const views = new Map();
+    const tela = () => act(() => root.render(<WorkflowContext.Provider value={{ views }}><PontoEletronicoView data={DATA} currentUser={{ id: "operador", role: "admin" }} showToast={toast} /></WorkflowContext.Provider>));
+    tela();
+    preencher(controle("Dia"), "2026-01-05");
+    await clicar(botao("Configurações"));
+    act(() => root.render(null));
+    tela();
+    expect(botao("Configurações").getAttribute("aria-current")).toBe("page");
+    await clicar(botao("Batidas"));
+    expect(controle("Dia").value).toBe("2026-01-05");
   });
 
   it("ignora a foto de um registro anterior quando outro detalhe foi aberto", async () => {
@@ -242,6 +250,17 @@ describe("configurações com confirmação explícita", () => {
     expect(botao("Salvando…").disabled).toBe(true);
     await act(async () => { resposta.resolve({ ok: true }); });
     expect(snapshot.refreshGlobais).toHaveBeenCalledOnce();
+  });
+
+  it("o fuso é escolhido numa lista e o salvamento manda o código", async () => {
+    renderizar();
+    await clicar(botao("Configurações"));
+    await clicar(botao("Novo estabelecimento"));
+    preencher(controle("Nome do estabelecimento"), "Filial Manaus");
+    expect(controle("Fuso horário").selectedOptions[0].textContent).toBe("Recife (UTC−3)");
+    preencher(controle("Fuso horário"), "America/Manaus");
+    await clicar(botao("Salvar estabelecimento"));
+    expect(chamarPontoEletronico).toHaveBeenCalledWith("ponto-estabelecimento-salvar", { estabelecimento: expect.objectContaining({ nome: "Filial Manaus", timezone: "America/Manaus" }) });
   });
 
   it("preserva a escolha fiscal ainda não salva quando a consulta é atualizada", () => {

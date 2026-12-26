@@ -127,17 +127,11 @@ input:focus,select:focus,textarea:focus{
   border-radius:var(--arcd-radius-control);
 }
 /* Linha de acento ouro */
-.brand-slice{position:relative;overflow:hidden}
-.brand-slice:after{content:"";position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--arcd-gold-400)}
 /* Animações */
 @keyframes fadeIn   {from{opacity:0;transform:translateY(6px)}  to{opacity:1;transform:none}}
-@keyframes fadeInUp {from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:none}}
 @keyframes spin     {to{transform:rotate(360deg)}}
-@keyframes slideIn  {from{opacity:0;transform:translateX(-6px)} to{opacity:1;transform:none}}
 @keyframes arcdTvPhotoIn{0%{opacity:0;transform:scale(1.045)}12%{opacity:.82}100%{opacity:.86;transform:scale(1)}}
 .anim   {animation:fadeIn    .2s ease}
-.animUp {animation:fadeInUp  .3s ease}
-.animSl {animation:slideIn   .16s ease}
 .arcd-tv-photo{animation:arcdTvPhotoIn 7.8s ease-out both;will-change:opacity,transform}
 .arcd-tv:fullscreen{width:100vw;height:100vh;border-radius:0!important}
 .no-scroll{overflow:hidden}
@@ -178,11 +172,6 @@ input:focus,select:focus,textarea:focus{
 .nav-grp-hd[data-open="true"] .nav-chev{ transform:rotate(90deg); opacity:1; }
 
 /* Quantas abas há num grupo fechado - para não esconder o que existe */
-.nav-count{
-  margin-left:auto; flex-shrink:0;
-  font-size:var(--arcd-type-caption); font-weight:600; letter-spacing:0;
-  color:var(--arcd-text-secondary); opacity:.6;
-}
 
 /* Corpo do grupo: o trilho vive aqui */
 .nav-body{
@@ -267,66 +256,6 @@ input:focus,select:focus,textarea:focus{
   .nav-body{ animation:none }
 }
 
-/* ==============================================================
-   ACORDEAO DO PAINEL DA OBRA
-   Cada secao abre e fecha, como no app que o Hygor ja usa. No
-   celular isso importa: uma tela cheia de blocos fixos obriga a
-   rolar muito; o acordeao deixa aberto so o que interessa agora.
-   ============================================================== */
-.acc-sec{
-  background:var(--arcd-surface-card);
-  border:var(--arcd-border-width) solid var(--arcd-border-default);
-  border-radius:var(--arcd-box-radius);
-  overflow:hidden;
-  margin-bottom:var(--arcd-space-2);
-}
-.acc-hd{
-  width:100%; display:flex; align-items:center; gap:var(--arcd-space-2);
-  padding:var(--arcd-space-3) var(--arcd-space-4);
-  background:transparent; border:0; cursor:pointer; text-align:left;
-  font-family:var(--type-display);
-  transition:background .14s ease;
-}
-.acc-hd:hover{ background:var(--arcd-surface-card); }
-.acc-hd:focus-visible{ outline:2px solid var(--arcd-gold-400); outline-offset:-2px; }
-.acc-ic{ flex-shrink:0; --ic-color:var(--acc-color); }
-.acc-title{
-  flex:1; min-width:0;
-  font-size:var(--arcd-type-label); font-weight:600; color:var(--arcd-text-primary);
-}
-.acc-badge{
-  flex-shrink:0; min-width:20px; height:20px; padding:0 var(--arcd-space-1);
-  display:flex; align-items:center; justify-content:center;
-  border-radius:var(--arcd-radius-control); font-size:var(--arcd-type-caption); font-weight:600;
-  background:var(--acc-color); color:var(--arcd-text-inverse);
-}
-.acc-chev{
-  flex-shrink:0; font-size:var(--arcd-type-caption); color:var(--arcd-text-secondary);
-  transition:transform .18s ease;
-}
-.acc-hd[data-open="true"] .acc-chev{ transform:rotate(180deg); }
-.acc-body{
-  padding:0 var(--arcd-space-4) var(--arcd-space-3);
-  animation:accOpen .18s ease;
-}
-@keyframes accOpen{
-  from{ opacity:0; transform:translateY(-4px) }
-  to  { opacity:1; transform:none }
-}
-.acc-link{
-  width:100%; margin-top:var(--arcd-space-3); padding:var(--arcd-space-2);
-  background:transparent; border:var(--arcd-border-width) solid var(--arcd-border-default);
-  border-radius:var(--arcd-box-radius); cursor:pointer;
-  color:var(--arcd-gold-400); font-size:var(--arcd-type-caption); font-weight:600;
-  font-family:var(--type-display);
-  transition:background .14s ease, border-color .14s ease;
-}
-.acc-link:hover{ background:color-mix(in srgb, var(--arcd-gold-400) 6%, transparent); border-color:var(--arcd-gold-400); }
-
-@media (prefers-reduced-motion: reduce){
-  .acc-hd, .acc-chev{ transition:none }
-  .acc-body{ animation:none }
-}
 /* Scrollbar */
 ::-webkit-scrollbar{width:4px;height:4px}
 ::-webkit-scrollbar-track{background:var(--arcd-surface-card)}
@@ -343,7 +272,7 @@ div::-webkit-scrollbar{height:0;width:0}
    legenda caiam um sob o outro, sem espaçamento nem quebra responsiva). */
 .ponto-legend-chip{display:inline-flex;align-items:center;gap:var(--arcd-space-1)}
 .ponto-legend-chip>[aria-hidden="true"]{width:8px;height:8px;border-radius:var(--arcd-radius-pill);display:block;flex-shrink:0;background:var(--record-cell-status,var(--arcd-text-muted))}
-.ponto-legend-help{margin-left:auto;font-style:italic}
+.ponto-legend-help{margin-left:auto}
 @media(max-width:767px){
     .ponto-legend-help{margin-left:0;width:100%}
 }

@@ -24,7 +24,7 @@ for(const mode of ["conciliacao","compras"])test(`piloto de ${mode} confere sem 
  }
  else {
   const trigger=page.getByRole("button",{name:"Abrir piloto de conferência",exact:true});
-  await page.locator('summary').filter({hasText:'Consultas e automação'}).click();
+  await page.locator('summary').filter({hasText:'Mais opções'}).click();
   const pause=page.getByRole('button',{name:'Pausar automação',exact:true});
   if(await pause.isVisible())await pause.click();
   await trigger.click();

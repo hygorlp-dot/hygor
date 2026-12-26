@@ -1,8 +1,8 @@
 export const LIC_SIMPLIFICADA_PRE = [
-  { id:"tipo",      texto:"Residência unifamiliar (qualquer área), OU comércio/serviço até 750 m², OU institucional até 750 m²" },
+  { id:"tipo",      texto:"Residência unifamiliar (qualquer área), ou comércio/serviço até 750 m², ou institucional até 750 m²" },
   { id:"poluidor",  texto:"Atividade de baixo potencial poluidor (isenta de licença ambiental)" },
   { id:"bombeiro",  texto:"Isento de projeto do Corpo de Bombeiros, ou com projeto aprovado pelo órgão" },
-  { id:"comar",     texto:"Isento de consulta ao COMAR, ou com anuência do órgão" },
+  { id:"comar",     texto:"Isento de consulta ao Comando Aéreo Regional (COMAR), ou com anuência do órgão" },
   { id:"tombado",   texto:"Imóvel não tombado nem em processo de tombamento" },
   { id:"iep",       texto:"Imóvel fora da lista de imóvel especial de preservação (IEP)" },
 ];

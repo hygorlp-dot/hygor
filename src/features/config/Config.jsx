@@ -66,7 +66,8 @@ export function Config({ data, showToast, currentUser, dispatchAttendanceCommand
     window.addEventListener("beforeunload", avisar);
     return () => { liberar(); window.removeEventListener("beforeunload", avisar); };
   }, [naoSalvo]);
-  const avisoNaoSalvo = naoSalvo && <p role="status" className="arcd-body-muted">Há alterações não salvas. Salve antes de trocar de tela.</p>;
+  const descartar = () => { setForm(salvo); setAliquotas(aliquotasDoFormulario(salvo)); setAliquotasEditadas(new Set()); };
+  const avisoNaoSalvo = naoSalvo && <div className="flex flex-wrap items-center gap-2"><p role="status" className="arcd-body-muted">Há alterações não salvas. Salve antes de trocar de tela.</p><Btn v="quiet" size="sm" disabled={Boolean(ocupado)} onClick={descartar}>Descartar alterações</Btn></div>;
   // Uma decisão ou gravação por vez; queda de rede vira aviso, não silêncio.
   const executar = async (id, acao) => {
     if (ocupado) return;
@@ -248,7 +249,7 @@ export function Config({ data, showToast, currentUser, dispatchAttendanceCommand
       {secao === "feriados" && <FormSection title="Feriados considerados" description="Nacionais, de Pernambuco e de Caruaru, mais os incluídos pela empresa.">
         <Sel label="Ano" value={String(holidayYear)} onChange={v => setHolidayYear(Number(v))} options={Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - 1 + i).map(y => ({ v: String(y), l: String(y) }))} />
         <ul aria-label={`Feriados de ${holidayYear}`} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(8rem, 1fr))", gap: "var(--arcd-space-1)", marginTop: "var(--arcd-space-3)", listStyle: "none", padding: 0 }}>
-          {holidays.map(h => <li key={h}><Badge color={C.muted}>{fmtDateFull(h)}</Badge></li>)}
+          {holidays.map(h => <li key={h}><Badge color={C.muted}>{fmtDateFull(h)} · {new Date(`${h}T12:00:00`).toLocaleDateString("pt-BR",{weekday:"short"}).replace(".","")}</Badge></li>)}
         </ul>
       </FormSection>}
 

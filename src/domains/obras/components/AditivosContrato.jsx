@@ -77,8 +77,8 @@ export function AditivosContrato({ obra, data={}, currentUser, dispatchCommand, 
         <p style={{ fontSize:"var(--arcd-type-body)", fontWeight:"var(--arcd-font-weight-semibold)", color:"var(--arcd-text-primary)" }}>Mudanças e aditivos</p>
         <p style={{ fontSize:"var(--arcd-type-label)", color:"var(--arcd-text-secondary)" }}>{valorContratoVigente(obra)>0||Number(obra?.contractValue||0)>0?`Contrato vigente ${fmt(valorContratoVigente(obra))} (original ${fmt(obra?.contractValue || 0)})`:"Valor do contrato não informado no cadastro da obra"}{fimContratoVigente(obra) ? ` · término ${fmtDateFull(fimContratoVigente(obra))}` : ""}</p>
       </div>
-      <HelpButton pageId="obra_aditivos" allowedTabs={["obras","fin"]} label="Ajuda de mudanças"/>
-      {podeRegistrar && <Btn v="secondary" size="sm" onClick={() => setForm({ id:uid(), descricao:"", justificativa:"", valor:"", prazoDias:"" })}>Nova mudança ou aditivo</Btn>}
+      <div className="flex flex-wrap gap-2"><HelpButton pageId="obra_aditivos" allowedTabs={["obras","fin"]} label="Ajuda de mudanças"/>
+      {podeRegistrar && <Btn v="secondary" size="sm" onClick={() => setForm({ id:uid(), descricao:"", justificativa:"", valor:"", prazoDias:"" })}>Nova mudança ou aditivo</Btn>}</div>
     </div>
     {notice&&<p role="status">{notice}</p>}
     <p style={{color:"var(--arcd-text-secondary)",fontSize:"var(--arcd-type-label)"}}>O aditivo muda o valor do contrato; o custo entra à parte. Informe só o custo que ainda falta gastar.</p>

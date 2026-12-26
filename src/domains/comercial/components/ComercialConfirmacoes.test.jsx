@@ -149,7 +149,7 @@ it('lista do Pipeline escreve Atrasada e mostra o aviso depois de mover',async()
  const el=render(<PipelineList leads={[lead]} users={[]} onOpen={vi.fn()} onMove={vi.fn(async()=>true)}/>);
  expect(el.textContent).toContain('Atrasada: Ligar');
  escolher([...el.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='escopo')),'escopo');
- await clicar(el,'Mover lead');
+ await clicar(el,'Mover');
  const aviso=[...el.querySelectorAll('[role=status]')].find(n=>n.textContent.includes('Maria movido'));
  expect(aviso.className).not.toContain('sr-only');
 });
@@ -180,6 +180,28 @@ it('venda de imóveis: dois envios gravam uma vez',async()=>{
  expect(onSave).toHaveBeenCalledOnce();
  await act(async()=>responder(true));
  expect(dialogo()).toBeNull();
+});
+
+it('venda de imóveis: registrar pergunta antes, porque não há edição, e grava sobre os dados vigentes',async()=>{
+ const onSave=vi.fn(async()=>true);
+ const el=render(<RealEstateCommercial commercial={imoveis} appData={{obras:[],usuarios:[admin]}} currentUser={admin} section="sales" onSave={onSave} onSection={vi.fn()} onLegacyNavigate={vi.fn()}/>);
+ await clicar(el,'Nova venda');
+ const formulario=document.querySelector('[role=dialog] form');
+ escolher([...formulario.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='unit:un')),'unit:un');
+ const valor=formulario.querySelector('input[type=number]');
+ act(()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(valor,'1000');valor.dispatchEvent(new Event('input',{bubbles:true}));});
+ const pergunta=()=>[...document.querySelectorAll('[role=dialog],[role=alertdialog]')].find(d=>d.textContent.includes('Registrar a venda de'));
+ await act(async()=>enviarForm(formulario));
+ expect(pergunta().textContent).toContain('não tem edição nem cancelamento');
+ await clicar(pergunta(),'Cancelar');
+ expect(onSave).not.toHaveBeenCalled();
+ await act(async()=>enviarForm(formulario));
+ await clicar(pergunta(),'Registrar venda');
+ expect(onSave).toHaveBeenCalledOnce();
+ const gravar=onSave.mock.calls[0][0];
+ expect(gravar(imoveis).vendasImobiliarias).toHaveLength(1);
+ // Vendida por outra pessoa durante a pergunta: a regra recusa em vez de vender de novo.
+ expect(()=>gravar({...imoveis,unidadesImobiliarias:[{...imoveis.unidadesImobiliarias[0],status:'vendida'}]})).toThrow();
 });
 
 it('venda de imóveis: filtros da visão geral têm rótulo e Limpar filtros',async()=>{

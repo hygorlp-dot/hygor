@@ -169,12 +169,13 @@ for (const width of [390, 1440]) test.describe(`${width}px`, () => {
       await expect(cycle).toBeHidden();
       await page.evaluate(() => window.scrollTo(0, 0));
       const search=page.getByRole('textbox',{name:'Buscar funcionário na folha'});
-      await expect(search).toBeInViewport({ratio:1});
-      const searchBox=await search.boundingBox();
-      expect(searchBox.y+searchBox.height).toBeLessThan(780);
       await capture(page, 'folha-entrada');
       const list = page.getByRole('region', { name: 'Resultados de funcionários da folha' });
       await expect(list).toContainText('1–6 de 15');
+      // A busca fica logo acima da lista que ela filtra.
+      const [searchBox,listBox]=[await search.boundingBox(),await list.boundingBox()];
+      expect(listBox.y).toBeGreaterThanOrEqual(searchBox.y+searchBox.height);
+      expect(listBox.y-(searchBox.y+searchBox.height)).toBeLessThan(80);
       const indicators=page.locator('summary').filter({hasText:'Indicadores da área'});
       await indicators.click();
       const total = page.locator('.page-hero__stats').first();

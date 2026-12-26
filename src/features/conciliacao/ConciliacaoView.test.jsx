@@ -64,6 +64,8 @@ const field = (text, scope = container) => {
   const label = [...scope.querySelectorAll("label")].find(item => item.textContent.trim().startsWith(text));
   return label?.htmlFor ? document.getElementById(label.htmlFor) : label?.querySelector("input, select");
 };
+// Sem comparação aberta, "Comparar e buscar" fica nas outras ações da linha.
+const comparar = row => { act(() => row.querySelector('button[aria-label^="Mostrar outras ações"]').click()); act(() => button("Comparar e buscar",row).click()); };
 const change = (element, value) => act(() => {
   const prototype = element.tagName === "SELECT" ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
   Object.getOwnPropertyDescriptor(prototype, "value").set.call(element, value);
@@ -105,7 +107,7 @@ it("mantém a fila ao trocar a comparação, limpa a seleção anterior e fecha 
   mount({...base(),transacoes:[transaction({id:"first",descricao:"Primeiro PIX"}),transaction({id:"second",descricao:"Segundo PIX"})]});
   const queue=container.querySelector(".reconciliation-queue");
   const rows=[...queue.querySelectorAll("tbody tr")];
-  act(()=>button("Comparar e buscar",rows[0]).click());
+  comparar(rows[0]);
   let panel=container.querySelector('[aria-label="Comparar e resolver movimento"]');
   expect(panel).toBeTruthy();expect(panel.getAttribute("role")).not.toBe("dialog");
   expect(panel.textContent).toContain("Primeiro PIX");
@@ -128,7 +130,7 @@ it.each(["conciliado","parcial","falha"])("só avança para a próxima revisão 
   update.mockImplementation(async patch=>{if(patch.__adotarServidorPatch)mount({...original,...patch.sections});return {ok:true};});
   mount(original);
   const first=[...container.querySelectorAll("tbody tr")].find(row=>row.textContent.includes("Primeiro para conferir"));
-  act(()=>button("Comparar e buscar",first).click());
+  comparar(first);
   const panel=container.querySelector('[aria-label="Comparar e resolver movimento"]');
   act(()=>panel.querySelector('input[type="checkbox"]').click());
   await act(async()=>button("Confirmar vínculos selecionados",panel).click());
@@ -313,12 +315,15 @@ it("prioriza a ação do movimento e reúne consultas auxiliares sem gravar",()=
  mount({...base(),transacoes:[transaction()]});
  const commands=container.querySelector('[aria-label="Comandos da conciliação"]');
  expect(commands.querySelector('button[aria-controls]')?.textContent).toContain('Filtros');
- const tools=[...container.querySelectorAll('details')].find(node=>node.querySelector('summary')?.textContent.startsWith('Consultas e automação'));
+ const tools=[...container.querySelectorAll('details')].find(node=>node.querySelector('summary')?.textContent.startsWith('Mais opções'));
  expect(tools.open).toBe(false);
  expect(tools.textContent).toContain('Abrir piloto de conferência');
  const actions=container.querySelector('.reconciliation-actions__primary');
  expect(actions.firstElementChild.textContent).toContain('Classificar saída');
- expect(actions.children[1].textContent).toContain('Comparar e buscar');
+ expect(actions.children).toHaveLength(2);
+ act(()=>actions.children[1].click());
+ expect([...container.querySelectorAll('.reconciliation-actions__secondary button')][0].textContent).toBe('Comparar e buscar');
+ expect(button('Selecionar todas')).toBeUndefined();
  expect(mocks.command).not.toHaveBeenCalled();expect(update).not.toHaveBeenCalled();
 });
 
@@ -489,4 +494,17 @@ it("pergunta antes de apropriar quando a obra já tem documento em aberto do mes
   await act(async()=>button("Confirmar conciliação").click());
   expect(mocks.command).toHaveBeenCalledWith(expect.objectContaining({type:"CONFIRM_ALLOCATION"}));
   confirm.mockRestore();
+});
+
+it("ordena a fila por valor e por data e volta à ordem de prioridade",()=>{
+ mount({...base(),transacoes:[transaction({id:"a",descricao:"MEDIO",valor:-200,data:"2026-10-15"}),transaction({id:"b",descricao:"MAIOR",valor:900,data:"2026-10-10"}),transaction({id:"c",descricao:"MENOR",valor:-50,data:"2026-10-20"})]});
+ const nomes=()=>[...container.querySelectorAll(".reconciliation-movement__name")].map(node=>node.textContent);
+ const ordenar=nome=>act(()=>[...container.querySelectorAll("th button")].find(b=>b.textContent.startsWith(nome)).click());
+ const inicial=nomes();
+ ordenar("Valor");expect(nomes()).toEqual(["MAIOR","MEDIO","MENOR"]);
+ expect(container.querySelector('th[aria-sort="descending"]').textContent).toContain("Valor");
+ ordenar("Valor");expect(nomes()).toEqual(["MENOR","MEDIO","MAIOR"]);
+ ordenar("Valor");expect(nomes()).toEqual(inicial);
+ ordenar("Data");expect(nomes()).toEqual(["MENOR","MEDIO","MAIOR"]);
+ expect(mocks.command).not.toHaveBeenCalled();
 });

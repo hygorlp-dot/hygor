@@ -12,14 +12,30 @@ beforeEach(()=>{
 });
 afterEach(async()=>{await act(async()=>root.unmount());host.remove();});
 
-it('sem vistorias, os zeros ficam neutros e o ranking vazio não mostra a tabela de dez colunas',async()=>{
-  await act(async()=>root.render(<Conferencia data={{obras:[{id:'o1',name:'Obra teste',status:'active'}],conferencias:[]}} showToast={vi.fn()} currentUser={{id:'u1',nome:'Admin',role:'admin'}}/>));
-  const rotulo=[...host.querySelectorAll('p')].find(p=>p.textContent==='Críticas');
-  expect(rotulo).toBeTruthy();
-  expect(rotulo.nextElementSibling.textContent).toBe('0');
-  expect(rotulo.nextElementSibling.style.color).toBe('var(--arcd-text-primary)');
-  expect(host.querySelector('[aria-label="Comparativo da conferência"]')).toBeNull();
-  expect(host.textContent).toContain('Ainda não há vistorias no período');
+const montar=(conferencias,obras=[{id:'o1',name:'Obra teste',status:'active'}])=>act(async()=>root.render(<Conferencia data={{obras,usuarios:[],conferencias}} showToast={vi.fn()} currentUser={{id:'u1',nome:'Admin',role:'admin'}}/>));
+
+it('sem vistorias, mostra só o vazio com a ação, sem ranking nem filtro de situação',async()=>{
+  await montar([]);
+  expect(host.textContent).not.toContain('Ranking de todas as obras');
+  expect(host.textContent).not.toContain('Críticas');
+  expect(host.querySelector('[aria-label="Filtros das vistorias"]')).toBeNull();
   // Padrão único de vazio (EmptyState da base): ícone, texto e ação no mesmo cartão.
   expect([...host.querySelectorAll('.arcd-feedback-state[data-state="empty"]')].some(el=>el.textContent.includes('Nenhuma vistoria nesta obra'))).toBe(true);
+});
+
+it('com vistoria sem pendência, a faixa tem quatro indicadores e o zero fica neutro',async()=>{
+  await montar([{id:'c1',codigo:1,obraId:'o1',data:new Date().toISOString().slice(0,10),status:'em_andamento',pendencias:[]}]);
+  const itens=[...host.querySelectorAll('[aria-label="Indicadores da conferência"] .mrc-kpi-strip__item')];
+  expect(itens.map(i=>i.querySelector('dt').textContent)).toEqual(['Em aberto','Críticas','Atrasadas','Reincidentes']);
+  expect(itens[1].querySelector('dd').textContent).toBe('0');
+  expect(itens[1].querySelector('dd').getAttribute('style')).toBeNull();
+});
+
+it('o nome da obra no ranking é um botão que filtra a lista de vistorias',async()=>{
+  const data=new Date().toISOString().slice(0,10);
+  await montar([{id:'c1',codigo:1,obraId:'o1',data,status:'em_andamento',pendencias:[]},{id:'c2',codigo:2,obraId:'o2',data,status:'em_andamento',pendencias:[]}],[{id:'o1',name:'Alfa',status:'active'},{id:'o2',name:'Beta',status:'active'}]);
+  expect(host.textContent).not.toContain('CONF-002');
+  await act(async()=>host.querySelector('button[aria-label="Beta: ver vistorias"]').click());
+  expect(host.textContent).toContain('CONF-002');
+  expect(host.textContent).not.toContain('CONF-001');
 });

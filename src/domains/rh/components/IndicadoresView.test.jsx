@@ -24,7 +24,7 @@ it("zero vencido sem validade cadastrada vira alerta de falta de validade, com a
   expect(item.dataset.tone).toBe("warning");
   expect(item.textContent).not.toContain("Documentação vencida");
   expect(container.querySelectorAll(".mrc-kpi-strip__item")).toHaveLength(4);
-  expect(container.textContent).toContain("1 ativo ainda não tem validade cadastrada");
+  expect(container.textContent).toContain("Sem a validade cadastrada em Equipes, o vencimento não é conferido.");
   act(() => item.querySelector("button").click());
   expect(navigate).toHaveBeenCalledWith("equipe", { obraId: "" });
   expect(views.get(JSON.stringify(["equipe", "", "pending"]))).toBe("no_dates");
@@ -51,4 +51,28 @@ it("o indicador abre em Equipes a lista que o compõe", () => {
   expect(navigate).toHaveBeenCalledWith("equipe", { obraId: "" });
   expect(views.get(JSON.stringify(["equipe", "", "pending"]))).toBe("no_dates");
   expect(buildEmployeeDirectory(data, { asOf: "2026-12-25", pending: "no_dates" }).rows).toHaveLength(1);
+});
+
+it("adiantamentos em aberto abre em Equipes quem os tem, em qualquer situação", () => {
+  const navigate = vi.fn(), data = { obras: [], employees: [{ id: "e1", name: "Ana", active: true }, { id: "e2", name: "Bia", active: true }],
+    advances: [{ id: "a1", empId: "e1", amount: 50 }, { id: "a2", empId: "e2", amount: 70, status: "cancelado" }] };
+  montar(data, navigate);
+  act(() => [...container.querySelectorAll(".mrc-kpi__action")].find(b => b.textContent.startsWith("Adiantamentos")).click());
+  expect(views.get(JSON.stringify(["equipe", "", "pending"]))).toBe("advances");
+  expect(views.get(JSON.stringify(["equipe", "", "status"]))).toBe("todos");
+  expect(buildEmployeeDirectory(data, { asOf: "2026-12-26", status: "todos", pending: "advances" }).rows.map(r => r.employee.id)).toEqual(["e1"]);
+});
+
+it("Abrir DRE leva a obra escolhida e só aparece para quem tem acesso", () => {
+  const navigate = vi.fn(), data = { obras: [{ id: "o1", name: "Obra A" }], employees: [{ id: "e1", name: "Ana", active: true, obra: "o1" }], advances: [] };
+  const dre = () => [...container.querySelectorAll("button")].find(b => b.textContent === "Abrir DRE");
+  montar(data, navigate, "admin");
+  const obra = container.querySelector("select");
+  act(() => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(obra, "o1"); obra.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(views.get(JSON.stringify(["rh_indic", "", "work"]))).toBe("o1");
+  act(() => dre().click());
+  expect(navigate).toHaveBeenCalledWith("dre", { obraId: "o1" });
+  act(() => root.unmount()); container.remove();
+  montar(data, navigate, "engenheiro_sem_acesso");
+  expect(dre()).toBeUndefined();
 });

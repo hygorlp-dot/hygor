@@ -285,9 +285,9 @@ test.describe("ações críticas", () => {
   test("aprovar e adotar baseline aprova o orçamento aberto", async ({ page }) => {
     await abrirOrcamento(page);
     await page.locator('.budget-management > summary').click();
-    await page.getByRole("button", { name:"Aprovar e adotar baseline" }).click();
-    await page.getByRole("dialog").getByRole("button", { name:"Aprovar baseline", exact:true }).click();
-    await expect(page.getByText(/Versão aprovada e adotada como baseline/)).toBeVisible();
+    await page.getByRole("button", { name:"Aprovar para controle" }).click();
+    await page.getByRole("dialog").getByRole("button", { name:"Aprovar orçamento", exact:true }).click();
+    await expect(page.getByText(/Versão aprovada como orçamento de controle/)).toBeVisible();
     await expect(page.getByText("Orçamento não encontrado")).toHaveCount(0);
   });
 
@@ -318,8 +318,8 @@ test.describe("ações críticas", () => {
     if(page.viewportSize().width<1100)await page.getByRole('combobox',{name:'Telas da obra',exact:true}).selectOption('plan');
     const abrirPlanejamento = page.getByRole("button", { name:"Abrir planejamento" });
     if (await abrirPlanejamento.isVisible().catch(() => false)) await abrirPlanejamento.click();
-    await page.locator('.planning-tools > summary').click();
-    await page.getByRole("button", { name:"Exportar A2" }).click();
+    await page.getByText('Ferramentas do cronograma',{exact:true}).click();
+    await page.getByRole("button", { name:"Exportar em folha A2" }).click();
     const janela = await conteudoDaJanela(page, () => page.getByRole("button", { name:"Gerar A2" }).click());
     // Setembro tem só 2 dias na janela: estreito demais para rótulo.
     await expect(janela.locator(".regua")).toContainText("out/26");

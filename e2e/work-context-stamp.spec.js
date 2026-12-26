@@ -94,7 +94,7 @@ test('separa avanço, boletim e custo reconhecido da obra no mês',async({page},
   const theme=page.viewportSize().width<768?'noite':'marcell';
   const errors=await enter(page,'plan',state,theme);
   await stamp(page).selectOption('a');
-  const summary=page.getByRole('group',{name:'Avanço e orçamento'});
+  const summary=page.locator('[aria-label="Avanço e orçamento"]');
   await expect(summary).toContainText('Valor do avanço informado');
   await expect(summary).toContainText('31,25%');
   await expect(summary).toContainText('Medição 1 · 22/10/2026');
@@ -125,7 +125,7 @@ test('o calendário indica dias trabalhados e distingue feriados por ano',async(
   const theme=page.viewportSize().width<768?'noite':'marcell';
   const errors=await enter(page,'plan',state,theme);
   await stamp(page).selectOption('a');
-  const days=page.getByRole('button',{name:'Dias',exact:true});
+  const days=page.getByRole('button',{name:'Calendário de trabalho',exact:true});
   if(!await days.isVisible())await page.getByText('Escala, calendário e colunas',{exact:true}).click();
   await days.click();
   const dialog=page.getByRole('dialog',{name:'Calendário de trabalho',exact:true});
@@ -189,7 +189,7 @@ for(const theme of ['marcell','noite','vidro'])test(`Obras mantém a versão de 
   await note.screenshot({path:info.outputPath(`planejamento-controle-${theme}.png`)});
   if(mobile)await screen.selectOption('rdo');
   else await main.getByRole('button',{name:'Diário de obra',exact:true}).click();
-  await main.getByRole('button',{name:'Novo relatório'}).click();
+  await main.getByRole('button',{name:'Novo diário'}).click();
   await expect(main.getByLabel('Obra',{exact:true})).toHaveValue('Residencial Horizonte');
   await main.getByRole('button',{name:'+ Serviço',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Novo serviço'});
@@ -326,7 +326,8 @@ test('Compras e Financeiro seguem o carimbo, inclusive em "Todas as obras"',asyn
 });
 
 test('o Diário segue o carimbo na lista e no editor',async({page})=>{
-  const errors=await enter(page,'rdo');
+  // Os filtros só aparecem quando existe diário para filtrar.
+  const errors=await enter(page,'rdo',{...data,rdos:[{id:'rdo-a',codigo:1,version:1,obraId:'a',data:'2026-10-30',status:'preparacao'}]});
   await expect(screenObra(page)).toHaveValue('all');
   await stamp(page).selectOption('b');
   await expect(screenObra(page)).toHaveValue('b');
@@ -335,8 +336,8 @@ test('o Diário segue o carimbo na lista e no editor',async({page})=>{
   await screenObra(page).selectOption('all');
   await expect(stamp(page)).toHaveValue('');
   await stamp(page).selectOption('b');
-  // O relatório novo abre na obra do carimbo, e trocar o carimbo troca a obra do editor.
-  await page.locator('main').getByRole('button',{name:'Novo relatório'}).click();
+  // O diário novo abre na obra do carimbo, e trocar o carimbo troca a obra do editor.
+  await page.locator('main').getByRole('button',{name:'Novo diário'}).click();
   await expect(screenObra(page)).toHaveValue('b');
   await stamp(page).selectOption('a');
   await expect(screenObra(page)).toHaveValue('a');
@@ -350,7 +351,7 @@ test('Estoque, Licenciamento, Marcos e Curva A e Terceirizados seguem o carimbo'
   // Começa em Compras: o Planejamento grava o plano ao trocar de obra, e a API
   // simulada deste teste não confirma gravações.
   const errors=await enter(page,'cmp');
-  const cadastroObra=page.locator('main').getByLabel('Obra do cadastro',{exact:true});
+  const cadastroObra=page.locator('.terceiros-registry-filters').getByLabel('Obra',{exact:true});
   async function open(label){
     await page.keyboard.press('Control+k');
     const search=page.getByPlaceholder('Buscar obra, lead, pedido, funcionário, tela...');
@@ -360,7 +361,7 @@ test('Estoque, Licenciamento, Marcos e Curva A e Terceirizados seguem o carimbo'
     // O filtro de obra dos Terceirizados fica na aba Cadastro.
     // No celular as abas viram o seletor "Selecionar visão".
     if(label==='Terceirizados'){
-      const visao=page.locator('main').getByLabel('Selecionar visão');
+      const visao=page.locator('main').getByRole('combobox',{name:'Selecionar visão',exact:true});
       if(await visao.isVisible())await visao.selectOption({label:'Cadastro'});
       else await page.locator('main').getByRole('tab',{name:'Cadastro',exact:true}).or(page.locator('main').getByRole('button',{name:'Cadastro',exact:true})).first().click();
     }
@@ -539,8 +540,8 @@ for(const theme of ['marcell','noite','vidro'])test(`Terceirizados distingue o f
   ];
   const errors=await enter(page,'terc',state,theme);
   const main=page.locator('main');
-  await main.getByLabel('Obra do cadastro',{exact:true}).selectOption('b');
-  await expect(main.getByRole('note').filter({hasText:'Resumo e filas'})).toContainText('Todas as obras disponíveis');
+  await main.locator('.terceiros-registry-filters').getByLabel('Obra',{exact:true}).selectOption('b');
+  await expect(main.getByRole('region',{name:'Resumo dos terceirizados'})).toContainText('Todas as obras');
   await expect(main.getByRole('region',{name:'Resumo dos terceirizados'})).toContainText('3.000,00');
   await expect(main.getByText('1 contrato encontrado',{exact:true})).toBeVisible();
   await expect(main.getByText('Equipe Beta',{exact:true}).first()).toBeVisible();

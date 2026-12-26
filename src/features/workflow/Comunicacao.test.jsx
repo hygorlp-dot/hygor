@@ -68,7 +68,7 @@ it('remover ajuste diz pessoa, pontos e motivo, e só remove depois do sim',asyn
   const showToast=vi.fn();
   await abrir({},undefined,showToast);
   await act(async()=>botao('Ranking').click());
-  const remover=()=>act(async()=>container.querySelector('[aria-label="Remover ajuste de Bia"]').click());
+  const remover=()=>act(async()=>container.querySelector('[aria-label="Mais ações do ajuste de Bia"]').parentElement.querySelector('button').click());
   confirmar.mockResolvedValueOnce(false);await remover();
   expect(confirmar.mock.calls[0][0]).toMatchObject({title:'Remover o ajuste de Bia?',description:expect.stringContaining('-5 pontos · Atraso no diário')});
   expect(api.removerAjusteRanking).not.toHaveBeenCalled();
@@ -96,4 +96,25 @@ it('Salvar ajuste não grava duas vezes no clique duplo',async()=>{
   expect(api.adicionarAjusteRanking).toHaveBeenCalledTimes(1);
   expect(salvar.textContent).toContain('Salvando…');
   await act(async()=>liberar({ok:true}));
+});
+
+it('o ajuste abre em branco para cada pessoa: o texto de uma não aparece na outra',async()=>{
+  await abrir({usuarios:[admin,engenheiro,{id:'e2',nome:'Caio',role:'engenheiro'}]});
+  await act(async()=>botao('Ranking').click());
+  const ajustar=i=>act(async()=>[...container.querySelectorAll('button')].filter(b=>b.textContent.includes('Ajustar'))[i].click());
+  const dialogo=()=>document.querySelector('[role="dialog"]');
+  await ajustar(0);
+  await act(async()=>{const campo=dialogo().querySelector('textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(campo,'Atrasou o diário');campo.dispatchEvent(new Event('input',{bubbles:true}));});
+  await act(async()=>[...dialogo().querySelectorAll('button')].find(b=>b.textContent.trim()==='Cancelar').click());
+  await ajustar(1);
+  expect(dialogo().querySelector('textarea').value).toBe('');
+});
+
+it('o ranking só mostra totais depois que os ajustes chegam',async()=>{
+  let responder;api.listarAjustesRanking.mockImplementationOnce(()=>new Promise(resolve=>{responder=resolve;}));
+  await abrir();
+  await act(async()=>botao('Ranking').click());
+  expect(container.textContent).not.toContain('de hoje');
+  await act(async()=>responder({ok:true,ajustes:[{id:'j1',userId:'e1',pontos:5,motivo:'Entrega'}]}));
+  expect(container.textContent).toContain('+5 pontos de ajuste');
 });

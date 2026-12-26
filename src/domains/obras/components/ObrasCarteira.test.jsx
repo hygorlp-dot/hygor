@@ -6,7 +6,7 @@ import {ConfirmacaoHost} from '../../../design-system/patterns/ConfirmacaoHost.j
 import Obras from './ObrasCarteira.jsx';
 
 vi.mock('../../../api.js',async original=>({...await original(),statusOneDrive:vi.fn(async()=>({ok:false}))}));
-let host,root,dispatchCommand;
+let host,root,dispatchCommand,onAbrirObra;
 const largura=window.innerWidth;
 const fases=[{id:'f1',nome:'Estudo',cor:'#0D47A1',ordem:0},{id:'f2',nome:'Obra',cor:'#1E6B31',ordem:1}];
 const obras=[{id:'o1',name:'Zeta',status:'active',faseId:'f2',contractValue:100},{id:'o2',name:'Alfa',status:'active',faseId:'f2',contractValue:50}];
@@ -16,8 +16,9 @@ beforeEach(async()=>{
   window.matchMedia||=()=>({matches:false,addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}});
   window.innerWidth=1440;
   dispatchCommand=vi.fn(async()=>({ok:true}));
+  onAbrirObra=vi.fn();
   host=document.body.appendChild(document.createElement('div'));root=createRoot(host);
-  await act(async()=>root.render(<><Obras data={{obras,fases,fasesVersion:3,employees:[],usuarios:[]}} update={vi.fn()} dispatchCommand={dispatchCommand} showToast={vi.fn()} currentUser={{id:'u1',nome:'Admin',role:'admin'}}/><ConfirmacaoHost/></>));
+  await act(async()=>root.render(<><Obras onAbrirObra={onAbrirObra} data={{obras,fases,fasesVersion:3,employees:[],usuarios:[]}} update={vi.fn()} dispatchCommand={dispatchCommand} showToast={vi.fn()} currentUser={{id:'u1',nome:'Admin',role:'admin'}}/><ConfirmacaoHost/></>));
 });
 afterEach(async()=>{await act(async()=>root.unmount());host.remove();window.innerWidth=largura;});
 
@@ -38,4 +39,39 @@ it('excluir fase diz para onde vão as obras e preserva fase criada enquanto a p
   const comando=dispatchCommand.mock.calls[0][0]({fases:[...fases,{id:'f3',nome:'Nova',ordem:2}],fasesVersion:4});
   expect(comando.expectedVersion).toBe(4);
   expect(comando.payload.phases.map(f=>f.id)).toEqual(['f1','f3']);
+});
+
+const escrever=async(campo,valor)=>act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo,valor);campo.dispatchEvent(new Event('input',{bubbles:true}));});
+
+it('no quadro, a busca filtra os cartões, o nome abre a obra e a exclusão da fase conta todas',async()=>{
+  await act(async()=>botao('Quadro por fase').click());
+  await escrever(host.querySelector('input[aria-label="Buscar obras"]'),'alf');
+  expect(botao('Alfa')).toBeTruthy();
+  expect(botao('Zeta')).toBeUndefined();
+  expect(host.textContent).toContain('1 obra de 2');
+  await act(async()=>botao('Alfa').click());
+  expect(onAbrirObra).toHaveBeenCalledWith('o2');
+  await act(async()=>botao('Excluir fase').click());
+  expect(document.body.textContent).toContain('As 2 obras desta coluna vão para "Estudo"');
+});
+
+it('mover pelo menu do cartão envia a obra vigente com a nova fase',async()=>{
+  await act(async()=>botao('Quadro por fase').click());
+  const menu=host.querySelector('summary[aria-label="Mover ou editar obra"]').closest('details');
+  await act(async()=>[...menu.querySelectorAll('button')].find(b=>b.textContent.trim()==='Estudo').click());
+  expect(dispatchCommand.mock.calls[0][0]({obras,fases}).payload.project).toMatchObject({faseId:'f1'});
+});
+
+it('busca sem resultado oferece Limpar filtros',async()=>{
+  await escrever(host.querySelector('input[aria-label="Buscar obras"]'),'xyz');
+  await act(async()=>botao('Limpar filtros').click());
+  expect(host.querySelectorAll('article')).toHaveLength(2);
+});
+
+it('fase sem nome acusa no próprio campo',async()=>{
+  await act(async()=>botao('Quadro por fase').click());
+  await act(async()=>botao('+ Nova fase').click());
+  await act(async()=>botao('Salvar').click());
+  expect(document.querySelector('[role="dialog"] [aria-invalid="true"]')).toBeTruthy();
+  expect(dispatchCommand).not.toHaveBeenCalled();
 });

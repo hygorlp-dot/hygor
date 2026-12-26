@@ -50,7 +50,7 @@
  .employee-directory__table :is(table,tbody){display:block;width:100%}
  .employee-directory__table thead{display:none}
  .employee-directory__table .employee-directory__row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--arcd-space-3);padding:var(--arcd-box-padding);border-bottom:var(--arcd-border-width) solid var(--arcd-border-default)}
- .employee-directory__table :is(th,td){display:block;width:auto!important;padding:0!important;border:0;min-width:0}
+ .employee-directory__table :is(th,td){display:block;width:auto!important;padding:0!important;border:0!important;min-width:0}
  .employee-directory__table tbody th,.employee-directory__table td:last-child{grid-column:1/-1}
  .employee-directory__table td::before{content:attr(data-label);display:block;margin-bottom:var(--arcd-space-1);font-size:var(--arcd-type-caption);color:var(--arcd-text-secondary)}
  .employee-directory__table td:last-child::before{display:none}

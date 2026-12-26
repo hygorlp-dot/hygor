@@ -2,6 +2,7 @@ import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import Terceiros from './TerceirosView.jsx';
+import {WorkflowContext} from '../../../features/workflow/WorkflowNavigation.jsx';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 let container,root;
@@ -59,16 +60,16 @@ it('sem contratos, um só vazio com a ação de cadastrar',async()=>{
   await montar({data:data([])});
   const vazios=container.querySelectorAll('.arcd-feedback-state');
   expect(vazios).toHaveLength(1);
-  expect([...vazios[0].querySelectorAll('button')].map(b=>b.textContent.trim())).toEqual(['Cadastrar contrato']);
+  expect([...vazios[0].querySelectorAll('button')].map(b=>b.textContent.trim())).toEqual(['Novo contrato']);
 });
 
-const aba=texto=>[...container.querySelectorAll('.tab-row__tab')].find(b=>b.textContent.trim().startsWith(texto));
+const aba=texto=>[...container.querySelectorAll('.workspace-navigation__tab')].find(b=>b.textContent.trim().startsWith(texto));
 
 it('o contador do Quadro conta os cartões à vista e Mover para alcança todas as etapas',async()=>{
   const [ativo]=data().terceirizados;
   await montar({data:data([ativo,{...ativo,id:'t2',name:'José Santos',situacao:'pausado',active:false}])});
   expect(container.querySelectorAll('.terceiros-kanban-card')).toHaveLength(2);
-  expect(aba('Quadro').textContent.trim()).toBe('Quadro2');
+  expect(aba('Quadro').textContent.trim()).toBe('Quadro 2');
   const card=[...container.querySelectorAll('.terceiros-kanban-card')].find(c=>c.textContent.includes('Elétrica Silva'));
   expect([...card.querySelectorAll('.terceiros-kanban-card__actions button')].map(b=>b.textContent.trim())).toEqual(['Contratado','Paralisado','Concluído']);
   await act(async()=>aba('Cadastro').click());
@@ -86,9 +87,55 @@ it('contrato por medição não mostra valor semanal, e sem valor não vira 0% m
 it('salvar sem nome e obra aponta os campos e não grava',async()=>{
   const update=vi.fn();
   await montar({data:data([]),update});
-  await act(async()=>[...container.querySelectorAll('button')].find(b=>b.textContent.trim()==='Cadastrar contrato').click());
+  await act(async()=>container.querySelector('.arcd-feedback-state button').click());
   const dialogo=document.querySelector('.terceiros-form-modal');
   await act(async()=>[...dialogo.querySelectorAll('button')].find(b=>b.textContent.trim()==='Criar contrato').click());
   expect(update).not.toHaveBeenCalled();
   expect(dialogo.textContent).toContain('Informe o nome do prestador.');expect(dialogo.textContent).toContain('Selecione a obra deste contrato.');
+});
+
+const botao=(texto,raiz=document)=>[...raiz.querySelectorAll('button')].find(b=>b.textContent.trim()===texto);
+const emDias=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('sv-SE');};
+
+it('Reativar grava sobre os dados atuais e o aviso diz de quem é o contrato',async()=>{
+  const [ativo]=data().terceirizados,update=vi.fn(async()=>({ok:true})),showToast=vi.fn();
+  await montar({data:data([{...ativo,situacao:'pausado',active:false}]),update,showToast});
+  await act(async()=>aba('Cadastro').click());
+  await act(async()=>container.querySelector('.terceiros-registry-contract__summary').click());
+  await act(async()=>botao('Reativar',container).click());
+  const novo=update.mock.calls[0][0]({outra:1,terceirizados:[{...ativo,active:false,notes:'chegou depois'}]});
+  expect(novo).toMatchObject({outra:1,terceirizados:[{active:true,notes:'chegou depois'}]});
+  expect(showToast).toHaveBeenCalledWith('Contrato de Elétrica Silva reativado.');
+});
+
+it('os documentos críticos aparecem todos quando pedem e o nome abre o cadastro, mesmo fora do filtro',async()=>{
+  const [ativo]=data().terceirizados;
+  await montar({data:data([{...ativo,documentos:Array.from({length:8},(_,i)=>({id:`d${i}`,tipo:'outros',validade:emDias(i+1)}))}])});
+  const itens=()=>container.querySelectorAll('.terceiros-doc-alert__item');
+  expect(itens()).toHaveLength(6);
+  await act(async()=>botao('Mais 2 documentos',container).click());
+  expect(itens()).toHaveLength(8);
+  const busca=container.querySelector('.terceiros-registry-filters input');
+  await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(busca,'ninguém');busca.dispatchEvent(new Event('input',{bubbles:true}));});
+  expect(container.textContent).toContain('Nenhum contrato com estes filtros');
+  await act(async()=>container.querySelector('[aria-label="Abrir cadastro de Elétrica Silva"]').click());
+  expect(container.querySelector('.terceiros-registry-contract__summary').getAttribute('aria-expanded')).toBe('true');
+  expect(botao('Limpar filtros',container)).toBeUndefined();
+});
+
+it('a visão e a busca continuam ao voltar para a tela',async()=>{
+  const views=new Map(),tela=()=>act(async()=>root.render(<WorkflowContext.Provider value={{views}}><Terceiros data={data()} update={vi.fn()} showToast={vi.fn()} currentUser={{id:'a',role:'admin'}} dispatchCommand={vi.fn()}/></WorkflowContext.Provider>));
+  await tela();await act(async()=>aba('Cadastro').click());
+  await act(async()=>root.render(null));await tela();
+  expect(aba('Cadastro').dataset.active??aba('Cadastro').getAttribute('aria-current')).toBeTruthy();
+  expect(container.querySelector('.terceiros-registry-contract__summary')).toBeTruthy();
+});
+
+it('o estorno do pagamento fica no menu do registro',async()=>{
+  const [ativo]=data().terceirizados;
+  await montar({data:{...data([ativo]),pagsTerceiros:[{id:'p1',tercId:'t1',date:'2026-12-01',amount:100}]}});
+  await act(async()=>aba('Cadastro').click());
+  await act(async()=>container.querySelector('.terceiros-registry-contract__summary').click());
+  const estornar=botao('Estornar pagamento',container);
+  expect(estornar.closest('details.record-more').querySelector('summary').getAttribute('aria-label')).toBe('Mais ações do pagamento de 01/12/2026');
 });

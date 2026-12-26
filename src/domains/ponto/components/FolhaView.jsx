@@ -408,13 +408,14 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
   // A consulta dos anexos ainda em curso bloqueia, mas não conta como motivo.
   const conferindoAnexos=!certificateResult&&closingBlockers.includes(certificateIssue);
   const totalMotivos=closingBlockers.length-(conferindoAnexos?1:0);
-  const motivosTexto=totalMotivos?contar(totalMotivos,"motivo impede fechar","motivos impedem fechar"):conferindoAnexos?"conferindo os atestados":"Nada impede o fechamento";
+  const motivosTexto=totalMotivos?contar(totalMotivos,"motivo impede fechar","motivos impedem fechar"):conferindoAnexos?"Conferindo os atestados":"Nada impede o fechamento";
   const semPix=rows.filter(r=>r.net>0&&!String(r.pixKey||"").trim());
   const canOpenEmployees=Boolean(onTab)&&podeAcessarAba(currentUser,"equipe");
   // Com uma pessoa só, Equipes já abre no cadastro dela.
   const preencherPix=()=>{if(semPix.length===1)sessionContext.setItem("arcd_editar_funcionario",semPix[0].id);onTab("equipe");};
   // A ação que resolve cada motivo do fechamento fica na linha do motivo.
-  const acaoDoMotivo=motivo=>motivo.includes("chave PIX")?canOpenEmployees&&<Btn v="secondary" size="sm" onClick={preencherPix}>Preencher PIX</Btn>
+  const acaoDoMotivo=motivo=>motivo===certificateIssue?certificateResult&&<Btn v="secondary" size="sm" onClick={()=>setCertificateRefresh(value=>value+1)}>Conferir anexos novamente</Btn>
+    :motivo.includes("chave PIX")?canOpenEmployees&&<Btn v="secondary" size="sm" onClick={preencherPix}>Preencher PIX</Btn>
     :motivo.includes("sem registro de ponto")?canOpenPoint&&<Btn v="secondary" size="sm" ariaLabel="Revisar ponto dos dias sem registro" onClick={openPointForPayroll}>Revisar ponto</Btn>
     :motivo.startsWith("Selecione Todos")&&!currentUser?.obraId&&<Btn v="secondary" size="sm" onClick={()=>{changeLaborGroup("all");setFilterObra("all");}}>Mostrar a empresa inteira</Btn>;
   // Quem fecha a quinzena por ação liberada não recebe os valores dos títulos.
@@ -912,10 +913,6 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
       <FlowTabs label="Áreas da folha" active={payrollView} onChange={changePayrollView}
         steps={[...(canReview?[{id:'readiness',label:'Pendências do RH'}]:[]),{id:"payroll",label:"Folha da quinzena",description:"Confira as pendências e a composição por funcionário antes de gerar os relatórios."},...(["admin","rh","financeiro"].includes(currentUser?.role)?[{id:"projection",label:"Projeção da quinzena"}]:[]),{id:"clt",label:"Holerites CLT"}]}
         tools={[{id:"provisions",label:"Provisões trabalhistas"},{id:"simulation",label:"Simulação CLT × diária"},{id:"costs",label:"Custos por funcionário"},...(canReview?[{id:"dossier",label:"Prontuário documental"}]:[]),{id:"union",label:"Sindicato"},{id:"charges",label:"Encargos"}]} toolsLabel="Mais áreas"/>
-      {isMobile&&payrollView==="payroll"&&rows.length>0&&<Inp label="Buscar funcionário na folha" value={payrollSearch} onChange={setPayrollSearch}/>}
-      {payrollView==="payroll"&&<DreIntegration kind="payroll" currentUser={currentUser} obraId={filterObra==="all"?"":filterObra} year={year} month={month}>
-        <p>Consulta do DRE mensal. A quinzena de 21 a 05 atravessa dois meses; o DRE mantém a competência de cada apontamento.</p>
-      </DreIntegration>}
 
       {payrollView==='readiness'&&canReview&&<PayrollReadiness data={data} year={year} month={month} onOpen={openReadiness}/>}
       {payrollView==="projection"&&<LaborProjectionReport requestReport={obterProjecaoMaoObra}/>}
@@ -981,7 +978,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
             <h3>Fechamento da quinzena</h3>
             <p>Fechamento da empresa (Todos). Inclui os dois grupos; exige Todos e Todas as obras.</p>
             <p>Fechar transforma o líquido de cada funcionário em um pagamento a fazer, dividido por obra, com vencimento em {paymentDateLabel}.</p>
-            {closingBlockers.length>0&&<p><strong>{contar(pendenciasRelatorio.length,"pessoa","pessoas")} a conferir; {motivosTexto}:</strong></p>}
+            {closingBlockers.length>0&&<p><strong>{motivosTexto}:</strong></p>}
             {closingBlockers.map(reason=><div key={reason} className="flex flex-wrap items-center gap-2"><span style={{color:"var(--arcd-danger-text)"}}><Ic n="alert"/> {reason}</span>{acaoDoMotivo(reason)}</div>)}
             {canManageClosing&&<fieldset className="payroll-delay-waiver"><legend>Desconto por atraso</legend>
               <Checkbox label="Não descontar atrasos nesta quinzena" checked={waiveDelayDeduction}
@@ -994,17 +991,14 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
               <ul>{missingCertificates.map(item=><li key={`${item.employeeId}:${item.date}`}>{item.name} · {fmtDateFull(item.date)}</li>)}</ul>
               {canOpenPoint&&<Btn v="secondary" onClick={openPointForPayroll}>Revisar ponto</Btn>}
             </TaskDisclosure>}
-            {(canManageClosing || (shouldCheckCertificates && certificateResult && certificateIssue)) && (
-              <div className="payroll-actions">
-                {shouldCheckCertificates&&certificateResult&&certificateIssue&&<Btn v="secondary" onClick={()=>setCertificateRefresh(value=>value+1)}>Conferir anexos novamente</Btn>}
-                {canManageClosing&&<Btn v={closingBlockers.length?"secondary":"primary"} disabled={closingBlockers.length>0||!rows.some(r=>r.net>0)} onClick={()=>setClosingModal("close")}><Ic n="check"/> Fechar quinzena</Btn>}
-              </div>
-            )}
+            {canManageClosing&&<div className="payroll-actions">
+                <Btn v={closingBlockers.length?"secondary":"primary"} disabled={closingBlockers.length>0||!rows.some(r=>r.net>0)} onClick={()=>setClosingModal("close")}><Ic n="check"/> Fechar quinzena</Btn>
+              </div>}
           </>}
         </section>
       </TaskDisclosure>
       </div>
-      <TaskDisclosure summary={`Composição do pagamento · líquido ${fmt(T.net)}`}>
+      <TaskDisclosure summary={`Composição do pagamento e conferência · líquido ${fmt(T.net)}`}>
       <section className="payroll-summary-strip" aria-label="Composição do pagamento">
         <div><span>Dias + horas extras</span><strong>{fmt(T.gross-T.holidayPay)}</strong></div>
         <div><span>Feriados</span><strong>{fmt(T.holidayPay)}</strong><small>{contar(T.feriadosPagos,"pago","pagos")} · {contar(T.feriadosPerdidos,"perdido","perdidos")}</small></div>
@@ -1013,16 +1007,10 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
         <div><span>Sindicato</span><strong data-tone={T.unionDue>0?"danger":"neutral"}>{T.unionDue>0?`− ${fmt(T.unionDue)}`:fmt(0)}</strong><small>{filterObra==="all"?"A recolher pela construtora":"Desconto rateado nesta obra"}</small></div>
         <div className="payroll-summary-strip__net"><span>Líquido a pagar</span><strong>{fmt(T.net)}</strong><small>Valor final dos pagamentos aos funcionários</small></div>
       </section>
-      </TaskDisclosure>
-
-
-
-      <TaskDisclosure summary={pendenciasRelatorio.length?`${contar(pendenciasRelatorio.length,"pessoa","pessoas")} a conferir`:"Conferência da quinzena"}>
       <section className="payroll-checklist" aria-label="Conferência da folha">
         <p>{contar(totalDiasSemRegistro,"dia sem registro até hoje","dias sem registro até hoje")} · {contar(totalSemPix,"PIX ausente","PIX ausentes")}.</p>
         {totalDiasSemRegistro>0&&<p data-payroll-no-record-note>Dia sem registro não soma valor ao pagamento: lance o ponto para que o dia seja pago.</p>}
         <p>Abra cada funcionário abaixo para conferir a composição. Gerar o relatório não registra um pagamento.</p>
-        {canOpenPoint&&pendenciasRelatorio.length>0&&<Btn v="secondary" onClick={openPointForPayroll}>Abrir gestão do ponto</Btn>}
         {totalSemPix>0&&canOpenEmployees&&<Btn v="secondary" onClick={()=>onTab("equipe")}>Abrir Equipes</Btn>}
       </section>
       </TaskDisclosure>
@@ -1031,10 +1019,10 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
         <span>{contar(rows.length,"registro","registros")}</span>
       </div>
 
-      {rows.length === 0 && <EmptyState title="Nenhuma movimentação nesta quinzena" description="Confira a competência, o grupo e a obra." action={canOpenPoint&&<Btn v="secondary" onClick={openPointForPayroll}>Abrir gestão do ponto</Btn>}/>}
+      {rows.length === 0 && <EmptyState title="Nenhuma movimentação nesta quinzena" description="Confira a competência, o grupo e a obra." action={canOpenPoint&&<Btn v="secondary" onClick={openPointForPayroll}>Revisar ponto</Btn>}/>}
 
       {rows.length>0&&<div className="grid gap-2">
-        {!isMobile&&<Inp label="Buscar funcionário na folha" value={payrollSearch} onChange={setPayrollSearch}/>}
+        <Inp label="Buscar funcionário na folha" value={payrollSearch} onChange={setPayrollSearch}/>
         {!payrollRows.length?<EmptyState title="Nenhum funcionário com esta busca" action={<Btn v="secondary" onClick={()=>setPayrollSearch("")}>Limpar busca</Btn>}/>
           :!isDesktop&&<RecordListPagination pagination={payrollPage} label="funcionários da folha"/>}
       </div>}
@@ -1217,6 +1205,9 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
           <Btn v="secondary" disabled={!rows.length} disabledReason={motivoSemFolha} onClick={() => navigator.clipboard.writeText(buildText()).then(() => showToast("Resumo copiado.")).catch(() => showToast("Não foi possível copiar o resumo.", "error"))}><Ic n="copy" /> Copiar resumo</Btn>
         </div>
       </section>
+      <DreIntegration kind="payroll" currentUser={currentUser} obraId={filterObra==="all"?"":filterObra} year={year} month={month}>
+        <p>Consulta do DRE mensal. A quinzena de 21 a 05 atravessa dois meses; o DRE mantém a competência de cada apontamento.</p>
+      </DreIntegration>
       </>}
     </div>
   );

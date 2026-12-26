@@ -16,11 +16,12 @@ it('orçamento sem composição explica por que não há insumos e bloqueia a pr
     orcamentos:[{id:'orc1',obraId:'o1',versionStatus:'rascunho',etapas:[{id:'e1',nome:'Fundações'}],itens:[{id:'i1',etapaId:'e1',descricao:'Concreto',quantidade:10,precoUnit:500},{id:'i2',etapaId:'e1',descricao:'Aço cancelado',quantidade:1,precoUnit:10,status:'cancelado'}]}]};
   const update=vi.fn(),showToast=vi.fn();
   await act(async()=>root.render(<MarcosCurvaASuprimentos data={data} update={update} showToast={showToast} currentUser={{role:'admin'}}/>));
-  expect(host.textContent).toContain('Nenhum insumo para a Curva A.');
+  expect(host.textContent).toContain('Nenhum material para a Curva A');
   expect(host.textContent).toContain('1 item do orçamento tem só preço unitário');
-  const gerar=[...host.querySelectorAll('button')].find(b=>b.textContent.trim()==='Gerar proposta ABC');
+  const gerar=[...host.querySelectorAll('button')].find(b=>b.textContent.trim()==='Gerar proposta da Curva A');
   expect(gerar.disabled).toBe(true);
   expect(gerar.getAttribute('aria-describedby')).toBe('abc-sem-insumos');
+  expect(host.textContent).toContain('Antes do passo 1');expect(host.textContent).not.toContain('Perfil de fornecimento');
   // Sem curva aprovada não há o que contar: a faixa de zeros não aparece.
   expect(host.querySelector('[aria-label="Indicadores da Curva A"]')).toBeNull();
 });

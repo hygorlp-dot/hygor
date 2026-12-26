@@ -63,3 +63,23 @@ it('trocar de pasta com arquivo escolhido pergunta antes de descartar',async()=>
  expect(el.querySelector('form')).toBeNull();expect(pergunta).toHaveBeenCalledTimes(2);
  pergunta.mockRestore();
 });
+
+it('sem documentos, o vazio oferece escolher arquivos e as ações raras ficam no menu',()=>{
+ mount();
+ const menu=el.querySelector('summary[aria-label="Mais ações dos arquivos"]').closest('details');
+ expect([...menu.querySelectorAll('button')].map(b=>b.textContent)).toEqual(['Adicionar link ou documento','Criar pastas padrão','Atualizar']);
+ act(()=>find('Escolher arquivos').click());
+ expect(el.textContent).toContain('Adicionar arquivos em lote');
+});
+
+it('erro recebe o foco para não ficar fora da vista',()=>{
+ mount();drop([new File(['x'],'a.exe')]);
+ expect(document.activeElement).toBe(el.querySelector('[role="alert"]'));
+});
+
+it('Dossiê é uma aba só para quem acessa Licenciamento',()=>{
+ mount();act(()=>find('Dossiê de licenciamento').click());
+ expect(find('Dossiê de licenciamento').getAttribute('aria-current')).toBe('page');
+ mount({id:'m',role:'mestre',obraId:'w'});
+ expect(find('Dossiê de licenciamento')).toBeUndefined();
+});

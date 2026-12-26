@@ -34,16 +34,16 @@ function LeadRow({lead,owner,onOpen,onMove,busy,isMobile,focusOnMount}){
  const nameRef=useRef(null);
  useEffect(()=>{if(focusOnMount)nameRef.current?.focus();},[focusOnMount]);
  const atrasada=!!lead.proximaAtividadeEm&&Date.parse(lead.proximaAtividadeEm)<Date.now();
- const [target,setTarget]=useState(lead.etapa);
+ const [target,setTarget]=useState(COM_ETAPAS.some(([id])=>id===lead.etapa)?lead.etapa:'');
  const [moving,setMoving]=useState(false),[error,setError]=useState(''),inFlight=useRef(false);
  const move=async()=>{if(inFlight.current)return;inFlight.current=true;setMoving(true);setError('');try{await onMove(lead,target);}catch{setError('Não foi possível confirmar a mudança. Confira a conexão e tente novamente.');}finally{inFlight.current=false;setMoving(false);}};
- return <FormSection title={<RecordAction ref={nameRef} onClick={()=>onOpen(lead)}>{lead.nome}</RecordAction>} description={`${comEtapaLabel(lead.etapa)} · ${fmt(lead.orcamentoEstimado)}`}>
+ return <FormSection title={<RecordAction ref={nameRef} onClick={()=>onOpen(lead)}>{lead.nome}</RecordAction>} description={`${COM_ETAPAS.some(([id])=>id===lead.etapa)?comEtapaLabel(lead.etapa):'Etapa não reconhecida'} · ${fmt(lead.orcamentoEstimado)}`}>
   <p>Responsável: {owner||'Não informado'}</p>
   <p className="pipeline-list__next" data-tone={atrasada?'danger':undefined}>{lead.proximaAtividade||lead.proximaAtividadeEm?`${atrasada?'Atrasada':'Próxima ação'}: ${lead.proximaAtividade||'sem descrição'} · ${lead.proximaAtividadeEm?fmtDateFull(lead.proximaAtividadeEm.slice(0,10)):'sem data'}`:SEM_PROXIMA_ACAO}</p>
   <TaskDisclosure enabled={isMobile} summary="Mover etapa">
-   <Select label={`Mover etapa de ${lead.nome}`} value={target} disabled={busy||moving} onChange={e=>setTarget(e.target.value)} options={COM_ETAPAS.map(([value,label])=>({value,label}))}/>
+   <Select label={`Mover etapa de ${lead.nome}`} value={target} disabled={busy||moving} onChange={e=>setTarget(e.target.value)} options={[...(target?[]:[{value:'',label:'Escolha uma etapa'}]),...COM_ETAPAS.map(([value,label])=>({value,label}))]}/>
    {error&&<p role="alert">{error}</p>}
-   <Button variant="secondary" disabled={busy||moving||target===lead.etapa} onClick={move}>{moving?'Confirmando mudança…':'Mover lead'}</Button>
+   <Button variant="secondary" disabled={busy||moving||!target||target===lead.etapa} onClick={move}>{moving?'Confirmando mudança…':'Mover'}</Button>
   </TaskDisclosure>
  </FormSection>;
 }

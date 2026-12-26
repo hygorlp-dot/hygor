@@ -102,8 +102,8 @@ export function relatorioComercial({ leads = [], todosLeads = leads, vendas = []
   }).filter(linha => linha.leads || linha.vendas);
   const porOrigem = {};
   const origem = chave => (porOrigem[chave] ??= { origem: chave, leads: 0, vendas: 0, receita: 0 });
-  leadsPeriodo.forEach(lead => { origem(lead.origem || "Não informada").leads++; });
-  vendasPeriodo.forEach(venda => { const linha = origem(leadPorId.get(venda.leadId)?.origem || "Não informada"); linha.vendas++; linha.receita += Number(venda.valor) || 0; });
+  leadsPeriodo.forEach(lead => { origem(origemDoLead(lead)).leads++; });
+  vendasPeriodo.forEach(venda => { const linha = origem(origemDoLead(leadPorId.get(venda.leadId))); linha.vendas++; linha.receita += Number(venda.valor) || 0; });
   const fases = gruposDoPipeline(leadsPeriodo, { incluirEncerradas: true }).map(({ id, label, qtd, valor }) => ({ id, label, qtd, valor }));
   return {
     periodo, rotulo: rotuloPeriodo(periodo), vendedores, origens: Object.values(porOrigem), fases,
@@ -118,6 +118,12 @@ export const TEMPERATURAS = Object.freeze([
 
 const normalizar = texto => String(texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
 
+/** Origem do lead como o relatório e o filtro mostram. */
+export const origemDoLead = lead => lead?.origem || "Não informada";
+
+/** Algum dos textos contém a busca, sem diferenciar acento nem maiúscula. */
+export const contemBusca = (textos, busca) => normalizar(textos.join(" ")).includes(normalizar(busca).trim());
+
 /** Pendência da próxima ação do lead: "sem" (sem data), "atrasada" ou "" (em dia, ou lead encerrado). */
 export function situacaoDaAcao(lead, agora = Date.now()) {
   if (ETAPAS_FORA_DO_PAINEL.includes(lead.etapa) || lead.status === "arquivado") return "";
@@ -125,13 +131,13 @@ export function situacaoDaAcao(lead, agora = Date.now()) {
   return Date.parse(lead.proximaAtividadeEm) < agora ? "atrasada" : "";
 }
 
-/** Filtro da tela Relacionamentos: busca livre, próxima ação, etapa, responsável e temperatura. Ação atrasada primeiro. */
-export function filtrarLeads(leads = [], { busca = "", etapa = "", responsavelId = "", temperatura = "", acao = "" } = {}, agora = Date.now()) {
-  const termo = normalizar(busca).trim();
-  return leads.filter(lead => (!termo || normalizar([lead.nome, lead.telefone, lead.email, lead.cidade, lead.servico, lead.origem].join(" ")).includes(termo))
+/** Filtro da tela Relacionamentos: busca livre, próxima ação, etapa, responsável, temperatura e origem. Ação atrasada primeiro. */
+export function filtrarLeads(leads = [], { busca = "", etapa = "", responsavelId = "", temperatura = "", acao = "", origem = "" } = {}, agora = Date.now()) {
+  return leads.filter(lead => contemBusca([lead.nome, lead.telefone, lead.email, lead.cidade, lead.servico, lead.origem], busca)
     && (!etapa || lead.etapa === etapa)
     && (!responsavelId || (responsavelId === "sem" ? !lead.responsavelId : lead.responsavelId === responsavelId))
     && (!temperatura || lead.temperatura === temperatura)
+    && (!origem || origemDoLead(lead) === origem)
     && (!acao || situacaoDaAcao(lead, agora) === acao))
     .sort((a, b) => (situacaoDaAcao(b, agora) === "atrasada") - (situacaoDaAcao(a, agora) === "atrasada"));
 }

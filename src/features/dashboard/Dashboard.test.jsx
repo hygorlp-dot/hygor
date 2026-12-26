@@ -55,3 +55,14 @@ it('mostra as 5 pendências mais graves e abre o resto em Ver todas; a falha do 
   await act(async()=>botao('Tentar de novo').click());
   expect(container.textContent).not.toContain('Clima, notícias e índices não carregaram');
 });
+
+it('Operação em campo fica recolhida com o resumo de hoje, e os leads mostram etapa e quantidade',async()=>{
+  const onTab=vi.fn(),base={...data(),rdos:[],comercial:{leads:[{id:'l1',etapa:'novo'},{id:'l2',etapa:'novo'},{id:'l3',etapa:'proposta'}]}};
+  await act(async()=>root.render(<Dashboard data={base} update={vi.fn()} showToast={vi.fn()} onTab={onTab} onAbrirObra={vi.fn()} ultimaSync={null} currentUser={{id:'a',nome:'Admin',role:'admin'}} onBuscar={vi.fn()} onAtualizar={vi.fn()}/>));
+  const operacao=container.querySelector('.dashboard-daily');
+  expect(operacao.open).toBe(false);
+  expect(operacao.querySelector('summary').textContent).toContain('Hoje: 0 presenças · 0 faltas · 0 de 1 diário concluído');
+  await act(async()=>[...operacao.querySelectorAll('button')].find(b=>b.textContent==='Abrir Diário de obra').click());
+  expect(onTab).toHaveBeenCalledWith('rdo');
+  expect(container.textContent).toContain('Leads por etapa: Novo 2 · Qualificado 0 · Proposta 1 · Negociação 0');
+});

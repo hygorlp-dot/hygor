@@ -22,7 +22,7 @@ it("sem consulta válida mostra só o erro, com Tentar de novo, sem indicadores 
   expect(container.textContent).not.toContain("mantendo a última consulta");
   expect(container.textContent).not.toContain("Aguardando consulta");
   expect(container.textContent).not.toContain("Em atividade");
-  expect(container.textContent).toContain("Consulta não concluída");
+  expect(container.textContent).toContain("As batidas continuam guardadas; só a consulta falhou");
   expect(botao("Atualizar")).toBeUndefined();
   act(() => botao("Tentar de novo").click());
   expect(carregar).toHaveBeenCalledOnce();
@@ -48,4 +48,9 @@ it("o indicador filtra a situação sem zerar os outros, e as obras vazias apare
   expect(kpi("Faltas confirmadas").getAttribute("aria-pressed")).toBe("true");
   expect(kpi("Em atividade").querySelector("strong").textContent).toBe("1");
   expect(container.querySelectorAll(".equipe-obras__pessoa")).toHaveLength(1);
+  // Com resultado na lista, o filtro também sai num clique só.
+  act(() => botao("Limpar filtros").click());
+  expect(kpi("Faltas confirmadas").getAttribute("aria-pressed")).toBe("false");
+  expect(container.querySelectorAll(".equipe-obras__pessoa")).toHaveLength(2);
+  expect(botao("Limpar filtros")).toBeUndefined();
 });

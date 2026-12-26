@@ -1,5 +1,4 @@
-.reconciliation-support { margin-block: var(--arcd-space-1); }
-.reconciliation-support summary { cursor: pointer; padding: var(--arcd-space-1) 0; color: var(--arcd-text-secondary); }
+.reconciliation-support > summary { color: var(--arcd-text-secondary); }
 .reconciliation-review__reason { margin-top: var(--arcd-space-3); color: var(--arcd-warning-text); }
 .reconciliation-review__position{padding-block:var(--arcd-space-3);border-block:var(--arcd-border-width) solid var(--arcd-border-default)}
 .reconciliation-review__position dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--arcd-space-3);margin:0;font-variant-numeric:tabular-nums}
@@ -96,7 +95,8 @@
 @media(max-width:767px){.reconciliation-workspace .workspace-filters__fields {grid-template-columns:minmax(0,1fr);}}
 .reconciliation-workspace .workspace-filters__fields > .reconciliation-category { flex:1 1 13rem;min-width:0; }
 .reconciliation-workspace .reconciliation-actions__primary { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start; }
-.reconciliation-workspace .reconciliation-actions__primary > .mrc-button:first-child { grid-column:1/-1;width:100%; }
+.reconciliation-workspace .reconciliation-movement__name { font-size:var(--arcd-type-caption);font-weight:600;line-height:1.35;overflow-wrap:anywhere; }
+.reconciliation-workspace :is(.reconciliation-movement__source,.reconciliation-pix-evidence) { margin-inline-start:0; }
 .reconciliation-workspace .reconciliation-actions__primary > .mrc-button { min-width:0;white-space:normal;word-break:normal;overflow-wrap:normal; }
 .reconciliation-workspace .reconciliation-actions > .mrc-button { flex-basis:100%; }
 
@@ -109,3 +109,4 @@
 .record-more.reconciliation-queue-more>summary{min-block-size:var(--arcd-control-height);min-inline-size:var(--arcd-control-height)}
 .record-more.reconciliation-queue-more>:is(summary,div){scroll-margin-block-end:calc(var(--arcd-mobile-nav-height) + var(--arcd-space-4) + env(safe-area-inset-bottom))}
 @media(max-width:767px){.record-more.reconciliation-queue-more>div{inset-inline-end:auto;inset-inline-start:0}}
+@media(min-width:1200px) { .reconciliation-desk:not([data-review-open="true"]) .reconciliation-table th:nth-child(2) { width: 100px; } }

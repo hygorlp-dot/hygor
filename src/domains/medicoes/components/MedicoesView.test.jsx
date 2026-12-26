@@ -22,7 +22,7 @@ it('sem valor de contrato mostra Contrato não informado e explica a modalidade'
   expect(container.textContent).toContain('Nenhuma medição registrada nesta obra.');
   expect([...container.querySelectorAll('button')].some(b=>b.textContent==='Lançar a primeira medição')).toBe(true);
   expect(container.textContent).toContain('Valor do contrato não informado no cadastro da obra');
-  expect(container.textContent).toContain('Duplicidade é o mesmo custo contado duas vezes');
+  expect(container.textContent).not.toContain('Histórico de conferência das duplicidades');
 });
 it('com contrato informado mostra o saldo e o vigente',()=>{
   mount({id:'o',name:'Obra A',contractType:'fixed_labor',billingType:'livre',contractValue:1000});
@@ -87,4 +87,41 @@ it('fechar a administração pede confirmação com obra, mês e valor',async()=
   await fechar();
   expect(dispatch).toHaveBeenCalledTimes(1);
   perguntar.mockRestore();
+});
+
+it('pendente só pede atenção com vencida, o título distingue parcelas do mês e a lista pagina',()=>{
+  const m=(i,extra={})=>({id:`m${i}`,obraId:'o',competencia:'2099-10',tipo:'livre',valorPrevisto:100,descricao:`Etapa ${i}`,dataVencimento:'2099-10-10',...extra});
+  const obra={id:'o',name:'Obra A',billingType:'livre',contractValue:5000};
+  mount(obra,Array.from({length:14},(_,i)=>m(i)));
+  expect(kpi('Pendente').hasAttribute('data-tone')).toBe(false);
+  expect(container.querySelectorAll('details.record-more')).toHaveLength(12);
+  expect(container.textContent).toContain('1–12 de 14 medições');
+  expect(container.querySelector('summary[aria-label="Mais ações da medição de Outubro 2099 · Etapa 0"]')).toBeTruthy();
+  act(()=>root.unmount());container.remove();
+  mount(obra,[m(1),m(2,{dataVencimento:'2020-01-01'})]);
+  expect(kpi('Pendente').getAttribute('data-tone')).toBe('warning');
+});
+it('substituir medições existentes pede confirmação com a quantidade e desistir não grava',async()=>{
+  const obra={id:'o',name:'Obra A',billingType:'mensal_fixo',contractType:'fixed_labor',parcelaMensal:500,totalParcelas:2,contractStart:'2099-01-01',diaVenc1:5};
+  const medicoes=[{id:'g',obraId:'o',competencia:'2098-12',tipo:'mensal_fixo',valorPrevisto:300,origem:'geracao_contrato',dataVencimento:'2098-12-05'},{id:'manual',obraId:'o',competencia:'2098-11',tipo:'livre',valorPrevisto:70,dataVencimento:'2098-11-05'}];
+  const dispatch=vi.fn(async()=>({ok:true})),perguntar=vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<MedicoesView data={{obras:[obra],medicoes,medicoesObra:[]}} currentUser={{id:'u',role:'admin'}} showToast={()=>{}} dispatchCommand={dispatch}/>));
+  const botao=texto=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===texto);
+  act(()=>botao('Gerar parcelas').click());
+  act(()=>document.querySelector('[role=dialog] input[type=checkbox]').click());
+  await act(async()=>botao('Gerar 2 parcelas').click());
+  expect(perguntar.mock.calls[0][0]).toMatch(/Substituir 1 medição de Obra A\?[\s\S]*R\$\s?300,00/);
+  expect(dispatch).not.toHaveBeenCalled();
+  await act(async()=>botao('Gerar 2 parcelas').click());
+  expect(dispatch).toHaveBeenCalledTimes(1);
+  expect(dispatch.mock.calls[0][0]().payload).toMatchObject({overwrite:true,obraId:'o'});
+  perguntar.mockRestore();
+});
+it('recebimento acima do saldo diz por que não confirma',()=>{
+  mount({id:'o',name:'Obra A',billingType:'livre',contractValue:5000},[{id:'m',obraId:'o',competencia:'2099-10',tipo:'livre',valorPrevisto:100,dataVencimento:'2099-10-10'}]);
+  act(()=>[...container.querySelectorAll('button')].find(b=>b.textContent==='Registrar recebimento').click());
+  const valor=document.querySelector('[role=dialog] input[type=number]');
+  act(()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(valor,'150');valor.dispatchEvent(new Event('input',{bubbles:true}));});
+  expect(document.querySelector('[role=dialog]').textContent).toContain('O valor passa do saldo da parcela.');
 });

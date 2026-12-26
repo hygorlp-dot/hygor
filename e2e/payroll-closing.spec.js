@@ -94,8 +94,8 @@ test("Folha bloqueia o fechamento até a conferência do atestado pendente",asyn
   expect(parseFloat(await group.evaluate(node=>getComputedStyle(node).gap))).toBeGreaterThan(0);
   if(page.viewportSize().width>=1100){
     const [closeBounds,retryBounds]=await Promise.all([close.boundingBox(),retry.boundingBox()]);
-    expect(Math.abs(closeBounds.y-retryBounds.y)).toBeLessThanOrEqual(1);
-    expect(closeBounds.x-(retryBounds.x+retryBounds.width)).toBeGreaterThan(0);
+    // A ação fica na linha do motivo, acima do botão de fechar.
+    expect(closeBounds.y).toBeGreaterThan(retryBounds.y+retryBounds.height);
   }
   await closing.getByText("Ver atestados pendentes",{exact:true}).click();
   await expect(closing.getByText("Operário QA · 18/09/2026",{exact:true})).toBeVisible();

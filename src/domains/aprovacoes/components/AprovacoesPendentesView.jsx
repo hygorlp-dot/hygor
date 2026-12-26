@@ -7,9 +7,9 @@
 
 import { useMemo, useRef, useState } from "react";
 import { purchaseUnitOf, referenceTotalOf } from "../../compras/unit-conversion";
-import { Btn, Ic, Inp, PageHero } from "../../../legacy/ui.jsx";
+import { Btn, Ic, Inp, PageHero, Sel } from "../../../legacy/ui.jsx";
 import { SETORES_APROVACAO } from "../../administracao/LegacySettings.jsx";
-import { fmt } from "../../../legacy/format.js";
+import { fmt, fmtDateFull, today } from "../../../legacy/format.js";
 import { OPERATIONAL_COMMAND } from "../../sync/operational-commands";
 import {pendingApprovalStages,requestsWithoutApprovalFlow} from '../approval-inbox.js';
 import {useWorkflow} from '../../../features/workflow/WorkflowNavigation.jsx';
@@ -19,8 +19,15 @@ import {EmptyState} from '../../../design-system/patterns/FeedbackState.jsx';
 import {contar} from '../../../design-system/copy.js';
 import {confirmar} from '../../../design-system/confirmacao.js';
 import {Button} from '../../../design-system/primitives/Button.jsx';
-import {fmtDateFull} from '../../../legacy/format.js';
 import {TaskDisclosure} from '../../../design-system/patterns/TaskDisclosure.jsx';
+
+const totalDe = sol => (sol.itens||[]).reduce((s,i)=>s+referenceTotalOf(i),0);
+
+// `comTotal`: só onde o título do quadro não traz o valor.
+const ResumoSolicitacao = ({sol,comTotal=false}) => {
+  const dias = Math.round((Date.parse(today())-Date.parse(sol.necessidade))/864e5);
+  return <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{contar((sol.itens||[]).length,"item","itens")}{comTotal&&` · ${fmt(totalDe(sol))}`} · Solicitante: {sol.solicitanteNome||"Não informado"} · Necessário em: {sol.necessidade?fmtDateFull(sol.necessidade):"Prazo não definido"}{dias>0&&<strong style={{color:"var(--arcd-danger-text)"}}> · vencido há {contar(dias,"dia","dias")}</strong>}</p>;
+};
 
 // Rótulo legível da entidade por trás de uma instância de aprovação - hoje
 // só conhece solicitação de compra (único tipo com resolvedores reais); um
@@ -30,8 +37,7 @@ const rotuloEntidadeAprovacao = (instancia, data) => {
     const sol = (data.solicitacoesCompra||[]).find(s => s.id === instancia.entidadeId);
     if (!sol) return "Solicitação de compra removida";
     const obraNome = (data.obras||[]).find(o => o.id === sol.obraId)?.name || "Obra";
-    const valor = (sol.itens||[]).reduce((s,i)=>s+referenceTotalOf(i),0);
-    return `Solicitação ${sol.numero} · ${obraNome} · ${fmt(valor)}`;
+    return `Solicitação ${sol.numero} · ${obraNome} · ${fmt(totalDe(sol))}`;
   }
   if (instancia.entidadeTipo === "pagamentoTerceiro") {
     const pag = (data.pagsTerceiros||[]).find(p => p.id === instancia.entidadeId);
@@ -51,13 +57,17 @@ function AprovacoesPendentes({ data, showToast, currentUser, dispatchCommand = n
   const [erros,setErros]=useState({});
   const [enviando,setEnviando]=useState("");
   const [busca,setBusca]=useState("");
+  const [obraFiltro,setObraFiltro]=useState("");
   const travado=useRef(false),campos=useRef({});
   const solicitacaoDe=instancia=>instancia.entidadeTipo==="solicitacaoCompra"&&(data.solicitacoesCompra||[]).find(s=>s.id===instancia.entidadeId&&(!currentUser?.obraId||s.obraId===currentUser.obraId))||null;
   // Quem tem prazo mais próximo aparece primeiro; sem prazo fica no fim.
   const pendentes=useMemo(()=>pendingApprovalStages(data,currentUser).map(item=>({...item,sol:solicitacaoDe(item.instancia),rotulo:rotuloEntidadeAprovacao(item.instancia,data)}))
     .sort((a,b)=>(a.sol?.necessidade||"9999").localeCompare(b.sol?.necessidade||"9999")),[data,currentUser]);
   const termo=busca.trim().toLocaleLowerCase("pt-BR");
-  const visiveis=termo?pendentes.filter(({rotulo,sol})=>`${rotulo} ${sol?.solicitanteNome||""}`.toLocaleLowerCase("pt-BR").includes(termo)):pendentes;
+  const obraDe=item=>item.sol?.obraId||item.instancia.contexto?.obraId;
+  const obras=(data.obras||[]).filter(o=>pendentes.some(item=>obraDe(item)===o.id));
+  const obra=obras.some(o=>o.id===obraFiltro)?obraFiltro:"";
+  const visiveis=pendentes.filter(item=>(!obra||obraDe(item)===obra)&&`${item.rotulo} ${item.sol?.solicitanteNome||""}`.toLocaleLowerCase("pt-BR").includes(termo));
   const admin=currentUser?.role==="admin"&&podeAcessarAba(currentUser,"admin_central");
   const semFluxo=requestsWithoutApprovalFlow(data,currentUser);
   const abrirSolicitacao=sol=>navigate?.('cmp',{obraId:sol.obraId},{record:{type:'purchaseRequest',id:sol.id}});
@@ -99,11 +109,12 @@ function AprovacoesPendentes({ data, showToast, currentUser, dispatchCommand = n
         ?`Isso não quer dizer que todas as solicitações de compra estão aprovadas: ${contar(semFluxo.length,"solicitação está","solicitações estão")} sem regra de aprovação e aparece${semFluxo.length===1?"":"m"} logo abaixo.`
         :"Isso não quer dizer que todas as solicitações de compra estão aprovadas. Em Compras você vê as que estão em análise ou com outra pessoa."}
       action={podeAcessarAba(currentUser,'cmp')&&navigate?<Button variant="secondary" onClick={()=>navigate('cmp',{})}>Abrir Compras</Button>:null}/>}
+    {obras.length>1&&<Sel label="Obra" value={obra} onChange={setObraFiltro} options={[{v:"",l:"Todas as obras"},...obras.map(o=>({v:o.id,l:o.name}))]}/>}
     {pendentes.length>5&&<Inp label="Buscar pedido" value={busca} onChange={setBusca} placeholder="Número, obra ou solicitante"/>}
-    {!!pendentes.length&&!visiveis.length&&<EmptyState headingLevel={2} title="Nenhum pedido com esta busca" action={<Button variant="secondary" onClick={()=>setBusca("")}>Limpar busca</Button>}/>}
+    {!!pendentes.length&&!visiveis.length&&<EmptyState headingLevel={2} title="Nenhum pedido com esta busca" action={<Button variant="secondary" onClick={()=>{setBusca("");setObraFiltro("");}}>Limpar busca</Button>}/>}
     {visiveis.map(({instancia,etapas,sol,rotulo})=><div key={instancia.id} className="mrc-box mrc-box--padded flex flex-col gap-[var(--arcd-space-3)]">
       <h2 style={{fontSize:"var(--arcd-type-card-title)"}}>{rotulo}</h2>
-      {sol&&<p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{contar((sol.itens||[]).length,"item","itens")} · Solicitante: {sol.solicitanteNome||"Não informado"} · Necessário em: {sol.necessidade?fmtDateFull(sol.necessidade):"Prazo não definido"}</p>}
+      {sol&&<ResumoSolicitacao sol={sol}/>}
       {sol&&podeAcessarAba(currentUser,'cmp')&&navigate&&<span><Button variant="secondary" onClick={()=>abrirSolicitacao(sol)}>Consultar solicitação · {sol.numero}</Button></span>}
       {sol?.itens?.length>0&&<TaskDisclosure summary="Ver itens"><ul>{sol.itens.map((item,i)=><li key={item.id||i}>{[item.descricao||item.nome||"Item sem descrição",`${Number(item.quantidade??item.qtd??0).toLocaleString("pt-BR")} ${purchaseUnitOf(item)}`.trim(),fmt(referenceTotalOf(item))].join(" · ")}</li>)}</ul></TaskDisclosure>}
       {etapas.map(({etapa,resultado})=>{const chave=`${instancia.id}:${etapa.id}`;return <div key={etapa.id} style={{borderTop:"var(--arcd-border-width) solid var(--arcd-border-subtle)",paddingTop:"var(--arcd-space-3)",display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>
@@ -117,9 +128,9 @@ function AprovacoesPendentes({ data, showToast, currentUser, dispatchCommand = n
     </div>)}
     {semFluxo.length>0&&<TaskDisclosure defaultOpen={!pendentes.length} summary={`Solicitações sem regra de aprovação (${semFluxo.length})`}>
      <p>Nenhuma regra de aprovação da empresa vale para estas solicitações, então não dá para decidir por aqui. {admin?"Confira a regra na Central do administrador, em Aprovações":"Abra a solicitação e peça ao administrador para conferir a regra em Aprovações"}; o sistema não cria aprovação sozinho.</p>
-     {admin&&navigate&&<Button variant="secondary" onClick={()=>navigate("admin_central",{},{action:"open-approvals"})}>Abrir regras de aprovação</Button>}
+     {admin&&navigate&&<span><Button variant="secondary" onClick={()=>navigate("admin_central",{},{action:"open-approvals"})}>Abrir regras de aprovação</Button></span>}
      {semFluxo.map(sol=><FormSection key={sol.id} title={sol.numero} description={(data.obras||[]).find(o=>o.id===sol.obraId)?.name||'Obra não disponível'}>
-      <p>Solicitante: {sol.solicitanteNome||'Não informado'} · Necessário em: {sol.necessidade?fmtDateFull(sol.necessidade):'Prazo não definido'}</p>
+      <ResumoSolicitacao sol={sol} comTotal/>
       {navigate&&<Button variant="secondary" style={{marginTop:"var(--arcd-space-3)"}} onClick={()=>abrirSolicitacao(sol)}>Abrir solicitação · {sol.numero}</Button>}
      </FormSection>)}
     </TaskDisclosure>}

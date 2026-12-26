@@ -12,6 +12,7 @@ const asset = { id: "a1", assetTag: "PAT-000001", name: "Serra mármore 110mm", 
   acquisitionValue: 1500, location: { label: "Sede" }, invoice: { number: "471827" }, version: 1 };
 const botoes = () => [...container.querySelectorAll("button")];
 const porRotulo = rotulo => botoes().find(b => (b.getAttribute("aria-label") || b.textContent).trim() === rotulo);
+const gatilho = () => container.querySelector('summary[aria-label="Mais ações de Serra mármore 110mm"]');
 
 beforeEach(async () => {
   // A tela usa matchMedia para o layout; o teste simula um computador.
@@ -25,30 +26,16 @@ it("cada bem tem uma ação direta e as demais num menu", async () => {
   expect(porRotulo("Abrir cadastro de Serra mármore 110mm")).toBeTruthy();
   expect(porRotulo("Editar")).toBeUndefined();
   expect(porRotulo("Mover")).toBeTruthy();
-  expect(porRotulo("Histórico")).toBeUndefined();
-  const gatilho = porRotulo("Mais ações de Serra mármore 110mm");
-  expect(gatilho.getAttribute("aria-expanded")).toBe("false");
-  await act(async () => gatilho.click());
-  expect(gatilho.getAttribute("aria-expanded")).toBe("true");
-  const itens = [...container.querySelectorAll("[role=menuitem]")].map(i => i.textContent);
+  const itens = [...gatilho().parentElement.querySelectorAll("button")].map(b => b.textContent.trim());
   expect(itens).toEqual(["Histórico", "Alterar situação…"]);
-  expect(document.activeElement.textContent).toBe("Histórico");
+  expect(gatilho().parentElement.open).toBe(false);
 });
 
 it("Esc fecha o menu e devolve o foco ao botão que o abriu", async () => {
-  const gatilho = porRotulo("Mais ações de Serra mármore 110mm");
-  await act(async () => gatilho.click());
-  await act(async () => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-  expect(container.querySelector("[role=menu]")).toBeNull();
-  expect(document.activeElement).toBe(gatilho);
-});
-
-it("fecha quando o foco sai do menu", async () => {
-  await act(async () => porRotulo("Mais ações de Serra mármore 110mm").click());
-  const fora = document.createElement("button"); document.body.append(fora);
-  await act(async () => fora.focus());
-  expect(container.querySelector("[role=menu]")).toBeNull();
-  fora.remove();
+  gatilho().parentElement.open = true;
+  await act(async () => porRotulo("Histórico").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  expect(gatilho().parentElement.open).toBe(false);
+  expect(document.activeElement).toBe(gatilho());
 });
 
 it("mostra o valor de aquisição alinhado na linha", () => {
@@ -77,8 +64,7 @@ it("com busca sem resultado, Limpar filtros aparece e restaura a lista", async (
 const noDialogo = texto => [...document.querySelectorAll('[role="dialog"] button')].find(b => b.textContent.trim() === texto);
 const abrirSituacao = async props => {
   await act(async () => root.render(<PatrimonioEmpresaView data={{ companyAssets: [asset] }} showToast={vi.fn()} dispatchCommand={vi.fn()} {...props} />));
-  await act(async () => porRotulo("Mais ações de Serra mármore 110mm").click());
-  await act(async () => [...container.querySelectorAll("[role=menuitem]")].find(i => i.textContent === "Alterar situação…").click());
+  await act(async () => porRotulo("Alterar situação…").click());
   const select = document.querySelector('[role="dialog"] select');
   await act(async () => { select.value = "baixado"; select.dispatchEvent(new Event("change", { bubbles: true })); });
 };
@@ -104,8 +90,7 @@ it("baixa exige motivo à vista, avisa a consequência e só então envia", asyn
 it("histórico mostra o evento em português", async () => {
   const comHistorico = { ...asset, operationalHistory: [{ id: "h1", type: "ASSET_STATUS_CHANGED", after: { status: "manutencao" } }] };
   await act(async () => root.render(<PatrimonioEmpresaView data={{ companyAssets: [comHistorico] }} showToast={vi.fn()} dispatchCommand={vi.fn()} />));
-  await act(async () => porRotulo("Mais ações de Serra mármore 110mm").click());
-  await act(async () => container.querySelector("[role=menuitem]").click());
+  await act(async () => porRotulo("Histórico").click());
   expect(document.querySelector('[role="dialog"]').textContent).toContain("Situação alterada: Manutenção");
   expect(document.querySelector('[role="dialog"]').textContent).not.toContain("ASSET_");
 });
@@ -118,4 +103,12 @@ it("o aviso de bens sem documento leva à lista filtrada", async () => {
   await act(async () => aviso.click());
   expect(container.textContent).toContain("Serra mármore 110mm");
   expect(porRotulo("Abrir cadastro de Betoneira")).toBeUndefined();
+});
+
+it("nota que não pode ser lida explica o motivo no próprio diálogo", async () => {
+  await act(async () => porRotulo("Importar nota fiscal").click());
+  const dialogo = document.querySelector('[role="dialog"]'), campo = dialogo.querySelector("input[type=file]");
+  Object.defineProperty(campo, "files", { value: [new File(["x"], "nota.zip", { type: "application/zip" })] });
+  await act(async () => campo.dispatchEvent(new Event("change", { bubbles: true })));
+  expect(dialogo.querySelector("[role=alert]").textContent).toContain("Formato não reconhecido");
 });

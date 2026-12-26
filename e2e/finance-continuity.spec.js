@@ -64,7 +64,7 @@ test('WF05 documento, obrigação e banco preservam a origem sem gravar',async({
  await page.getByRole('button',{name:'Voltar à central de documentos',exact:true}).click();await expect(page.getByLabel('Pesquisar documento ou fornecedor')).toHaveValue('123');await expect(aside).toBeVisible();
  expect(app.commands).toHaveLength(0);expect(app.closing).toHaveLength(0);expect(app.errors).toEqual([]);expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1)).toBe(false);
  await page.screenshot({path:test.info().outputPath('wf05-retorno-documentos.png')});
- await openFinanceModule(page,'Conciliação');await expect(page.locator('summary').filter({hasText:'Consultas e automação'})).toContainText('Automação pausada');expect(app.commands).toHaveLength(0);
+ await openFinanceModule(page,'Conciliação');await expect(page.locator('summary').filter({hasText:'Mais opções'})).toContainText('Automação pausada');expect(app.commands).toHaveLength(0);
 });
 
 test('WF06 corrige a origem, conserva formulário rejeitado e retorna à competência',async({page})=>{

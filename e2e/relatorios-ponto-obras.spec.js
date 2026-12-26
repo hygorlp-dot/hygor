@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import ExcelJS from 'exceljs';
+import {selectWorkspaceArea} from './helpers/workspace-navigation.js';
 test('consulta e exporta as duas visões sem gravações',async({page},info)=>{
  const calls=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
  const marcacoes=['07:00','16:00'].map(h=>({id:h,employeeId:'p',obraCapturaId:'a',horaConfiavel:true,metodo:'facial',marcadoEm:`2026-11-03T${h}:00-03:00`}));
@@ -34,7 +35,7 @@ test('aba integrada ao app mantém navegação e ajuda no desktop e celular',asy
  await page.goto('/');await page.locator('#login-email').fill(user.email);await page.locator('#login-senha').fill('isolated');await page.getByRole('button',{name:'Acessar central MARCELL'}).click();
  await expect(page.locator('#login-email')).toHaveCount(0);await page.keyboard.press('Control+k');
  const busca=page.getByPlaceholder('Buscar obra, lead, pedido, funcionário, tela...');await busca.fill('Ponto eletrônico');await busca.locator('xpath=../..').getByRole('button').filter({hasText:'Ponto eletrônico'}).click();
- await page.getByRole('tab',{name:'Relatórios por obra',exact:true}).click();
+ await selectWorkspaceArea(page,'Consultas do ponto eletrônico','Relatórios por obra');
  await expect(page.getByLabel('Obra do relatório')).toBeVisible();
  await expect(page.getByRole('heading',{name:'Nenhum registro neste filtro'})).toBeVisible();
  const abas=await page.getByRole('tablist',{name:'Consultas do ponto eletrônico'}).boundingBox();

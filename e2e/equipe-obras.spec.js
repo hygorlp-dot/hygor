@@ -39,7 +39,7 @@ test("painel responsivo: filtros, detalhes, atualização e reconexão", async (
   await expect(obrasVazias.getByText("Galpão Industrial", { exact: true })).toBeHidden();
   await obrasVazias.locator("summary").click();
   await expect(obrasVazias.getByText("Galpão Industrial", { exact: true })).toBeVisible();
-  await expect(page.getByText("Faltas confirmadas (1)")).toBeVisible();
+  await expect(page.getByText("Faltas confirmadas · 1")).toBeVisible();
   await page.getByRole("button", { name: /^José/ }).click();
   await expect(page.getByRole("dialog")).toContainText("Entrada");
   await page.keyboard.press("Escape");

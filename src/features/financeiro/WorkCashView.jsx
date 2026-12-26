@@ -5,12 +5,16 @@ import {Input} from "../../design-system/primitives/Input.jsx";
 import {Select} from "../../design-system/primitives/Select.jsx";
 import {PageHeader} from "../../design-system/patterns/PageHeader.jsx";
 import {EmptyState} from "../../design-system/patterns/FeedbackState.jsx";
+import {ScopeNote} from "../../design-system/patterns/ScopeNote.jsx";
+import {RecordListPagination} from "../../design-system/data/RecordListPagination.jsx";
+import {useRecordPage} from "../../design-system/data/useRecordPage.js";
 import {TaskDisclosure} from "../../design-system/patterns/TaskDisclosure.jsx";
 import {RecordMore} from "../../design-system/primitives/RecordMore.jsx";
 import {contar} from "../../design-system/copy.js";
 import {pedirMotivo} from "../../design-system/confirmacao.js";
 import {podeAcessarAba} from "../../domains/administracao/abas-acesso.js";
 import {active,toCents} from "../../domains/financeiro/facts.js";
+import {financialSearchText} from "../../domains/financeiro/search.js";
 import {financialDateLabel,isFinancialDate} from "../../domains/financeiro/dates.js";
 import {documentEvidenceInfo,entryEvidenceDocuments} from "../../domains/financeiro/document-evidence.js";
 import {calculateWorkCash,workCashNature} from "../../domains/financeiro/work-cash.js";
@@ -31,6 +35,7 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
   const [form,setForm]=useState(null);
   const [pending,setPending]=useState(false);
   const [mes,setMes]=useState("");
+  const [busca,setBusca]=useState("");
   useSyncedWorkObra(selected,setSelected,{allowedIds:works.map(work=>work.id),fixed:form?selected:""});
   const obra=enabled.find(work=>work.id===selected);
   const cash=useMemo(()=>calculateWorkCash(data,selected),[data.caixaObra,selected]);
@@ -42,7 +47,10 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
   const focused=cash.movimentos.find(item=>item.id===opening);
   const rows=focused ? [focused,...cash.movimentos.filter(item=>item.id!==focused.id)] : cash.movimentos;
   const meses=[...new Set(rows.map(item=>String(item.data||"").slice(0,7)))].filter(Boolean).sort().reverse();
-  const doMes=meses.includes(mes) ? rows.filter(item=>item===focused||String(item.data||"").startsWith(mes)) : rows;
+  const mesAtivo=meses.includes(mes)?mes:"";
+  const termo=financialSearchText(busca).trim();
+  const filtradas=rows.filter(item=>item===focused||(String(item.data||"").startsWith(mesAtivo)&&financialSearchText([item.descricao,workCashNature(item),item.comprovante].join(" ")).includes(termo)));
+  const pagina=useRecordPage("caixa",filtradas,JSON.stringify([mesAtivo,termo,opening]),selected);
   const amount=toCents(form?.valor);
   const nextBalance=cash.saldo+(form?.tipo==="aporte"?amount:-amount)/100;
   const canSave=amount>0 && isFinancialDate(form?.data) && (form.tipo==="aporte" || toCents(nextBalance)>=0);
@@ -106,16 +114,18 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
           <Button disabled={pending} onClick={()=>setForm(newMovement("despesa"))}>Registrar despesa</Button>
           <Button variant="secondary" disabled={pending} onClick={()=>setForm(newMovement("aporte"))}>Registrar aporte</Button>
         </div>}
+        {!canManage&&<ScopeNote title="Só consulta">Seu perfil vê o caixa, mas não registra nem cancela lançamentos.</ScopeNote>}
         <section className="work-cash__panel" aria-label="Extrato do caixa">
           <header className="work-cash__row"><h2>Extrato do caixa</h2>
-            {rows.length>0&&<Button variant="quiet" onClick={()=>onReport(obra,cash)}>{meses.includes(mes)?"PDF de todos os meses":"PDF do extrato"}</Button>}
+            {rows.length>0&&<Button variant="quiet" onClick={()=>onReport(obra,cash)}>{mesAtivo||termo?"PDF de todos os meses":"PDF do extrato"}</Button>}
           </header>
-          {meses.length>1&&<div className="work-cash__movement"><Select label="Mês do extrato" value={meses.includes(mes)?mes:""} onChange={event=>setMes(event.target.value)}>
+          {rows.length>1&&<div className="work-cash__movement work-cash__filters"><Input type="search" label="Buscar no extrato" value={busca} onChange={event=>setBusca(event.target.value)}/>{meses.length>1&&<Select label="Mês do extrato" value={mesAtivo} onChange={event=>setMes(event.target.value)}>
             <option value="">Todos os meses</option>{meses.map(item=><option key={item} value={item}>{item.split("-").reverse().join("/")}</option>)}
-          </Select></div>}
+          </Select>}</div>}
           {opening&&!focused&&<p role="status">O movimento de origem não está disponível neste caixa.</p>}
           {!rows.length&&<EmptyState inset title="Nenhum movimento no caixa" description="Para recursos que passaram pelo banco, comece na Conciliação. A transferência aparece aqui com o vínculo bancário."/>}
-          {doMes.map(movement=>{
+          {rows.length>0&&!filtradas.length&&<EmptyState inset title="Nenhum lançamento nesta busca" action={<Button variant="secondary" onClick={()=>{setBusca("");setMes("");}}>Ver todos</Button>}/>}
+          {pagina.rows.map(movement=>{
             const transaction=(data.transacoes||[]).find(item=>movement.transacaoId && item.id===movement.transacaoId && active(item));
             const bankId=transaction?.id;
             const documents=entryEvidenceDocuments({record:movement,documents:transaction?.documentos});
@@ -146,6 +156,7 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
               </TaskDisclosure>
             </article>;
           })}
+          {pagina.pageCount>1&&<div className="work-cash__movement"><RecordListPagination pagination={pagina} label="lançamentos"/></div>}
         </section>
         {history.length>0&&<TaskDisclosure summary={contar(history.length,"lançamento cancelado ou estornado","lançamentos cancelados ou estornados")}>
           <ul>{history.map(item=><li key={item.id}>{item.descricao || workCashNature(item)} · {fmt(item.valor)}{item.motivoCancelamento ? ` · ${item.motivoCancelamento}` : ""}</li>)}</ul>
@@ -158,7 +169,7 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
         <Input label="Data" type="date" required value={form.data} onChange={event=>setField("data",event.target.value)}/>
         {form.tipo==="despesa"&&<Select label="Categoria" value={form.categoria} onChange={event=>setField("categoria",event.target.value)}
           options={categories.map(item=>({value:item.v,label:item.l}))}/>}
-        <Input label="Descrição" value={form.descricao} onChange={event=>setField("descricao",event.target.value)}/>
+        <Input label="Descrição" description="Identifica o lançamento no extrato." value={form.descricao} onChange={event=>setField("descricao",event.target.value)}/>
         <Input label="Valor (R$)" type="number" inputMode="decimal" required min=".01" step=".01" error={amount>0&&form.tipo!=="aporte"&&toCents(nextBalance)<0?"A despesa supera o saldo do caixa.":undefined}
           value={form.valor} onChange={event=>setField("valor",event.target.value)}/>
         <Input label="Referência da nota ou comprovante" value={form.comprovante} onChange={event=>setField("comprovante",event.target.value)}/>
@@ -166,7 +177,7 @@ export default function WorkCashView({data,currentUser,dispatchCommand,showToast
         <p>{form.tipo==="aporte"?"Se o valor veio do banco, registre o vínculo pela Conciliação.":"Se a despesa já veio de Compras ou da Conciliação, consulte o registro de origem antes de lançar."}</p>
         <div className="work-cash__actions">
           <Button variant="quiet" disabled={pending} onClick={()=>setForm(null)}>Cancelar</Button>
-          <Button type="submit" loading={pending} loadingLabel="Registrando…" disabled={!canSave} disabledReason={amount>0&&isFinancialDate(form.data)?"A despesa supera o saldo do caixa.":"Informe o valor e a data."}>Confirmar lançamento</Button>
+          <Button type="submit" loading={pending} loadingLabel="Registrando…" disabled={!canSave} disabledReason={amount>0&&isFinancialDate(form.data)?"A despesa supera o saldo do caixa.":"Informe o valor e a data."}>{form.tipo==="aporte"?"Registrar aporte":"Registrar despesa"}</Button>
         </div>
       </form>
     </Dialog>}

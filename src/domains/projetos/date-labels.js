@@ -1,3 +1,4 @@
+import { today } from "../../legacy/format.js";
 import { isProjectDate } from "./model.js";
 
 const projectDate = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" });
@@ -16,3 +17,11 @@ export function displayTimestamp(value, emptyLabel = "Data não informada") {
   const timestamp = Date.parse(value);
   return Number.isFinite(timestamp) ? historyDate.format(timestamp) : "Data inválida";
 }
+
+// Prazo vencido de projeto ou atividade em aberto sai com palavra e cor, não só a data.
+export function deadlineProps(value, open) {
+  const late = open && isProjectDate(value) && value < today();
+  return late ? { className: "engineering-blocked", children: `Atrasado · ${displayDate(value)}` } : { children: displayDate(value) };
+}
+
+export const INACTIVE_REASON = "Só projetos em andamento aceitam registros. Mude a situação em Editar projeto.";

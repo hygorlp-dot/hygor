@@ -84,8 +84,8 @@ test("DRE anual ajustável preserva fontes, salva estrutura, exporta e abre deta
     if(!await body.isVisible())await group.click();
     await body.locator(".nav-item").filter({hasText:/^Conciliação$/}).click();
   }
-  // O Espelho do DRE fica dentro de "Consultas e automação", recolhido por padrão.
-  const tools=page.locator("details.mrc-task-disclosure").filter({hasText:"Consultas e automação"}).first();
+  // O Espelho do DRE fica dentro de "Mais opções", recolhido por padrão.
+  const tools=page.locator("details.reconciliation-support");
   if(!await tools.evaluate(element=>element.open))await tools.locator("summary").first().click();
   await page.getByRole("button",{name:/^Espelho do DRE/}).click();
   const mirror=page.getByRole("region",{name:"Espelho do DRE",exact:true});

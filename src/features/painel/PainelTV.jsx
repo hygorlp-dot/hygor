@@ -120,7 +120,7 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
 
   return <div ref={raizRef} className="anim arcd-tv" data-fullscreen={telaCheia||undefined} style={{background:`radial-gradient(circle at 78% 8%,${tvMix("--mrc-gold",13)},transparent 26%),linear-gradient(142deg,var(--arcd-tv-canvas),var(--arcd-tv-panel) 62%,var(--arcd-tv-canvas))`,color:tvColors.surface}}>
     <header className="arcd-tv-header">
-      <div><h1>{visao==="equipe"&&podeVerEquipe?"Equipe nas obras":"Panorama executivo das obras"}</h1><p className="arcd-tv-subtitle">{visao==="equipe"&&podeVerEquipe?"Equipe por obra e registros recebidos do ponto":"Avanço, campo, qualidade, compras e prazos de cada obra, com os mesmos números do Dashboard"}</p></div>
+      <div><h1>{visao==="equipe"&&podeVerEquipe?"Equipe nas obras":"Panorama executivo das obras"}</h1><p className="arcd-tv-subtitle">{visao==="equipe"&&podeVerEquipe?"Equipe por obra e registros recebidos do ponto":"Avanço, campo, qualidade, compras e prazos de cada obra"}</p></div>
       <div className="arcd-tv-clock"><div><p className="arcd-tv-clock__time">{agora.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</p><p className="arcd-tv-clock__date">{agora.toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"short"})}</p></div><Btn v="secondary" size="sm" onClick={alternarTelaCheia} ariaLabel={telaCheiaLabel}>{telaCheia?<Minimize size={16} aria-hidden="true"/>:<Maximize size={16} aria-hidden="true"/>} {telaCheia?"Sair da tela cheia":"Tela cheia"}</Btn></div>
     </header>
 
@@ -139,14 +139,14 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
     </div>}
     <section aria-label="Resumo do panorama" className="arcd-tv-summary">{resumo.map(k=><div key={k.rotulo} data-tone={k.tom}><p>{k.rotulo}</p><p data-testid={`tv-${k.rotulo}`}>{k.valor}</p><p data-tone={k.tomDetalhe}>{k.detalhe}</p></div>)}</section>
 
-    <section className="arcd-tv-grid" aria-live="polite">
+    <section className="arcd-tv-grid">
       {visiveis.map((item,cardIndex)=>{const indiceImagem=item.imagens.length?(cicloImagem+cardIndex)%item.imagens.length:0;return <DesktopTVWork key={item.obra.id} item={item} photo={item.imagens[indiceImagem]}/>;})}
       {!visiveis.length&&<div className="arcd-tv-empty">Nenhuma obra ativa para exibir. Cadastre ou reative uma obra em Obras e ela aparece aqui.</div>}
     </section>
 
     <footer className="arcd-tv-footer">
       <span role="status" data-tone={minutosParado>=5?"warning":undefined}>{minutosParado>=5&&`Sem atualizar há ${contar(minutosParado,"minuto","minutos")}: confira a internet desta tela. `}{falhaTela&&"Este navegador não abriu a tela cheia; tente a tecla F11. "}</span>
-      Última sincronização · {ultimaSync?ultimaSync.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"aguardando"}. Atenção e Crítico seguem o Placar das obras; planejado × executado é a média das obras com cronograma.
+      Última sincronização · {ultimaSync?ultimaSync.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"aguardando"}. Atenção e Crítico seguem o Placar das obras; planejado × executado é a média simples das atividades do cronograma e pode diferir do avanço do Placar.
     </footer>
     </TabsContent>
     {podeVerEquipe&&<TabsContent value="equipe" className="arcd-tv-panel-content"><Suspense fallback={<LoadingState label="equipe"/>}><EquipeObrasTV /></Suspense></TabsContent>}

@@ -77,14 +77,14 @@ for(const width of [320,390,1440])test.describe(`${width}px`,()=>{
  });
  test('FITID aparece sem chave PIX inventada, preservando impedimento de PIX explícito',async({page})=>{
   const check=await enter(page,'conc');await expect(page.getByRole('heading',{name:'Conciliação bancária',exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Comparar e buscar',exact:true}).click();
+  await page.getByRole('button',{name:/Mostrar outras ações/}).click();await page.getByRole('button',{name:'Comparar e buscar',exact:true}).click();
   const evidence=page.locator('.reconciliation-evidence');const pix=evidence.getByRole('row').filter({has:page.getByRole('rowheader',{name:'Chave PIX',exact:true})});
   await expect(pix).toContainText('Não informado');await expect(pix).not.toContainText('fit:');await expect(pix).not.toContainText('Divergente');
   await expect(page.getByText('Chave PIX não informada no extrato.',{exact:false})).toBeVisible();
   await page.screenshot({path:`artifacts/correcoes-auditoria-20261117/pix-${process.env.AUDIT_MODE||'dev'}-${width}.png`,fullPage:true});await fit(page);check();
  });
  test('chave PIX explícita diferente mantém a divergência e não confirma pagamento',async({page})=>{
-  const check=await enter(page,'conc',{explicitPix:'outra@example.test'});await page.getByRole('button',{name:'Comparar e buscar',exact:true}).click();
+  const check=await enter(page,'conc',{explicitPix:'outra@example.test'});await page.getByRole('button',{name:/Mostrar outras ações/}).click();await page.getByRole('button',{name:'Comparar e buscar',exact:true}).click();
   const evidence=page.locator('.reconciliation-evidence');await expect(evidence).toContainText('outra@example.test');await expect(evidence.getByRole('row').filter({has:page.getByRole('rowheader',{name:'Chave PIX',exact:true})})).toContainText('Divergente');
   await expect(page.getByRole('region',{name:'Comparar e resolver movimento'})).toContainText('Chave PIX incompatível');check();
  });
@@ -100,9 +100,9 @@ for(const width of [320,390,1440])test.describe(`${width}px`,()=>{
   const period=filters.getByRole('combobox',{name:'Período',exact:true});
   if(width<768){
    await expect(period).toBeHidden();
-   await filters.getByText('Obra e período',{exact:true}).click();
+   await filters.getByText('Obra, período e situação',{exact:true}).click();
    await expect(period).toBeVisible();
-   await filters.getByText('Obra e período',{exact:true}).click();
+   await filters.getByText('Obra, período e situação',{exact:true}).click();
    await expect(page.locator('.arcd-mobile-record-card').getByText('Nota geral',{exact:true})).toBeVisible();
   }
   const button=page.getByRole('button',{name:'Ver detalhes de Fornecedor Exemplo',exact:true});

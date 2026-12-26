@@ -4,6 +4,8 @@ import {TaskDisclosure} from "../../../design-system/patterns/TaskDisclosure.jsx
 import {RecordListPagination} from "../../../design-system/data/RecordListPagination.jsx";
 import {useRecordPage} from "../../../design-system/data/useRecordPage.js";
 import {RecordAction} from "../../../design-system/primitives/RecordAction.jsx";
+import {RecordMore} from "../../../design-system/primitives/RecordMore.jsx";
+import {useWorkspaceState} from "../../../navigation/workspace-session.jsx";
 import {EmptyState} from "../../../design-system/patterns/FeedbackState.jsx";
 import {contar} from "../../../design-system/copy.js";
 import {useEffect,useMemo,useState} from "react";
@@ -60,8 +62,8 @@ function AssetForm({asset,setAsset,onSave,onClose,busy,erro,showToast}){
     <Inp label="Bem *" value={asset.name||""} onChange={F("name")} placeholder="Ex.: Notebook Dell Latitude"/>
     <Inp label="Descrição" value={asset.description||""} onChange={F("description")}/>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:"var(--arcd-space-2)"}}><Inp label="Fabricante" value={asset.manufacturer||""} onChange={F("manufacturer")}/><Inp label="Modelo" value={asset.model||""} onChange={F("model")}/></div>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:"var(--arcd-space-2)"}}><Inp label="Nº de série" value={asset.serialNumber||""} onChange={F("serialNumber")}/><Inp label="IMEI" value={asset.imei||""} onChange={F("imei")}/><Inp label="Placa" value={asset.plate||""} onChange={F("plate")}/></div>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:"var(--arcd-space-2)"}}><Inp label="Valor de aquisição" type="number" value={asset.acquisitionValue||0} onChange={F("acquisitionValue")}/><Inp label="Data de aquisição" type="date" value={asset.acquisitionDate||""} onChange={F("acquisitionDate")}/></div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:"var(--arcd-space-2)"}}><Inp label="Nº de série" value={asset.serialNumber||""} onChange={F("serialNumber")}/><Inp label="IMEI" description="Número do aparelho, em celulares" value={asset.imei||""} onChange={F("imei")}/><Inp label="Placa" value={asset.plate||""} onChange={F("plate")}/></div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:"var(--arcd-space-2)"}}><Inp label="Valor de aquisição" type="number" min={0} description="Em reais" value={asset.acquisitionValue||""} onChange={F("acquisitionValue")}/><Inp label="Data de aquisição" type="date" value={asset.acquisitionDate||""} onChange={F("acquisitionDate")}/></div>
     {!asset.version&&<>
       <Sel label="Localização inicial" value={asset.location?.type||"empresa"} onChange={v=>setAsset(s=>({...s,location:{...(s.location||{}),type:v}}))} options={LOCAIS}/>
       <Inp label="Local inicial" value={asset.location?.label||""} onChange={v=>setAsset(s=>({...s,location:{...(s.location||{}),label:v}}))} placeholder="Sede, almoxarifado ou local atual"/>
@@ -84,10 +86,10 @@ function AssetForm({asset,setAsset,onSave,onClose,busy,erro,showToast}){
 }
 
 function ImportInvoice({data,dispatchCommand,showToast,onClose}){
-  const [file,setFile]=useState(null),[raw,setRaw]=useState(""),[proposal,setProposal]=useState(null),[busy,setBusy]=useState(false);
+  const [file,setFile]=useState(null),[raw,setRaw]=useState(""),[proposal,setProposal]=useState(null),[busy,setBusy]=useState(false),[erro,setErro]=useState("");
   const fornecedor=proposal?fornecedorPorDocumento(data.fornecedores,proposal.invoice?.documentoFornecedor):null;
   const prepare=async f=>{
-    setFile(f);setProposal(null);if(!f)return;setBusy(true);
+    setFile(f);setProposal(null);setErro("");if(!f)return;setBusy(true);
     try{
       const ext=String(f.name||"").split(".").pop()?.toLowerCase();
       if(Number(f.size||0)>PATRIMONY_DOCUMENT_MAX_BYTES)throw new Error(`Documento fiscal acima de ${PATRIMONY_DOCUMENT_MAX_MB} MB. Comprima o arquivo antes de importar.`);
@@ -104,11 +106,11 @@ function ImportInvoice({data,dispatchCommand,showToast,onClose}){
         const r=await extrairNotaPatrimonioIA({dataUrl:encoded,fileName:f.name});if(!r.ok)throw new Error(r.error||"A IA não conseguiu ler a nota.");
         setProposal({source:"ai",invoice:r.invoice,items:r.items||[]});
       }
-    }catch(e){showToast(e.message||"Falha ao ler a nota.","error");}finally{setBusy(false);}
+    }catch(e){setProposal(null);setErro(e.message||"Não foi possível ler a nota. Escolha o arquivo de novo.");}finally{setBusy(false);}
   };
   const patch=(i,p)=>setProposal(s=>({...s,items:s.items.map((x,j)=>j===i?{...x,...p}:x)}));
   const save=async()=>{
-    const selected=(proposal?.items||[]).filter(i=>i.patrimonial);if(!selected.length){showToast("Selecione ao menos um item.","error");return;}setBusy(true);
+    const selected=(proposal?.items||[]).filter(i=>i.patrimonial);if(!selected.length){setErro("Selecione ao menos um item.");return;}setErro("");setBusy(true);
     try{
       const ext=String(file.name||"").split(".").pop()?.toLowerCase()||"pdf";
       const up=await subirDocumentoPatrimonio({dataUrl:raw,ext});if(!up.ok)throw new Error(up.error||"Não foi possível arquivar a nota.");
@@ -132,28 +134,27 @@ function ImportInvoice({data,dispatchCommand,showToast,onClose}){
       const r=await dispatchCommand({type:OPERATIONAL_COMMAND.ASSETS_IMPORTED,idempotencyKey:operationKey,payload:{assets,invoiceAccessKey:digits(proposal.invoice?.chave)}});
       if(!r.ok)throw new Error(r.reason||"Falha ao cadastrar os bens da nota.");
       showToast(`${contar(assets.length,"bem incluído","bens incluídos")} no patrimônio da empresa.`);onClose();
-    }catch(e){showToast(e.message||"Falha ao gravar patrimônio.","error");}finally{setBusy(false);}
+    }catch(e){setErro(e.message||"Os bens não foram gravados. Tente de novo.");}finally{setBusy(false);}
   };
-  return <Modal title="Importar NF para patrimônio" onClose={onClose}><div style={{display:"grid",gap:"var(--arcd-space-2)"}}>
+  return <Modal title="Importar nota fiscal para o patrimônio" onClose={onClose}><div style={{display:"grid",gap:"var(--arcd-space-2)"}}>
     <div style={{...card,borderStyle:"dashed"}}><b>XML, PDF ou foto da nota fiscal</b><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-1)"}}>XML é lido diretamente. PDF/foto usa IA e exige revisão antes de salvar. Máx. {PATRIMONY_DOCUMENT_MAX_MB} MB por arquivo.</p><input type="file" accept=".xml,application/xml,text/xml,application/pdf,image/jpeg,image/png,image/webp" onChange={e=>prepare(e.target.files?.[0]||null)} style={{marginTop:"var(--arcd-space-2)"}}/></div>
+    <Falha>{erro}</Falha>
     {busy&&!proposal&&<div style={card}>Lendo documento...</div>}
     {proposal&&<><div style={card}><b>{"NF "+(proposal.invoice?.numero||"—")}</b><p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>{(proposal.invoice?.fornecedorNome||"Fornecedor não identificado")+" · "+money(proposal.invoice?.valorBruto)}{fornecedor?" · fornecedor já cadastrado":""}</p>{proposal.source==="ai"&&<p style={{fontSize:"var(--arcd-type-caption)",color:C.orange}}>Leitura por IA: revise antes de gravar.</p>}</div>
     <div style={{display:"grid",gap:"var(--arcd-space-2)",maxHeight:"44vh",overflowY:"auto"}}>{(proposal.items||[]).map((i,index)=><div key={index} style={{...card,borderColor:i.patrimonial?C.green:"var(--arcd-border-default)"}}>
       <label style={{display:"flex",gap:"var(--arcd-space-2)"}}><input type="checkbox" checked={!!i.patrimonial} onChange={e=>patch(index,{patrimonial:e.target.checked})}/><span><b>{i.descricao||"Item"}</b><small style={{display:"block",color:"var(--arcd-text-secondary)"}}>{String(i.quantidade||1)+" un. · "+money(i.valorUnitario||i.valorTotal)}</small></span></label>
-      {i.patrimonial&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}><Sel label="Categoria" value={i.categoria||"Outros"} onChange={v=>patch(index,{categoria:v})} options={CATEGORIAS.map(v=>({v,l:v}))}/><Inp label="Qtd. patrimonial" type="number" value={i.quantidade||1} onChange={v=>patch(index,{quantidade:v})}/><Inp label="Marca" value={i.marca||""} onChange={v=>patch(index,{marca:v})}/><Inp label="Modelo" value={i.modelo||""} onChange={v=>patch(index,{modelo:v})}/><Inp label="Série" value={i.numeroSerie||""} onChange={v=>patch(index,{numeroSerie:v})}/><Inp label="IMEI" value={i.imei||""} onChange={v=>patch(index,{imei:v})}/></div>}
+      {i.patrimonial&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:"var(--arcd-space-1)",marginTop:"var(--arcd-space-2)"}}><Sel label="Categoria" value={i.categoria||"Outros"} onChange={v=>patch(index,{categoria:v})} options={CATEGORIAS.map(v=>({v,l:v}))}/><Inp label="Qtd. patrimonial" type="number" value={i.quantidade||1} onChange={v=>patch(index,{quantidade:v})}/><Inp label="Marca" value={i.marca||""} onChange={v=>patch(index,{marca:v})}/><Inp label="Modelo" value={i.modelo||""} onChange={v=>patch(index,{modelo:v})}/><Inp label="Série" value={i.numeroSerie||""} onChange={v=>patch(index,{numeroSerie:v})}/><Inp label="IMEI" description="Número do aparelho, em celulares" value={i.imei||""} onChange={v=>patch(index,{imei:v})}/></div>}
     </div>)}</div><div style={{display:"flex",justifyContent:"flex-end",gap:"var(--arcd-space-2)"}}><Btn v="secondary" onClick={onClose}>Cancelar</Btn><Btn onClick={save} disabled={busy}>{busy?"Salvando...":"Cadastrar selecionados"}</Btn></div></>}
   </div></Modal>;
 }
 
 export default function PatrimonioEmpresaView({data,showToast,dispatchCommand}){
   const {isMobile}=useBreakpoint();
-  const [search,setSearch]=useState(""),[status,setStatus]=useState("ativos"),[editor,setEditor]=useState(null),[importing,setImporting]=useState(false),[busy,setBusy]=useState(false),[gerando,setGerando]=useState(false);
+  const [search,setSearch]=useWorkspaceState("patrimonio","busca",""),[status,setStatus]=useWorkspaceState("patrimonio","situacao","ativos");
+  const [editor,setEditor]=useState(null),[importing,setImporting]=useState(false),[busy,setBusy]=useState(false),[gerando,setGerando]=useState(false);
   const [erro,setErro]=useState("");   // falha da gravação, mostrada no próprio diálogo
   const [move,setMove]=useState(null),[statusEdit,setStatusEdit]=useState(null),[history,setHistory]=useState(null);
-  const [menuAberto,setMenuAberto]=useState("");
   useEffect(()=>setErro(""),[editor?.id,move?.id,statusEdit?.id]);
-  // Ao abrir o menu "Mais ações", o foco vai para o primeiro item (só na abertura).
-  useEffect(()=>{if(!menuAberto)return;const menu=[...document.querySelectorAll("[data-menu-de]")].find(el=>el.dataset.menuDe===String(menuAberto));menu?.querySelector("[role=menuitem]")?.focus();},[menuAberto]);
   const assets=Array.isArray(data?.companyAssets)?data.companyAssets:[];
   const filtered=useMemo(()=>assets.filter(a=>(status==="todos"||status==="ativos"&&a.active!==false||status===SEM_DOCUMENTO.v&&a.active!==false&&!temDocumento(a)||a.status===status)&&(!search.trim()||[a.assetTag,a.name,a.category,a.serialNumber,a.imei,a.invoice?.number,a.invoice?.supplierName].some(v=>String(v||"").toLowerCase().includes(search.toLowerCase())))),[assets,search,status]);
   const assetPage=useRecordPage("patrimonio",filtered,JSON.stringify([search,status]));
@@ -197,7 +198,7 @@ export default function PatrimonioEmpresaView({data,showToast,dispatchCommand}){
         <TaskDisclosure enabled={isMobile} summary="Relatório e importação">
           <div className="flex flex-wrap gap-2">
             <Btn v="secondary" onClick={gerarRelatorio} loading={gerando&&"Preparando fotos…"}><Ic n="fileText"/> Relatório</Btn>
-            <Btn v="secondary" onClick={()=>setImporting(true)}><Ic n="receipt"/> Importar NF</Btn>
+            <Btn v="secondary" onClick={()=>setImporting(true)}><Ic n="receipt"/> Importar nota fiscal</Btn>
           </div>
         </TaskDisclosure>
         {!isMobile&&newAsset}
@@ -208,28 +209,25 @@ export default function PatrimonioEmpresaView({data,showToast,dispatchCommand}){
       <p className="patrimonio-lista__nota">O bem pertence à empresa. Uma obra pode aparecer apenas como localização temporária.</p>
       {!filtered.length?(assets.length
         ?(search.trim()||status!=="ativos"
-          ?<EmptyState headingLevel={3} title="Nenhum bem com estes filtros" description="Mude a busca ou a situação para ver os demais bens." action={<Btn v="secondary" onClick={()=>{setSearch("");setStatus("ativos");}}>Limpar filtros</Btn>}/>
-          :<EmptyState headingLevel={3} title="Nenhum bem ativo" description={`${contar(assets.length,"bem cadastrado","bens cadastrados")}, nenhum ativo: os bens baixados aparecem em Situação › Todos.`} action={<Btn v="secondary" onClick={()=>setStatus("todos")}>Ver todos os bens</Btn>}/>)
-        :<EmptyState headingLevel={3} title="Nenhum bem cadastrado" description="Cadastre um bem por vez ou importe os itens de uma nota fiscal." action={<div className="flex flex-wrap gap-2 justify-center"><Btn v="secondary" onClick={()=>setEditor(vazio())}><Ic n="plus"/> Novo bem</Btn><Btn v="secondary" onClick={()=>setImporting(true)}><Ic n="receipt"/> Importar NF</Btn></div>}/>):<>
+          ?<EmptyState inset headingLevel={3} title="Nenhum bem com estes filtros" description="Mude a busca ou a situação para ver os demais bens." action={<Btn v="secondary" onClick={()=>{setSearch("");setStatus("ativos");}}>Limpar filtros</Btn>}/>
+          :<EmptyState inset headingLevel={3} title="Nenhum bem ativo" description={`${contar(assets.length,"bem cadastrado","bens cadastrados")}, nenhum ativo: os bens baixados aparecem em Situação › Todos.`} action={<Btn v="secondary" onClick={()=>setStatus("todos")}>Ver todos os bens</Btn>}/>)
+        :<EmptyState inset headingLevel={3} title="Nenhum bem cadastrado" description="Cadastre um bem por vez ou importe os itens de uma nota fiscal." action={<div className="flex flex-wrap gap-2 justify-center"><Btn v="secondary" onClick={()=>setEditor(vazio())}><Ic n="plus"/> Novo bem</Btn><Btn v="secondary" onClick={()=>setImporting(true)}><Ic n="receipt"/> Importar nota fiscal</Btn></div>}/>):<>
         {!isMobile&&<div className="patrimonio-lista__cabecalho" aria-hidden="true"><span>Bem</span><span>Situação</span><span>Local e nota fiscal</span><span className="patrimonio-lista__num">Valor de aquisição</span><span/></div>}
         {isMobile&&<RecordListPagination pagination={assetPage} label="bens patrimoniais"/>}
-        {(isMobile?assetPage.rows:filtered).map(a=>{const aberto=menuAberto===a.id;const fechar=()=>setMenuAberto("");return <div key={a.id} className="patrimonio-lista__linha" data-mobile={isMobile||undefined}>
+        {(isMobile?assetPage.rows:filtered).map(a=><div key={a.id} className="patrimonio-lista__linha" data-mobile={isMobile||undefined}>
           <div className="patrimonio-lista__bem"><RecordAction className="patrimonio-lista__nome" aria-label={`Abrir cadastro de ${a.name}`} onClick={()=>setEditor(JSON.parse(JSON.stringify(a)))}>{a.name}</RecordAction><span className="patrimonio-lista__meta">{a.assetTag||"Sem código"}{a.serialNumber?", série "+a.serialNumber:""}{a.imei?", IMEI "+a.imei:""}</span></div>
           <div><Badge color={a.status==="baixado"?C.muted:a.status==="extraviado"?C.red:a.status==="manutencao"?C.orange:C.muted}>{STATUS.find(s=>s.v===a.status)?.l||a.status}</Badge></div>
           <div className="patrimonio-lista__local"><span>{a.location?.label||"Sede"}</span><span className="patrimonio-lista__meta">{a.custodian?.name?`Com ${a.custodian.name} · `:""}{a.invoice?.number?"NF "+a.invoice.number:"Sem NF"}</span></div>
           <div className="patrimonio-lista__num"><span className="patrimony-value-label">Valor de aquisição</span>{money(a.acquisitionValue)}</div>
-          <div className="patrimonio-lista__acoes" onKeyDown={e=>{if(e.key==="Escape"&&aberto){fechar();e.currentTarget.querySelector("[aria-haspopup]")?.focus();}}} onBlur={e=>{if(aberto&&!e.currentTarget.contains(e.relatedTarget))fechar();}}>
+          <div className="patrimonio-lista__acoes">
             {a.active!==false&&<Btn size="sm" v="secondary" onClick={()=>setMove({...JSON.parse(JSON.stringify(a)),reason:""})}>Mover</Btn>}
-            <div className="patrimonio-lista__menu">
-              <Btn size="sm" v="secondary" ariaLabel={"Mais ações de "+a.name} aria-expanded={aberto} aria-haspopup="menu" onClick={()=>setMenuAberto(aberto?"":a.id)}><Ic n="more"/></Btn>
-              {aberto&&<div role="menu" className="patrimonio-lista__popover" data-menu-de={a.id}>
-                {a.photo?.path&&<button type="button" role="menuitem" onClick={async()=>{fechar();const tab=window.open("about:blank","_blank");const r=await obterDocumentoPatrimonio(a.photo.path);if(r.ok&&r.url&&tab){tab.location.href=r.url;}else{tab?.close();showToast(r.error||"Não foi possível abrir a foto.","error");}}}>Foto</button>}
-                <button type="button" role="menuitem" onClick={()=>{fechar();setHistory(a);}}>Histórico</button>
-                {a.active!==false&&<button type="button" role="menuitem" onClick={()=>{fechar();setStatusEdit({...a,nextStatus:a.status,reason:""});}}>Alterar situação…</button>}
-              </div>}
-            </div>
+            <RecordMore label={"Mais ações de "+a.name}>
+              {a.photo?.path&&<Btn size="sm" v="secondary" onClick={async()=>{const tab=window.open("about:blank","_blank");const r=await obterDocumentoPatrimonio(a.photo.path);if(r.ok&&r.url&&tab){tab.location.href=r.url;}else{tab?.close();showToast(r.error||"Não foi possível abrir a foto.","error");}}}>Foto</Btn>}
+              <Btn size="sm" v="secondary" onClick={()=>setHistory(a)}>Histórico</Btn>
+              {a.active!==false&&<Btn size="sm" v="secondary" onClick={()=>setStatusEdit({...a,nextStatus:a.status,reason:""})}>Alterar situação…</Btn>}
+            </RecordMore>
           </div>
-        </div>;})}
+        </div>)}
       </>}
     </section>
     {editor&&<AssetForm asset={editor} setAsset={setEditor} onSave={save} onClose={()=>setEditor(null)} busy={busy} erro={erro} showToast={showToast}/>}
