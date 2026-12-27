@@ -62,7 +62,6 @@
   .tab-row__mobile { display: flex; flex-direction: column; min-width: 0; }
   .works-category-select { flex: 1 1 180px; }
   .arcd-main[data-workspace] .works-grid { grid-template-columns: minmax(0,1fr) !important; }
-  .arcd-main[data-workspace] .works-card-cover { height: 84px !important; }
   .arcd-main[data-workspace] .tab-row { display: block; overflow: visible; }
   .arcd-main[data-workspace] .tab-row > .tab-row__tab { display: none; }
   .planning-toolbar { gap: var(--arcd-space-2); }

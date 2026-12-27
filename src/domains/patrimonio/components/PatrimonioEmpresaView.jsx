@@ -13,7 +13,7 @@ import {Input} from "../../../design-system/primitives/Input.jsx";
 import {FilePicker} from "../../../design-system/patterns/FilePicker.jsx";
 import { Badge, Btn, Ic, Inp, Modal, PageHero, Sel } from "../../../legacy/ui.jsx";
 import { C } from "../../../legacy/palette.js";
-import { today, uid } from "../../../legacy/format.js";
+import { today, uid, fmt as money } from "../../../legacy/format.js";
 import {extrairNotaPatrimonioIA,obterDocumentoPatrimonio,subirDocumentoPatrimonio} from "../../../api";
 import {fornecedorPorDocumento,lerXmlNfe} from "../../compras/nfe-xml";
 import {loadPatrimonyPhotos} from "../report-photos.js";
@@ -32,7 +32,6 @@ const EVENTOS={ASSET_CREATED:"Bem cadastrado",ASSET_UPDATED:"Cadastro alterado",
 // O servidor exige motivo com pelo menos 5 letras para tirar o bem de uso.
 const exigeMotivo=status=>status==="baixado"||status==="extraviado";
 const Falha=({children})=>children?<p role="alert" style={{color:"var(--arcd-danger-text)"}}>{children}</p>:null;
-const money=v=>Number(v||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const digits=v=>String(v||"").replace(/\D/g,"");
 const key=prefix=>(prefix+"-"+(globalThis.crypto?.randomUUID?.()||Date.now()+"-"+Math.random().toString(36).slice(2))).replace(/[^a-zA-Z0-9_-]/g,"").slice(0,160);
 const dataUrl=file=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result||""));r.onerror=()=>reject(new Error("Não foi possível ler o arquivo."));r.readAsDataURL(file);});
