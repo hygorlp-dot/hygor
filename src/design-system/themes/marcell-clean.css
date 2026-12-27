@@ -21,11 +21,9 @@
 
   [data-theme] .arcd-main thead th {
     font-size: var(--arcd-type-caption);
-    font-weight: 500 !important;
     text-transform: none !important;
     letter-spacing: normal !important;
     border-bottom-color: var(--arcd-border-default) !important;
-    background: var(--arcd-surface-subtle) !important;
     line-height: 1.45;
   }
 
@@ -61,9 +59,6 @@
     overflow-x: auto;
   }
 
-  [data-theme] .arcd-sidebar .nav-body p {
-    color: var(--arcd-nav-text);
-  }
 
 
   @media (max-width: 1099px) {
@@ -143,9 +138,7 @@
 
   /* Tabelas: cabeçalho discreto, linhas com ar, números alinhados. */
   [data-theme] .arcd-main thead th {
-    background: transparent !important;
     color: var(--arcd-text-secondary);
-    font-weight: 500 !important;
   }
   [data-theme] .arcd-main :is(td, th) {
     padding-top: var(--arcd-space-3);
@@ -239,7 +232,7 @@
 .gav-linha { display: grid; grid-template-columns: minmax(9rem, 1.4fr) var(--gav-status,) var(--gav-attendance,) var(--gav-diaries,) var(--gav-technical,); gap: var(--arcd-space-3); align-items: start; padding: var(--arcd-space-3) 0; border-top: var(--arcd-border-width) solid var(--arcd-border-subtle); font-size: var(--arcd-type-table); }
 .gav-linha--cabecalho { padding: 0 0 var(--arcd-space-2); border-top: 0; font-size: .75rem; font-weight: 600; color: var(--arcd-text-secondary); }
 .gav-linha > [role="cell"] { min-width: 0; overflow-wrap: anywhere; }
-.gav-obra { display: flex; flex-direction: column; gap: var(--arcd-space-half); min-width: 0; }
+.gav-obra { display: flex; flex-direction: column; gap: var(--arcd-space-half); }
 .gav-obra__nome { all: unset; cursor: pointer; font-weight: 600; color: var(--arcd-text-primary); }
 .gav-obra__nome:hover { text-decoration: underline; }
 .gav-obra__motivo { font-size: .75rem; color: var(--arcd-text-secondary); }

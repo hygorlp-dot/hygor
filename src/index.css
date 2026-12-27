@@ -226,7 +226,6 @@ canvas {
 .arcd-sidebar .nav-item[data-active="true"] {
   color: var(--arcd-text-primary);
   background: var(--arcd-action-primary-subtle);
-  font-weight:600;
 }
 
 .arcd-sidebar .nav-item::before,
@@ -1158,7 +1157,6 @@ canvas {
 @media (max-width: 767px) {
   .arcd-main {
     min-width: 0;
-    padding: 12px max(12px, env(safe-area-inset-right)) calc(12px + 80px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)) !important;
   }
 
   .arcd-main > *,
@@ -1191,11 +1189,6 @@ canvas {
   .arcd-modal-body .arcd-btn {
     min-height: var(--arcd-touch-target) !important;
     font-size: var(--arcd-type-control) !important;
-  }
-
-  .arcd-topbar .app-header-inner {
-    min-height: calc(52px + env(safe-area-inset-top));
-    padding-top: calc(8px + env(safe-area-inset-top)) !important;
   }
 
   .app-header-inner {
@@ -1292,12 +1285,9 @@ canvas {
 }
 
 .mobile-primary-nav__label {
-  display: -webkit-box;
   max-width: 100%;
-  overflow: hidden;
   font-size:var(--arcd-type-caption);
   line-height: 1.08;
-  overflow-wrap: anywhere;
   text-align: center;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
