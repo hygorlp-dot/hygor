@@ -131,7 +131,7 @@ export const construirFilaOperador=(data,currentUser,C,hoje)=>{
       pedidos.map((p,n)=>({id:`pedido-${p.id??n}`,rotulo:`Pedido ${p.numero||""}`.trim(),
         detalhe:`${p.previsao&&p.previsao<hoje&&["enviado","parcial"].includes(String(p.status))?"Entrega atrasada":p.status==="parcial"?"Recebimento parcial":"Aguardando entrega"} · ${nomeObra(p.obraId)}`,
         data:p.previsao,obraId:p.obraId,...(p.id!=null&&p.obraId?{abrir:{action:"open-order",record:{pedidoId:p.id}}}:{})})));
-    const reposicao=/** @type {{obraId?: RecordId}[]} */ (materiaisAbaixoMinimo(/** @type {any} */ (data))).filter(r=>!currentUser?.obraId||String(r.obraId)===String(currentUser.obraId));
+    const reposicao=/** @type {{obraId?: RecordId}[]} */ (materiaisAbaixoMinimo(/** @type {any} */ (data))).filter(r=>/** @type {any} */ (r).repor>0&&(!currentUser?.obraId||String(r.obraId)===String(currentUser.obraId)));
     incluir("estoque-minimo","Compras","Materiais abaixo do estoque mínimo",`${contar(reposicao.length,"material","materiais")} para repor`,reposicao.length,2,"est","box",C.orange,priorityContext(reposicao,workNames),
       /** @type {any[]} */ (reposicao).map(r=>({id:`estoque-${r.obraId}-${r.materialId}`,rotulo:String(r.descricao||"Material"),detalhe:`Saldo ${r.saldo} ${r.unidade} · mínimo ${r.minimo} · ${nomeObra(r.obraId)}`,obraId:r.obraId})));
   }

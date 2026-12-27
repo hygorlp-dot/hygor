@@ -333,6 +333,22 @@ describe("comandos operacionais versionados",()=>{
     expect(created.itens.map(i=>i.pctConfirmado)).toEqual([40,0,0]);
     expect(created.avancoFisico).toBeCloseTo(40/3,5);
     expect(result.data.planos[0].tarefas.map(t=>t.progresso)).toEqual([40,0,0]);
+    expect(created.itens.map(i=>i.herdadoDe)).toEqual(["m-1",undefined,undefined]);
+    // Cancelar a origem deixaria o percentual herdado sem lastro: o servidor pede o cancelamento do herdeiro antes.
+    const cancelar=id=>applyOperationalCommand(result.data,{...command(OPERATIONAL_COMMAND.TECHNICAL_MEASUREMENT_CANCELLED,`cancelar-${id}-0001`,{measurementId:id,reason:"Erro de digitação"}),expectedVersion:1});
+    expect(cancelar("m-1")).toMatchObject({ok:false,reason:expect.stringContaining("manteve percentuais deste")});
+    expect(cancelar("m-2").ok).toBe(true);
+  });
+
+  it("boletim retroativo em branco herda só de boletins até a própria data",()=>{
+    const item=(tarefaId,pctConfirmado)=>({tarefaId,pctConfirmado,custo:100});
+    const initial={medicoes:[],planos:[{id:"plan-1",obraId:"o-1",tarefas:[{id:"t-1",progresso:0}]}],
+      medicoesObra:[{id:"m-1",obraId:"o-1",version:1,status:"aprovada",data:"2026-12-01",itens:[item("t-1",20)]},
+        {id:"m-3",obraId:"o-1",version:1,status:"aprovada",data:"2026-12-15",itens:[item("t-1",80)]}]};
+    const result=applyOperationalCommand(initial,command(OPERATIONAL_COMMAND.TECHNICAL_MEASUREMENT_CREATED,"measurement-retro-0001",
+      {measurement:{id:"m-2",obraId:"o-1",data:"2026-12-05",itens:[item("t-1","")]}}));
+    expect(result.ok).toBe(true);
+    expect(result.data.medicoesObra.find(m=>m.id==="m-2").itens[0]).toMatchObject({pctConfirmado:20,herdadoDe:"m-1"});
   });
 
   it("não cancela a fonte técnica enquanto houver faturamento vigente",()=>{

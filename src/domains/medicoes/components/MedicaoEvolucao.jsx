@@ -401,7 +401,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
   const vazio = t => String(confPct[t.id] ?? "").trim() === "";
   const emBranco = tarefas.filter(vazio);
   /** @param {string} tarefaId */
-  const anterior = tarefaId => manterPercentualAnterior([{tarefaId}], data.medicoesObra, obraId)[0].pctConfirmado;
+  const anterior = tarefaId => manterPercentualAnterior([{tarefaId}], data.medicoesObra, obraId, confData)[0].pctConfirmado;
   const ultimoBoletimAtivo = medicoesObra.filter(ativo).at(-1);
   /** @type {[string, string | number, string][]} */
   const indicadores = [

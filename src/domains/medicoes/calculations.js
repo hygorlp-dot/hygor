@@ -34,10 +34,15 @@ export const projectTechnicalMeasurementProgress=(measurements=[],obraId="")=>{
  * percentual do último boletim aprovado da obra; sem anterior, 0. Para zerar,
  * informe 0. A tela e o comando usam esta mesma função.
  */
-export const manterPercentualAnterior=(itens=[],medicoes=[],obraId="")=>{
-  const anterior=projectTechnicalMeasurementProgress(medicoes,obraId);
-  return itens.map(item=>String(item?.pctConfirmado??"").trim()?item
-    :{...item,pctConfirmado:anterior.find(p=>p.tarefaId===String(item?.tarefaId))?.progresso??0});
+export const manterPercentualAnterior=(itens=[],medicoes=[],obraId="",ate="")=>{
+  // Só boletins até a data do novo: um boletim retroativo não herda de um posterior.
+  const anterior=projectTechnicalMeasurementProgress(ate?(medicoes||[]).filter(m=>String(m?.dataMedicao||m?.data||"")<=ate):medicoes,obraId);
+  return itens.map(item=>{
+    if(String(item?.pctConfirmado??"").trim())return item;
+    const origem=anterior.find(p=>p.tarefaId===String(item?.tarefaId));
+    // herdadoDe guarda de qual boletim veio o percentual: o cancelamento da origem confere isso.
+    return origem?{...item,pctConfirmado:origem.progresso,herdadoDe:origem.medicaoId}:{...item,pctConfirmado:0};
+  });
 };
 
 export const calculateMeasurementProgress=(items=[])=>{

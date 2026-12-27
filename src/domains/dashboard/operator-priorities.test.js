@@ -72,6 +72,12 @@ describe("fila completa do administrador", () => {
   const queue = construirFilaOperador(full, { id: "adm", role: "admin" }, colors, date);
   const byId = Object.fromEntries(queue.map(item => [item.id, item]));
 
+  it("material abaixo do mínimo que já está todo pedido sai da pendência de reposição", () => {
+    const pedido = { id: "p1", obraId: "a", status: "enviado", itens: [{ materialId: "m1", qtd: 6, qtdRecebida: 0 }] };
+    const fila = construirFilaOperador({ ...full, pedidos: [pedido] }, { id: "adm", role: "admin" }, colors, date);
+    expect(fila.find(item => item.id === "estoque-minimo")).toBeUndefined();
+  });
+
   it("inclui cada setor com a contagem e a severidade do pior caso", () => {
     expect(byId["rdo-hoje"]).toMatchObject({ quantidade: 1, severidade: 2 });
     expect(byId["ponto-hoje"]).toMatchObject({ quantidade: 1, severidade: 2 });
