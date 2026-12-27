@@ -379,7 +379,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
   const salvarTarefaEVinculos = (t) => {
     const sucessoras = Array.isArray(t.sucessoras) ? t.sucessoras : [];
     const { sucessoras:_, progresso:progressoIgnorado, ...dados } = t;
-    update(atual => ({ ...atual, planos: (atual.planos || []).map(p => {
+    return update(atual => ({ ...atual, planos: (atual.planos || []).map(p => {
       if (p.obraId !== obraId) return p;
       return { ...p, tarefas: (p.tarefas || []).map(x => {
         if (x.id === dados.id) return {...x,...dados,depende:[...new Set(dados.depende || [])]};
@@ -425,7 +425,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
     const existe = (p.marcos || []).some(x => x.id === m.id);
     p.marcos = existe
       ? p.marcos.map(x => x.id === m.id ? { ...x, ...m } : x)
-      : [...(p.marcos || []), { ...m, id: m.id || uid() }];
+      : [...(p.marcos || []), m];
     return p;
   });
   const removerMarco = (id) => salvarPlano(p => {
@@ -1859,7 +1859,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
           materialAplicado={custoApropriadoPorTarefa(data.movEstoque, obraId).get(String(tarefaModal.tarefa?.id))?.material || 0}
           cal={cal}
           tarefas={tarefas}
-          onSalvar={(t) => { salvarTarefaEVinculos(t); setTarefaModal(null); }}
+          onSalvar={salvarTarefaEVinculos}
           onRemover={async () => {
             const {id,nome} = tarefaModal.tarefa;
             if (!await confirmar({title:`Remover “${nome}” do cronograma?`,description:"As datas, o realizado e os vínculos desta tarefa saem junto. O orçamento não muda.",confirmLabel:"Remover tarefa",tone:"danger"})) return;
@@ -1872,7 +1872,7 @@ export default function Planejamento({ data, update, showToast, obraIdFixo="", c
       {marcoModal && (
         <ModalMarco
           marco={marcoModal.marco}
-          onSalvar={(m) => { upsertMarco(m); setMarcoModal(null); }}
+          onSalvar={upsertMarco}
           onRemover={marcoModal.modo === "editar" ? async () => {
             const {id,nome} = marcoModal.marco;
             if (!await confirmar({title:`Remover o marco “${nome}”?`,confirmLabel:"Remover marco",tone:"danger"})) return;
@@ -2215,7 +2215,22 @@ function MiniFF({ label, v, c }) {
   );
 }
 // Editor de tarefa: datas, progresso, ou apagar.
+// Salvar espera o servidor: a janela só fecha com a confirmação. Se a gravação falhar, o erro aparece
+// na própria janela e o que foi digitado continua nela.
+function useGravacaoDaJanela(onSalvar, onClose) {
+  const [estado, setEstado] = useState("");
+  const gravar = async dados => {
+    setEstado(1);
+    let r;
+    try { r = await onSalvar(dados); } catch { r = { ok:false }; }
+    if (r?.ok === false) setEstado(r.reason || "Não foi possível salvar. Tente de novo.");
+    else onClose();
+  };
+  return [estado === 1, estado !== 1 && estado && <Alert variant="destructive"><AlertDescription>{estado}</AlertDescription></Alert>, gravar];
+}
+
 function ModalTarefa({ tarefa, cal, tarefas, onSalvar, onRemover, onClose, onMaterials, materialAplicado = 0 }) {
+  const [salvando, erroGravacao, gravar] = useGravacaoDaJanela(onSalvar, onClose);
   const [ini, setIni] = useState(tarefa.inicio || "");
   const [fim, setFim] = useState(tarefa.fim || "");
   const [iniReal, setIniReal] = useState(tarefa.inicioReal || "");
@@ -2238,7 +2253,7 @@ function ModalTarefa({ tarefa, cal, tarefas, onSalvar, onRemover, onClose, onMat
 
   const salvar = () => {
     if (erroFim) { fimRef.current?.focus(); return; }
-    onSalvar({ id: tarefa.id, inicio: inicioFinal, fim: fimFinal,
+    gravar({ id: tarefa.id, inicio: inicioFinal, fim: fimFinal,
                inicioReal: iniReal || "", fimReal: fimReal || "",
                custoReal: Number(custoReal) || 0,
                linhaBalancoGrupo: linhaBalancoGrupo.trim(),
@@ -2312,8 +2327,9 @@ function ModalTarefa({ tarefa, cal, tarefas, onSalvar, onRemover, onClose, onMat
         <p style={{fontSize:"var(--arcd-type-caption)",color:"var(--arcd-text-secondary)",lineHeight:"var(--arcd-line-height-normal)"}}>
           Os vínculos seguem a ordem do orçamento: a tarefa depende das anteriores e libera as seguintes.
         </p>
+        {erroGravacao}
         <div style={{ display: "flex", gap: "var(--arcd-space-2)", marginTop: "var(--arcd-space-1)" }}>
-          <Btn full onClick={salvar}>Salvar</Btn>
+          <Btn full onClick={salvar} loading={salvando && "Salvando…"}>Salvar</Btn>
           <Btn v="destructive" onClick={onRemover}>Remover</Btn>
         </div>
       </div>
@@ -2403,6 +2419,9 @@ function ModalMarco({ marco, onSalvar, onRemover, onClose }) {
   const [dataM, setDataM] = useState(marco.data || today());
   const [feito, setFeito] = useState(!!marco.feito);
   const [nota, setNota] = useState(marco.nota || "");
+  // O id do marco novo nasce com a janela: salvar de novo regrava o mesmo marco.
+  const [id] = useState(marco.id || uid);
+  const [salvando, erroGravacao, gravar] = useGravacaoDaJanela(onSalvar, onClose);
 
   return (
     <Modal title={marco.id ? "Marco" : "Novo marco"} onClose={onClose}>
@@ -2420,8 +2439,9 @@ function ModalMarco({ marco, onSalvar, onRemover, onClose }) {
                   />
           <span style={{ fontSize: "var(--arcd-type-body)", color: "var(--arcd-text-primary)" }}>Já concluído</span>
         </label>
+        {erroGravacao}
         <div style={{ display: "flex", gap: "var(--arcd-space-2)", marginTop: "var(--arcd-space-1)" }}>
-          <Btn full onClick={() => onSalvar({ id: marco.id, nome, tipo, data: dataM, feito, nota })}>Salvar</Btn>
+          <Btn full onClick={() => gravar({ id, nome, tipo, data: dataM, feito, nota })} loading={salvando && "Salvando…"}>Salvar</Btn>
           {onRemover && <Btn v="destructive" onClick={onRemover}>Remover</Btn>}
         </div>
       </div>

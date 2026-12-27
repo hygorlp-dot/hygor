@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { Input as StandardInput } from "../../components/ui/input.jsx";
 import { Btn, CampoCNPJ, Ic, Inp, Modal, Sel } from "../../legacy/ui.jsx";
 import { fmt, maiusculoOrcamento, proximoCodigoArcd, uid } from "../../legacy/format.js";
+import { chaveDaTentativa } from "../../lib/tentativa.js";
 import { contar } from "../../design-system/copy.js";
 import { confirmar } from "../../design-system/confirmacao.js";
 import { EmptyState } from "../../design-system/patterns/FeedbackState.jsx";
@@ -12,7 +13,7 @@ import { RecordAction } from "../../design-system/primitives/RecordAction.jsx";
 import { RecordMore } from "../../design-system/primitives/RecordMore.jsx";
 import { SelectControl } from "../../design-system/primitives/Select.jsx";
 import { useBreakpoint } from "../../hooks/useBreakpoint";
-import { FornecedorEditorPilot } from "../../domains/compras/LegacySupport.jsx";
+import { FornecedorEditorPilot, comandoFornecedor } from "../../domains/compras/LegacySupport.jsx";
 import { ModalComposicao, ModalMaterial } from "../../domains/estoque/LegacyEditors.jsx";
 import { DEFAULT_WORK_EXPENSE_CATEGORIES as OUTRAS_CATEGORIAS, workExpenseCategories as categoriasDesp } from "../../domains/dre/work-expense-categories.js";
 import { OPERATIONAL_COMMAND } from "../../domains/sync/operational-commands";
@@ -129,6 +130,8 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
 
   // Uma gravação por vez: o segundo clique não envia o mesmo cadastro de novo.
   const gravando = useRef(false);
+  // O id do cadastro novo nasce ao abrir a janela: salvar de novo depois de uma resposta perdida reenvia o mesmo id e a mesma chave.
+  const tentativa = useRef(null);
   const [salvando, setSalvando] = useState(false);
   const umaVez = gravar => async form => {
     if (gravando.current) return;
@@ -225,12 +228,12 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
   const salvarMaterial = async (f) => {
     if (!f.descricao.trim()) { comErro(setMatModal, { descricao: "Descreva o insumo." }); return; }
     const p = {
-      id: f.id || uid(), codigo: f.id?f.codigo:proximoCodigoArcd(data), descricao: f.descricao.trim(),
+      id: f.id || f.rascunhoId, codigo: f.id?f.codigo:proximoCodigoArcd(data), descricao: f.descricao.trim(),
       unidade: f.unidade || "un", categoria: f.categoria || "outros",
       estoqueMin: Number(f.estoqueMin||0), precoMedio: Number(f.precoMedio||0), ativo: true,
     };
     if(!dispatchCommand){await persistirCadastro({ ...data, materiais: f.id?(data.materiais||[]).map(m=>m.id===f.id?p:m):[...(data.materiais||[]),p]},f.id?"Insumo atualizado e salvo.":"Insumo cadastrado e salvo.",()=>setMatModal(null));return;}
-    const result=await dispatchCommand(atual=>{const vigente=(atual.materiais||[]).find(m=>m.id===p.id);return {type:OPERATIONAL_COMMAND.MATERIAL_SAVED,idempotencyKey:`insumo-${p.id}-${uid()}`,expectedVersion:Number(vigente?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{material:p}};});
+    const result=await dispatchCommand(atual=>{const vigente=(atual.materiais||[]).find(m=>m.id===p.id);return {type:OPERATIONAL_COMMAND.MATERIAL_SAVED,idempotencyKey:chaveDaTentativa(tentativa,`insumo-${p.id}`,f),expectedVersion:Number(vigente?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{material:p}};});
     if(!result?.ok){showToast(result?.reason||"O insumo não foi confirmado pelo servidor. Os dados continuam no formulário.","error");return;}
     setMatModal(null);showToast(f.id?"Insumo atualizado e confirmado pelo servidor.":"Insumo cadastrado e confirmado pelo servidor.");
   };
@@ -238,12 +241,9 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
   //  Fornecedor
   const salvarForn = async (f) => {
     if (!f.nome.trim()) { showToast("Informe o nome.", "error"); return; }
-    const p = { ...f, id: f.id || uid(), nome: f.nome.trim(),
-      categorias: Array.isArray(f.categorias) ? f.categorias : [], ativo: f.ativo !== false };
-    delete p.erros;
-    delete p.ramosSugeridos;
+    const comando = comandoFornecedor(tentativa, f, currentUser), p = comando(data).payload.supplier;
     if(!dispatchCommand){await persistirCadastro({ ...data, fornecedores:f.id?(data.fornecedores||[]).map(x=>x.id===f.id?p:x):[...(data.fornecedores||[]),p]},f.id?"Fornecedor atualizado e salvo.":"Fornecedor cadastrado e salvo.",()=>setFornModal(null));return;}
-    const result=await dispatchCommand(atual=>{const vigente=(atual.fornecedores||[]).find(x=>x.id===p.id);return {type:OPERATIONAL_COMMAND.SUPPLIER_SAVED,idempotencyKey:`fornecedor-${p.id}-${uid()}`,expectedVersion:Number(vigente?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{supplier:p}};});
+    const result=await dispatchCommand(comando);
     if(!result?.ok){showToast(result?.reason||"O fornecedor não foi confirmado pelo servidor. Os dados continuam no formulário.","error");return;}
     setFornModal(null);showToast(f.id?"Fornecedor atualizado e confirmado pelo servidor.":"Fornecedor cadastrado e confirmado pelo servidor.");
   };
@@ -341,11 +341,11 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
       abrir: () => setUniModal({id:"",sigla:"",nome:""}),
       linha: u => ({ titulo: u.sigla, sub: u.nome, onEdit: () => setUniModal(u), onDel: () => excluirUnidade(u) }) },
     materiais: { itens: materiais, campos: ["descricao", "codigo"], novo: "Novo insumo", nomes: "insumos",
-      abrir: () => setMatModal({id:"",codigo:proximoCodigoArcd(data),descricao:"",unidade:unidades[0]?.sigla||"un",categoria:"estrutural",estoqueMin:"",precoMedio:""}),
+      abrir: () => setMatModal({id:"",rascunhoId:uid(),codigo:proximoCodigoArcd(data),descricao:"",unidade:unidades[0]?.sigla||"un",categoria:"estrutural",estoqueMin:"",precoMedio:""}),
       linha: m => ({ titulo: m.descricao, sub: `${m.codigo ? m.codigo+" · " : ""}${m.unidade} · mín. ${m.estoqueMin||0}${Number(m.precoMedio)>0 ? " · "+fmt(m.precoMedio) : ""}`,
         onEdit: () => setMatModal({...m, estoqueMin:String(m.estoqueMin), precoMedio:String(m.precoMedio)}) }) },
     fornecedores: { itens: fornec, campos: ["nome", "nomeFantasia", "razaoSocial", "cnpj", "contato", "telefone"], novo: "Novo fornecedor", nomes: "fornecedores",
-      abrir: () => setFornModal({id:"",nome:"",nomeFantasia:"",razaoSocial:"",cnpj:"",contato:"",telefone:"",email:"",categorias:[],atividadeCnae:"",situacaoCadastral:"",dataAbertura:"",cep:"",endereco:"",numero:"",complemento:"",bairro:"",cidade:"",uf:"",obs:""}),
+      abrir: () => setFornModal({id:"",rascunhoId:uid(),nome:"",nomeFantasia:"",razaoSocial:"",cnpj:"",contato:"",telefone:"",email:"",categorias:[],atividadeCnae:"",situacaoCadastral:"",dataAbertura:"",cep:"",endereco:"",numero:"",complemento:"",bairro:"",cidade:"",uf:"",obs:""}),
       linha: f => ({ titulo: f.nome, sub: [f.cnpj,f.contato,f.telefone].filter(Boolean).join(" · ") || "sem contato", onEdit: () => setFornModal(f) }) },
     terceirizados: { itens: data.terceirizados||[], campos: ["nome", "servico", "cnpj", "telefone"], novo: "Novo terceirizado", nomes: "terceirizados",
       abrir: () => setTercModal({id:"",nome:"",servico:"",cnpj:"",telefone:"",obraId:""}),

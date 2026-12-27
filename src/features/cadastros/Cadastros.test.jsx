@@ -173,3 +173,25 @@ it('no menu, a pesquisa acha em qualquer lista, abre o registro e pode ser limpa
   await clicar('Limpar pesquisa');
   expect(container.textContent).toContain('Em outras telas');
 });
+
+// L21 (27/12/2026): a resposta se perde, a pessoa salva de novo e o segundo envio é o mesmo comando.
+it('insumo e fornecedor novos que perderam a resposta são reenviados com o mesmo id e a mesma chave',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  const salvarDuasVezes=async(aba,novo,rotulo,valor,registro)=>{
+    dispatchCommand.mockClear();dispatchCommand.mockResolvedValueOnce({ok:false,reason:'Sem conexão.'});
+    await act(async()=>root.render(<Cadastros key={aba} data={data} update={vi.fn()} showToast={vi.fn()} onTab={()=>{}} currentUser={{id:'a',nome:'Admin',role:'admin'}} dispatchCommand={dispatchCommand}/>));
+    await act(async()=>botao(aba).click());
+    await act(async()=>botao(novo).click());
+    await digitar(campoPorRotulo(rotulo),valor);
+    await act(async()=>botao('Salvar').click());
+    expect(document.querySelector('[role="dialog"]')).toBeTruthy();
+    await act(async()=>botao('Salvar').click());
+    const [primeiro,segundo]=dispatchCommand.mock.calls.map(([comando])=>comando({materiais:[],fornecedores:[]}));
+    expect(dispatchCommand).toHaveBeenCalledTimes(2);
+    expect(segundo).toEqual(primeiro);
+    expect(registro(primeiro.payload).id).toBeTruthy();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  };
+  await salvarDuasVezes('Insumos','Novo insumo','Descrição','Brita 1',p=>p.material);
+  await salvarDuasVezes('Fornecedores','Novo fornecedor','Nome','Areia Boa',p=>p.supplier);
+});

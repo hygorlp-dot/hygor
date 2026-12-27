@@ -118,3 +118,26 @@ it('o ranking só mostra totais depois que os ajustes chegam',async()=>{
   await act(async()=>responder({ok:true,ajustes:[{id:'j1',userId:'e1',pontos:5,motivo:'Entrega'}]}));
   expect(container.textContent).toContain('+5 pontos de ajuste');
 });
+
+// L23 (27/12/2026): o servidor ignora operationId repetido; a tela reenvia o mesmo quando a resposta se perde.
+it('ajuste de pontos que perdeu a resposta é reenviado com a mesma operação; o ajuste seguinte é outra',async()=>{
+  api.adicionarAjusteRanking.mockReset();api.adicionarAjusteRanking.mockResolvedValueOnce({ok:false,error:'Sem conexão.'}).mockResolvedValue({ok:true});
+  await abrir();
+  await act(async()=>botao('Ranking').click());
+  const lancar=async vezes=>{
+    await act(async()=>[...container.querySelectorAll('button')].find(b=>b.textContent.includes('Ajustar')).click());
+    const dialogo=document.querySelector('[role="dialog"]');
+    const preencher=(campo,valor)=>act(async()=>{Object.getOwnPropertyDescriptor(Object.getPrototypeOf(campo),'value').set.call(campo,valor);campo.dispatchEvent(new Event('input',{bubbles:true}));});
+    await preencher(dialogo.querySelector('input'),'10');await preencher(dialogo.querySelector('textarea'),'Entregou no prazo');
+    for(let i=0;i<vezes;i++)await act(async()=>[...dialogo.querySelectorAll('button')].find(b=>b.textContent.includes('Salvar ajuste')).click());
+  };
+  await lancar(2);
+  const [primeira,segunda]=api.adicionarAjusteRanking.mock.calls;
+  expect(api.adicionarAjusteRanking).toHaveBeenCalledTimes(2);
+  expect(primeira[3]).toMatch(/^[a-zA-Z0-9-]{12,80}$/);
+  expect(segunda).toEqual(primeira);
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  await lancar(1);
+  expect(api.adicionarAjusteRanking.mock.calls[2].slice(0,3)).toEqual(primeira.slice(0,3));
+  expect(api.adicionarAjusteRanking.mock.calls[2][3]).not.toBe(primeira[3]);
+});

@@ -393,7 +393,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
   const salvarMaterial = async (form) => {
     if (apontarErros(setMatModal, { descricao:!form.descricao.trim() && "Descreva o material." })) return;
     const p = {
-      id: form.id || uid(),
+      id: form.id || form.rascunhoId,
       codigo: form.id?form.codigo:proximoCodigoArcd(data),
       descricao: form.descricao.trim(),
       unidade: form.unidade || "un",
@@ -408,7 +408,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
         ? (data.materiais||[]).map(m => m.id === form.id ? p : m)
         : [...(data.materiais||[]), p],
     });if(result?.ok===false){showToast(result.reason||"O insumo não foi confirmado pelo servidor.","error");return;}}
-    else {const result=await dispatchCommand(atual=>{const vigente=(atual.materiais||[]).find(m=>m.id===p.id);return {type:OPERATIONAL_COMMAND.MATERIAL_SAVED,idempotencyKey:`insumo-${p.id}-${uid()}`,expectedVersion:Number(vigente?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{material:p}};});if(!result?.ok){showToast(result?.reason||"O insumo não foi confirmado pelo servidor.","error");return;}}
+    else {const result=await dispatchCommand(atual=>{const vigente=(atual.materiais||[]).find(m=>m.id===p.id);return {type:OPERATIONAL_COMMAND.MATERIAL_SAVED,idempotencyKey:chaveDaTentativa(tentativa,`insumo-${p.id}`,form),expectedVersion:Number(vigente?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{material:p}};});if(!result?.ok){showToast(result?.reason||"O insumo não foi confirmado pelo servidor.","error");return;}}
     setMatModal(null);
     showToast(form.id ? "Insumo atualizado." : "Insumo cadastrado.");
   };
@@ -744,7 +744,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
 
       {/*  INSUMOS  */}
       {aba === "materiais" && (<>
-        <Btn v="secondary" onClick={()=>setMatModal({id:"",codigo:proximoCodigoArcd(data),descricao:"",unidade:"un",
+        <Btn v="secondary" onClick={()=>setMatModal({id:"",rascunhoId:uid(),codigo:proximoCodigoArcd(data),descricao:"",unidade:"un",
           categoria:"estrutural",estoqueMin:"",precoMedio:""})}>
           <Ic n="plus"/> Novo insumo
         </Btn>

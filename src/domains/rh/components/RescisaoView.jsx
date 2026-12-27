@@ -140,11 +140,15 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
   const avisoAplica = ["sem_justa_causa", "acordo_mutuo"].includes(form.tipo);
   const verbaLiberada = key => key === "incluirAviso" ? avisoAplica : !VERBAS_DO_MOTIVO.includes(key) || motivoValido;
   const temDados = JSON.stringify(form) !== JSON.stringify(emptyForm);
+  // Avulsa (sem funcionário da lista) não tem trava por pessoa no servidor: o id do envio sem resposta
+  // vale até o registro aparecer no Histórico, e digitar de novo não cria outra rescisão.
+  const confirmado = () => (data.rescisoes || []).some(r => r.id === envio.current);
   const limparCalculo = async () => {
     if (salvando) return;
     if (temDados && !await confirmar({ title: "Limpar cálculo?", description: `Limpa só o rascunho. Rescisões do histórico são preservadas.${envio.current ? " O último envio não foi confirmado: confira o Histórico antes de lançar de novo." : ""}`,
       confirmLabel: "Limpar cálculo", cancelLabel: "Continuar editando", tone: "danger" })) return;
-    envio.current = ""; setForm(emptyForm);
+    if (form.empId || confirmado()) envio.current = "";
+    setForm(emptyForm);
   };
   const motivoBloqueio = pendencias.map(([, texto]) => texto).join(" ");
   const reabrir = async registro => {
@@ -161,6 +165,7 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
       description: `Rescisão em ${fmtDateFull(form.demissao)} · líquido de ${fmt(calc.totalLiquido)}. Depois de salva, a correção é cancelar o registro e reabrir.` })) return;
     setSalvando(true);
     // Repetir depois de uma falha mantém o id do cálculo; corrigir troca só a chave, e o servidor recusa o segundo registro.
+    if (!form.empId && confirmado()) envio.current = "";
     const id = envio.current ||= uid();
     const idempotencyKey = chaveDaTentativa(tentativa, `rescisao-criar-${id}`, form);
     let result;

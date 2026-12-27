@@ -4,7 +4,7 @@ import {PURCHASE_HELP,FINANCE_HELP,WORK_HELP} from './help-topics.js';
 // edite o guia dela aqui, sem acrescentar textos por fora. Trechos iguais em mais de
 // um guia ficam nas constantes abaixo. Depois, execute npm run manual:generate.
 export {PURCHASE_HELP,FINANCE_HELP,WORK_HELP};
-export const HELP_REVIEWED_AT = '26/12/2026';
+export const HELP_REVIEWED_AT = '27/12/2026';
 export const HELP_INTERFACE_GUIDE = [
  ['Achar na cotação o insumo criado em Cadastros','Em Compras, em Adicionar cotação, use Pesquisar no catálogo: digite parte do nome ou o código do insumo cadastrado em Cadastros, em Insumos, e selecione-o. Ele ocupa a primeira linha de item ainda vazia ou cria outra. Insumos inativos não aparecem.'],
  ['Quando o aparelho de ponto fala com o MARCELL','A batida é enviada na hora em que é registrada. Parado, o aplicativo verifica o cadastro e a Fila do aparelho a cada hora, de segunda a sexta, das 7h às 18h. Por isso, em Ponto eletrônico (app), Aparelhos da obra, à noite e no fim de semana é normal aparecer Sem contato há algumas horas. Em horário de trabalho, confira a internet do aparelho.'],
@@ -490,7 +490,7 @@ export const HELP_GUIDES = [
   before:'Confirme a obra e o orçamento usado no planejamento.',
   steps:[
    'Confira a obra e a versão em Orçamento em uso no cronograma. Na planilha de Orçamento, Controle ativo indica a versão de referência. Compare revisões antes de trocar essa base.',
-   'Com o cronograma vazio ou etapas pendentes, use Atualizar cronograma pelo orçamento; se o plano já está alinhado ao orçamento, use Adicionar etapa do orçamento. Depois ajuste as datas; Desfazer, acima do cronograma, volta às anteriores. Orçamento em uso, linha de base e DRE ficam em Mais detalhes.',
+   'Com o cronograma vazio ou etapas pendentes, use Atualizar cronograma pelo orçamento; se o plano já está alinhado ao orçamento, use Adicionar etapa do orçamento. Depois ajuste as datas; Desfazer, acima do cronograma, volta às anteriores. Na janela da tarefa ou do marco, Salvar só fecha depois de gravar; se aparecer erro, o que você digitou continua e basta usar Salvar de novo. Orçamento em uso, linha de base e DRE ficam em Mais detalhes.',
    'Defina datas e duração. Em Calendário de trabalho, os botões marcados mostram a semana de trabalho. Confira o ano dos feriados e use Salvar calendario para aplicar. Dia, Semana, Mês e Colunas, acima do cronograma, ajustam a visualização. Em Áreas do planejamento, escolha Cronograma, Compromissos e restrições ou Desempenho.',
    'Se aparecer Vínculos do cronograma exigem conferência, confira com o administrador os planos, as tarefas e as versões. Não apague uma tarefa nem escolha um orçamento só pela semelhança do nome. Enquanto houver ambiguidade, o cronograma não pode ser editado.',
    'Se aparecer Resolver salvamento, confira a edição protegida antes de continuar. Após falha de armazenamento, use Verificar armazenamento; após conflito, consulte a versão atual e faça a escolha indicada.',
@@ -2012,7 +2012,7 @@ export const HELP_GUIDES = [
    'Marque as caixas para selecionar vários documentos; tocar no nome abre os detalhes. Use Ordenar por para mudar a ordem. Pastas do OneDrive mostra a organização física; Abrir central de documentos retorna aos documentos.',
   ],
   result:'O documento aparece na pasta correta, com revisões e histórico; pessoas sem acesso não recebem os registros da pasta.',
-  attention:'Subpastas acumulam as restrições das pastas superiores; administradores mantêm acesso. As permissões da central não alteram o compartilhamento de links externos. Pastas arrastadas não são aceitas. Não feche nem recarregue durante o envio de um lote. Se um envio falhar, tente novamente: o que já foi enviado não se repete. Nomes iguais criam documentos separados. Documentos de outros módulos ou de contratos comerciais não podem ser excluídos por aqui. Com Exclusão pendente, use Concluir exclusão. Recuperar um arquivo na lixeira não restaura seu cadastro na central. Se a conexão com o OneDrive falhar, peça ao administrador para renová-la.',
+  attention:'Subpastas acumulam as restrições das pastas superiores; administradores mantêm acesso. As permissões da central não alteram o compartilhamento de links externos. Pastas arrastadas não são aceitas. Não feche nem recarregue durante o envio de um lote. Se um envio falhar, tente novamente: o que já foi enviado não se repete. Se um arquivo for recusado, use Retirar na linha dele e envie os demais. Nomes iguais criam documentos separados. Documentos de outros módulos ou de contratos comerciais não podem ser excluídos por aqui. Com Exclusão pendente, use Concluir exclusão. Recuperar um arquivo na lixeira não restaura seu cadastro na central. Se a conexão com o OneDrive falhar, peça ao administrador para renová-la.',
   example:'Para atualizar uma planta, confira a pasta da obra e a revisão existente. Consulte o histórico para distinguir a planta atual da anterior.',
  },
  {

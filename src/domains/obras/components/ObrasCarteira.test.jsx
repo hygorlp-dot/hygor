@@ -94,3 +94,34 @@ it('enquanto a mudança de fase é gravada, o cartão fica ocupado e um segundo 
   await act(async()=>responder({ok:true}));
   expect(host.querySelector('[aria-busy="true"]')).toBeNull();
 });
+
+// L18 (27/12/2026): a resposta se perde, a pessoa salva de novo e o segundo envio leva o mesmo id (e a mesma chave).
+const noDialogo=rotulo=>{const d=[...document.querySelectorAll('[role=dialog]')].at(-1),l=[...d.querySelectorAll('label')].find(x=>x.textContent.trim().startsWith(rotulo));return document.getElementById(l.htmlFor);};
+const principal=()=>[...[...document.querySelectorAll('[role=dialog]')].at(-1).querySelectorAll('button')].filter(b=>b.dataset.mrcRole==='primary').at(-1);
+it('obra nova e cliente contratual que perderam a resposta são reenviados com o mesmo id e nascem uma vez só',async()=>{
+  const update=vi.fn(async()=>({ok:false}));
+  await act(async()=>root.render(<><Obras onAbrirObra={onAbrirObra} data={{obras,fases,fasesVersion:3,employees:[],usuarios:[]}} update={update} dispatchCommand={dispatchCommand} showToast={vi.fn()} currentUser={{id:'u1',nome:'Admin',role:'admin'}}/><ConfirmacaoHost/></>));
+  await act(async()=>botao('Nova obra').click());
+  await act(async()=>[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.trim()==='Cliente').click());
+  for(const [rotulo,valor] of [['Nome completo','Ana Lima'],['CPF','52998224725'],['Telefone','81999990000'],['E-mail','ana@exemplo.com'],['Logradouro','Rua A'],['Número','10'],['Cidade','Caruaru'],['UF','PE']])await escrever(noDialogo(rotulo),valor);
+  await act(async()=>botao('Salvar cliente').click());
+  update.mockResolvedValue({ok:true});
+  await act(async()=>botao('Salvar cliente').click());
+  const clientes=update.mock.calls.map(([d])=>d.comercial.clientes);
+  expect(clientes).toHaveLength(2);
+  expect(clientes[0]).toHaveLength(1);
+  expect(clientes[0][0].id).toBeTruthy();
+  expect(clientes[1][0].id).toBe(clientes[0][0].id);
+
+  await escrever(noDialogo('Nome'),'Casa Nova');await escrever(noDialogo('Início do contrato'),'2027-01-04');await escrever(noDialogo('Total de parcelas'),'12');
+  dispatchCommand.mockResolvedValueOnce({ok:false,reason:'Sem conexão.'});
+  await act(async()=>principal().click());await act(async()=>principal().click());
+  expect(document.querySelector('[role=dialog]')).toBeTruthy();
+  await act(async()=>principal().click());
+  const comandos=dispatchCommand.mock.calls.map(([montar])=>montar({obras}));
+  expect(comandos).toHaveLength(2);
+  expect(comandos[1].idempotencyKey).toBe(comandos[0].idempotencyKey);
+  expect(comandos[1].payload.project.id).toBe(comandos[0].payload.project.id);
+  expect(comandos[0].payload.project.id).toBeTruthy();
+  expect(document.querySelector('[role=dialog]')).toBeNull();
+});

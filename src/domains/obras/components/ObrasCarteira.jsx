@@ -1,5 +1,5 @@
 // @ts-check
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { conectarOneDrive, criarEstruturaOneDrive, sincronizarEstruturasOneDrive, statusOneDrive } from "../../../api.js";
 import { useCompanyAssetUrl } from "../../../components/CompanyAsset.jsx";
 import { Button as StandardButton } from "../../../components/ui/button.jsx";
@@ -20,6 +20,7 @@ import { fmt, fmtDate, today, uid } from "../../../legacy/format.js";
 import { C, FONT_DISPLAY, KB } from "../../../legacy/palette.js";
 import { Badge, Btn, Ic, Inp, Modal, PageHero, Sel } from "../../../legacy/ui.jsx";
 import { sessionContext } from "../../../lib/session-context.js";
+import { chaveDaTentativa } from "../../../lib/tentativa.js";
 import { formatBrazilianDocument as maskDoc, digitsOnly as soDigitos } from "../../data/brazilian-documents.js";
 import { workExpenseCategories as categoriasDesp } from "../../dre/work-expense-categories.js";
 import { CONTRACT_LABELS as contractLabels, DIA_VENC_1_PADRAO, DIA_VENC_2_PADRAO } from "../../licenciamento/legacy-checklists.js";
@@ -155,6 +156,8 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
   const [sincronizandoPastas,setSincronizandoPastas]=useState(false);
   const [erroPastas,setErroPastas]=useState("");
   const [savingProject,setSavingProject]=useState(false);
+  // O id nasce ao abrir o formulário: salvar de novo depois de uma resposta perdida reenvia o mesmo id e a mesma chave.
+  const tentativa=useRef(null),novoId=useRef(""),novoCliente=useRef("");
   const [projectErrors,setProjectErrors]=useState(/** @type {Record<string,string>} */ ({}));
   const [reviewingProject,setReviewingProject]=useState(false);
   const [movendo,setMovendo]=useState("");
@@ -171,7 +174,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
   },[data.obras]);
   const salvarClienteDaObra=async()=>{
     const f=clienteModal;if(!f)return;
-    const cliente={...clienteContratualVazio(),...f,id:f.id||uid(),nome:f.nome.trim(),createdAt:f.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
+    const cliente={...clienteContratualVazio(),...f,id:f.id||novoCliente.current,nome:f.nome.trim(),createdAt:f.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
     const lista=f.id?clientes.map(c=>c.id===f.id?cliente:c):[...clientes,cliente];
     const result=await update({...data,comercial:{...(data.comercial||{}),clientes:lista}});
     if(!result?.ok){
@@ -343,7 +346,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
   /** @template {keyof WorkRecord} Key @param {Key} key */
   const setField = key => (/** @type {WorkRecord[Key]} */ value) => {setForm(f => ({ ...f, [key]: value }));setProjectErrors(errors=>{if(!errors[key])return errors;const next={...errors};delete next[key];return next;});setReviewingProject(false);};
 
-  const abrirEditorObra=(obra=empty)=>{setForm(obra.id?{...obra,areaM2:String(obra.areaM2||""),diaVenc1:String(obra.diaVenc1||DIA_VENC_1_PADRAO),diaVenc2:String(obra.diaVenc2||DIA_VENC_2_PADRAO)}:{...empty});setProjectErrors({});setReviewingProject(false);setModal(true);};
+  const abrirEditorObra=(obra=empty)=>{tentativa.current=null;novoId.current=uid();setForm(obra.id?{...obra,areaM2:String(obra.areaM2||""),diaVenc1:String(obra.diaVenc1||DIA_VENC_1_PADRAO),diaVenc2:String(obra.diaVenc2||DIA_VENC_2_PADRAO)}:{...empty});setProjectErrors({});setReviewingProject(false);setModal(true);};
 
   /** @param {string} [url] */
   const abrirOneDrive = (url) => {
@@ -377,7 +380,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
     try{
       let payload = {
       ...form,
-      id: form.id || uid(),
+      id: form.id || novoId.current,
       cliente: clientes.find(c=>c.id===form.clienteId)?.nome || form.cliente || "",
       condominioNome: condominios.find(c=>c.id===form.condominioId)?.nome || "",
       quadra: String(form.quadra||"").trim(),
@@ -423,7 +426,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
         const vigente=(atual.obras||[]).find(o=>o.id===payload.id);
         return {
           type:OPERATIONAL_COMMAND.PROJECT_SAVED,
-          idempotencyKey:`obra-salvar-${payload.id}-${uid()}`,
+          idempotencyKey:chaveDaTentativa(tentativa,`obra-salvar-${payload.id}`,form),
           expectedVersion:Number(vigente?.version||0),
           payload:{project:payload},
         };
@@ -791,7 +794,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
             {form.condominioId&&<><Inp label="Quadra" value={form.quadra||""} onChange={setField("quadra")} placeholder="Ex.: Q-12"/><Inp label="Lote" value={form.lote||""} onChange={setField("lote")} placeholder="Ex.: 08"/></>}
             <Sel label="Engenheiro de campo responsável" value={form.engineerId||""} onChange={setField("engineerId")}
               options={[{v:"",l:engenheiros.length?"Selecione o engenheiro...":"Cadastre um engenheiro em Ajustes > Usuários"},...engenheiros.map(u=>({v:u.id,l:u.nome}))]}/>
-            <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto",gap:"var(--arcd-space-1)",alignItems:"end"}}><Sel label="Cliente contratante" disabled={!ehAdmin} value={form.clienteId||""} onChange={v=>{const c=clientes.find(x=>x.id===v);setForm(f=>({...f,clienteId:v,cliente:c?.nome||""}));}} options={[{v:"",l:"Selecione um cliente"},...clientes.map(c=>({v:c.id,l:c.tipoPessoa==="PJ"?(c.razaoSocial||c.nome):c.nome}))]}/><Btn v="primary" onClick={()=>setClienteModal(clienteContratualVazio())}><Ic n="plus"/> Cliente</Btn></div>
+            <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto",gap:"var(--arcd-space-1)",alignItems:"end"}}><Sel label="Cliente contratante" disabled={!ehAdmin} value={form.clienteId||""} onChange={v=>{const c=clientes.find(x=>x.id===v);setForm(f=>({...f,clienteId:v,cliente:c?.nome||""}));}} options={[{v:"",l:"Selecione um cliente"},...clientes.map(c=>({v:c.id,l:c.tipoPessoa==="PJ"?(c.razaoSocial||c.nome):c.nome}))]}/><Btn v="primary" onClick={()=>{novoCliente.current=uid();setClienteModal(clienteContratualVazio());}}><Ic n="plus"/> Cliente</Btn></div>
             <Inp label="Data de início" type="date" value={form.startDate} onChange={setField("startDate")} />
             {ehAdmin&&<div style={{gridColumn:"1/-1"}}>
               <Inp label="Pasta da obra no OneDrive" value={form.oneDriveUrl} onChange={setField("oneDriveUrl")} placeholder="Cole aqui o link da subpasta desta obra" error={projectErrors.oneDriveUrl}/>
