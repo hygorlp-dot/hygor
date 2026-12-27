@@ -980,7 +980,7 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
           <DesignSystemInput label="Competência (mês/ano)" required error={erros.competencia} type="month" value={despForm.competencia} onChange={e=>DF("competencia")(e.target.value)}/>
           <DesignSystemSelect label="Categoria" required value={despForm.categoria} onChange={e=>DF("categoria")(e.target.value)} options={categoriasDesp(data).map(c=>({value:c.v,label:c.l}))}/>
           <DesignSystemInput label="Descrição" required error={erros.descricao} value={despForm.descricao} onChange={e=>DF("descricao")(e.target.value)} placeholder="Ex.: Concreto fck 25 - 20m, Andaime locado..."/>
-          <DesignSystemInput label="Valor (R$)" required error={erros.valor} inputMode="decimal" value={despForm.valor} onChange={e=>DF("valor")(e.target.value)} placeholder="0,00"/>
+          <DesignSystemInput label="Valor" prefix="R$" required error={erros.valor} inputMode="decimal" value={despForm.valor} onChange={e=>DF("valor")(e.target.value)} placeholder="0,00"/>
           {despForm.categoria==="material" && ["admin_only","fixed_labor_admin"].includes(
             (data.obras.find(o=>o.id===despForm.obraId)||{}).contractType
           ) && (

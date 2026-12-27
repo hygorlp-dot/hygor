@@ -216,13 +216,13 @@ export function Btn({ children, onClick, v = "primary", size = "md", full = fals
 }
 
 
-/** @param {{label?:string, value?:string|number|null, onChange:(value:string)=>void, type?:string, inputMode?:import("react").HTMLAttributes<HTMLInputElement>["inputMode"], placeholder?:string, max?:number|string, min?:number|string, disabled?:boolean, multiline?:boolean, inputRef?:import("react").Ref<HTMLInputElement|HTMLTextAreaElement>, error?:string, description?:string, autoComplete?:string}} props */
-export function Inp({ label, value, onChange, type = "text", inputMode, placeholder = "", max, min, disabled = false, multiline = false, inputRef = null, error = "", description, autoComplete }) {
+/** @param {{label?:string, value?:string|number|null, onChange:(value:string)=>void, type?:string, inputMode?:import("react").HTMLAttributes<HTMLInputElement>["inputMode"], placeholder?:string, max?:number|string, min?:number|string, disabled?:boolean, multiline?:boolean, inputRef?:import("react").Ref<HTMLInputElement|HTMLTextAreaElement>, error?:string, description?:string, autoComplete?:string, prefix?:string}} props */
+export function Inp({ label, value, onChange, type = "text", inputMode, placeholder = "", max, min, disabled = false, multiline = false, inputRef = null, error = "", description, autoComplete, prefix }) {
   const Control=multiline?SharedTextarea:DesignSystemInput;
   return <Control fieldClassName="arcd-legacy-field" className="arcd-field-control" label={label?textoUi(label):undefined}
     ref={inputRef} type={multiline?undefined:type} value={value??""} onChange={event=>onChange(event.target.value)}
     placeholder={placeholder} inputMode={inputMode} max={max} min={min} disabled={disabled} rows={multiline?3:undefined} error={error}
-    description={description} autoComplete={autoComplete}/>;
+    description={description} autoComplete={autoComplete} prefix={prefix}/>;
 }
 
 

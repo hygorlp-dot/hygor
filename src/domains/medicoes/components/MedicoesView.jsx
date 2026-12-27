@@ -914,7 +914,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
                 onChange={event=>setPagarModal(value=>({...value,reason:event.target.value}))}/>
             </> : <>
               <p>Saldo atual <strong>{fmt(receiptBalanceCents/100)}</strong></p>
-              <Input label="Valor recebido (R$)" error={receiptCents>receiptBalanceCents?errosRecebimento.valor:erroEm(errosRecebimento,"valor")} type="number" inputMode="decimal" required min="0.01" step="0.01"
+              <Input label="Valor recebido" prefix="R$" error={receiptCents>receiptBalanceCents?errosRecebimento.valor:erroEm(errosRecebimento,"valor")} type="number" inputMode="decimal" required min="0.01" step="0.01"
                 max={receiptBalanceCents/100} value={pagarModal.valor}
                 onChange={event=>setPagarModal(value=>({...value,valor:event.target.value}))}/>
               <Input label="Data em que o pagamento entrou" error={erroEm(errosRecebimento,"data")} type="date" required value={pagarModal.data}
