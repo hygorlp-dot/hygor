@@ -11,6 +11,7 @@ import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
 import { getObraAttendanceSummary } from "../../domains/ponto/attendance-engine.js";
 import { useWorkspaceState } from "../../navigation/workspace-session.jsx";
 import { fmtDateFull, today } from "../../legacy/format.js";
+import { chaveDaTentativa } from "../../lib/tentativa.js";
 import { Btn, Ic, Inp, LoadingState, Modal, PageHero, TabRow } from "../../legacy/ui.jsx";
 import { SectorTasks } from "./SectorTasks.jsx";
 import { useWorkflow } from "./WorkflowNavigation.jsx";
@@ -58,7 +59,7 @@ export function Comunicacao({ data, currentUser, showToast }) {
   const pontosRef = useRef(/** @type {HTMLInputElement | null} */ (null)), motivoRef = useRef(/** @type {HTMLTextAreaElement | null} */ (null));
   const [erroRanking, setErroRanking] = useState(false);
   const [salvando, setSalvando] = useState(false);
-  const enviando = useRef(false);
+  const enviando = useRef(false), tentativa = useRef(null);
 
   const carregarRanking = useCallback(async () => {
     /** @type {import("./communication-contract").RankingListResult} */
@@ -84,9 +85,9 @@ export function Comunicacao({ data, currentUser, showToast }) {
     if (faltas.pontos || faltas.motivo) { (faltas.pontos ? pontosRef : motivoRef).current?.focus(); return; }
     enviando.current = true; setSalvando(true);
     /** @type {import("./communication-contract").RankingWriteResult} */
-    const r = await adicionarAjusteRanking(ajusteModal.usuario.id, pts, motivoForm.trim()).finally(() => { enviando.current = false; setSalvando(false); });
+    const r = await adicionarAjusteRanking(ajusteModal.usuario.id, pts, motivoForm.trim(), chaveDaTentativa(tentativa, "ajuste", [ajusteModal.usuario.id, pts, motivoForm.trim()])).finally(() => { enviando.current = false; setSalvando(false); });
     if (!r.ok) { showToast(r.error || "Não foi possível salvar.", "error"); return; }
-    setAjusteModal(null);
+    tentativa.current = null; setAjusteModal(null);
     carregarRanking();
     showToast("Ajuste registrado.");
   };
@@ -157,7 +158,7 @@ export function Comunicacao({ data, currentUser, showToast }) {
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: "var(--arcd-space-2)", flexShrink: 0 }}>
                 <b style={{ fontSize: "var(--arcd-type-card-title)", color: "var(--arcd-text-primary)" }}>{r.total}</b>
-                {ehAdmin && <Btn size="sm" v="ghost" onClick={() => { setErros({}); setPontosForm(""); setMotivoForm(""); setAjusteModal({ usuario: r.usuario }); }}><Ic n="edit" s={11} /> Ajustar</Btn>}
+                {ehAdmin && <Btn size="sm" v="ghost" onClick={() => { tentativa.current = null; setErros({}); setPontosForm(""); setMotivoForm(""); setAjusteModal({ usuario: r.usuario }); }}><Ic n="edit" s={11} /> Ajustar</Btn>}
               </div>
             </div>
           ))}

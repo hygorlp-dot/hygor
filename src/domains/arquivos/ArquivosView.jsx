@@ -148,7 +148,7 @@ function FileExplorer({data,currentUser,dispatchCommand,onRefresh,work,onBusyCha
         catch(cause){setBatchProgress(previous=>({...previous,[payload.revisionId]:'Falha no envio; tente novamente'}));throw cause;}
       }
       return {folderId:destination,documents};
-    },`files-batch-${items[0].id}`);
+    },`files-batch-${items[0].id}-${items.length}`);
   }
   async function deleteDocument() {
     if(pending.current||!deletion)return;

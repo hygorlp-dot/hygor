@@ -163,3 +163,57 @@ it('com o orçamento à frente do cronograma, atualizar é a única ação princ
   expect(principais).toEqual(['Atualizar cronograma pelo orçamento']);
   expect(host.textContent).toContain('do orçamento no cronograma');
 });
+
+// L26 (27/12/2026): Salvar espera o servidor; se a gravação falha, a janela fica aberta com o erro e o texto.
+it('marco e tarefa só fecham a janela depois da gravação; se falhar, o erro aparece nela e o digitado continua',async()=>{
+  const digitar=(campo,valor)=>act(async()=>{Object.getOwnPropertyDescriptor(Object.getPrototypeOf(campo),'value').set.call(campo,valor);campo.dispatchEvent(new Event('input',{bubbles:true}));});
+  const janela=()=>document.body.querySelector('[role=dialog]');
+  await clicar(botao('+ Marco'));
+  await digitar(janela().querySelector('input'),'Comprar porcelanato');
+  // Enquanto o servidor não responde, a janela continua aberta e o botão mostra "Salvando…".
+  let responder;update.mockImplementationOnce(()=>new Promise(r=>{responder=r;}));
+  await clicar(botao('Salvar',janela()));
+  expect(janela().textContent).toContain('Salvando…');
+  await act(async()=>responder({ok:false,reason:'Sem conexão'}));
+  expect(janela().querySelector('[role=alert]').textContent).toContain('Sem conexão');
+  expect(janela().querySelector('input').value).toBe('Comprar porcelanato');
+  expect(latest.planos[0].marcos).toHaveLength(0);
+  // A nova tentativa regrava o mesmo marco (mesmo id) e só então fecha.
+  const enviados=[];update.mockImplementation(async next=>{latest=next(latest);enviados.push(latest.planos[0].marcos.at(-1).id);return {ok:enviados.length>1};});
+  await clicar(botao('Salvar',janela()));
+  expect(janela()).toBeTruthy();
+  await clicar(botao('Salvar',janela()));
+  expect(janela()).toBeNull();
+  expect(enviados[1]).toBe(enviados[0]);
+
+  await act(async()=>root.unmount());root=createRoot(host);latest=inicial();await act(async()=>root.render(<App/>));
+  falhar=true;
+  await clicar(host.querySelector('.planning-gantt [role=button][tabindex="0"]'));
+  const fim=janela().querySelectorAll('input[type=date]')[1];
+  await digitar(fim,'2025-01-22');
+  await clicar(botao('Salvar',janela()));
+  expect(janela().querySelector('[role=alert]').textContent).toContain('Sem conexão');
+  expect(janela().querySelectorAll('input[type=date]')[1].value).toBe('2025-01-22');
+  falhar=false;
+  await clicar(botao('Salvar',janela()));
+  expect(janela()).toBeNull();
+  expect(tarefa().fim).toBe('2025-01-22');
+});
+
+// Revisão da Etapa 2: a resposta de uma janela fechada durante "Salvando…" não fecha a janela aberta depois.
+it('fechar a janela durante a gravação e abrir outra tarefa: a confirmação da primeira não fecha a segunda',async()=>{
+  const base=inicial();latest={...base,planos:[{...base.planos[0],tarefas:[...base.planos[0].tarefas,{id:'t2',etapaId:'',nome:'Alvenaria',inicio:'2025-01-20',fim:'2025-01-31',progresso:0,depende:[]}]}]};
+  await act(async()=>root.unmount());root=createRoot(host);await act(async()=>root.render(<App/>));
+  const linhas=()=>[...host.querySelectorAll('.planning-gantt [role=button][tabindex="0"]')];
+  const janela=()=>document.body.querySelector('[role=dialog]');
+  await clicar(linhas()[0]);
+  let responder;update.mockImplementationOnce(()=>new Promise(r=>{responder=r;}));
+  await clicar(botao('Salvar',janela()));
+  await act(async()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})));
+  if(janela())await clicar(janela().querySelector('button[aria-label="Fechar"]'));
+  expect(janela()).toBeNull();
+  await clicar(linhas().find(l=>l.textContent.includes('Alvenaria'))||linhas()[1]);
+  expect(janela().textContent).toContain('Alvenaria');
+  await act(async()=>responder({ok:true}));
+  expect(janela()?.textContent).toContain('Alvenaria');
+});

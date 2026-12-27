@@ -768,7 +768,7 @@ Confirme a obra e o orçamento usado no planejamento.
 ### Como fazer
 
 1. Confira a obra e a versão em Orçamento em uso no cronograma. Na planilha de Orçamento, Controle ativo indica a versão de referência. Compare revisões antes de trocar essa base.
-2. Com o cronograma vazio ou etapas pendentes, use Atualizar cronograma pelo orçamento; se o plano já está alinhado ao orçamento, use Adicionar etapa do orçamento. Depois ajuste as datas; Desfazer, acima do cronograma, volta às anteriores. Orçamento em uso, linha de base e DRE ficam em Mais detalhes.
+2. Com o cronograma vazio ou etapas pendentes, use Atualizar cronograma pelo orçamento; se o plano já está alinhado ao orçamento, use Adicionar etapa do orçamento. Depois ajuste as datas; Desfazer, acima do cronograma, volta às anteriores. Na janela da tarefa ou do marco, Salvar só fecha depois de gravar; se aparecer erro, o que você digitou continua e basta usar Salvar de novo. Orçamento em uso, linha de base e DRE ficam em Mais detalhes.
 3. Defina datas e duração. Em Calendário de trabalho, os botões marcados mostram a semana de trabalho. Confira o ano dos feriados e use Salvar calendario para aplicar. Dia, Semana, Mês e Colunas, acima do cronograma, ajustam a visualização. Em Áreas do planejamento, escolha Cronograma, Compromissos e restrições ou Desempenho.
 4. Se aparecer Vínculos do cronograma exigem conferência, confira com o administrador os planos, as tarefas e as versões. Não apague uma tarefa nem escolha um orçamento só pela semelhança do nome. Enquanto houver ambiguidade, o cronograma não pode ser editado.
 5. Se aparecer Resolver salvamento, confira a edição protegida antes de continuar. Após falha de armazenamento, use Verificar armazenamento; após conflito, consulte a versão atual e faça a escolha indicada.
@@ -3524,7 +3524,7 @@ O documento aparece na pasta correta, com revisões e histórico; pessoas sem ac
 
 ### O que merece atenção
 
-Subpastas acumulam as restrições das pastas superiores; administradores mantêm acesso. As permissões da central não alteram o compartilhamento de links externos. Pastas arrastadas não são aceitas. Não feche nem recarregue durante o envio de um lote. Se um envio falhar, tente novamente: o que já foi enviado não se repete. Nomes iguais criam documentos separados. Documentos de outros módulos ou de contratos comerciais não podem ser excluídos por aqui. Com Exclusão pendente, use Concluir exclusão. Recuperar um arquivo na lixeira não restaura seu cadastro na central. Se a conexão com o OneDrive falhar, peça ao administrador para renová-la.
+Subpastas acumulam as restrições das pastas superiores; administradores mantêm acesso. As permissões da central não alteram o compartilhamento de links externos. Pastas arrastadas não são aceitas. Não feche nem recarregue durante o envio de um lote. Se um envio falhar, tente novamente: o que já foi enviado não se repete. Se um arquivo for recusado, use Retirar na linha dele e envie os demais. Nomes iguais criam documentos separados. Documentos de outros módulos ou de contratos comerciais não podem ser excluídos por aqui. Com Exclusão pendente, use Concluir exclusão. Recuperar um arquivo na lixeira não restaura seu cadastro na central. Se a conexão com o OneDrive falhar, peça ao administrador para renová-la.
 
 ### Exemplo ilustrativo
 
