@@ -21,6 +21,23 @@ describe('sincronização biométrica pelo RH',()=>{
   expect(applyAttendanceCommand(r.data,rh,c,now,es).idempotent).toBe(true);
   expect(planBiometricSync(r.data,input,es,now)[0].state).toBe('synced');
  });
+ // Falta justificada (27/12/2026): a marcação pertence à falta. A sincronização e a
+ // conferência remontam o registro a partir do anterior e não podem deixá-la numa presença.
+ it('falta justificada que vira presença pelas batidas perde a marcação, na sincronização e na conferência',()=>{
+  const d=data();Object.assign(d.attendance.e[date],{faltaJustificada:true,faltaMotivo:'Consulta'});
+  const es=events(),r=applyAttendanceCommand(d,rh,command(d,es),now,es),record=r.data.attendance.e[date];
+  expect(r.ok).toBe(true);expect(record).toMatchObject({status:'P',obraId:'o'});
+  expect(record).not.toHaveProperty('faltaJustificada');expect(record).not.toHaveProperty('faltaMotivo');
+  expect(r.audit.before.attendance[0].record).toMatchObject({status:'F',faltaJustificada:true,faltaMotivo:'Consulta'});
+  // Marcação que tenha sobrado num registro de presença também sai na conferência seguinte.
+  const sobra={...r.data,attendance:{e:{[date]:{...record,faltaJustificada:true,faltaMotivo:'Consulta'}}}};
+  const reviewed=applyAttendanceCommand(sobra,rh,{action:'attendance-review-punches',operationId:'20000000-0000-4000-8000-000000000005',employeeId:'e',date,
+   selectedObraId:'o',clocks:{entrada:'07:00',intervaloSaida:'12:00',intervaloRetorno:'13:00',saida:'17:00'},status:'P',reason:'Conferência justificada pelo RH',
+   sourceSignature:record.pontoReview.sourceSignature,scheduleSignature:JSON.stringify(record.pontoReview.schedule),expectedRecord:recordSignature(sobra.attendance.e[date])},now,es);
+  expect(reviewed.ok,reviewed.error).toBe(true);
+  expect(reviewed.data.attendance.e[date]).not.toHaveProperty('faltaJustificada');
+  expect(reviewed.data.attendance.e[date]).not.toHaveProperty('faltaMotivo');
+ });
  it('aproveita o status legado salvo como texto e preserva o original na auditoria',()=>{
   const d=data();d.attendance.e[date]='F';const es=events(),r=applyAttendanceCommand(d,rh,command(d,es),now,es);
   expect(r.ok).toBe(true);expect(r.data.attendance.e[date].status).toBe('P');expect(r.data.attendance.e[date]).not.toHaveProperty('0');
