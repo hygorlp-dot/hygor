@@ -195,3 +195,17 @@ it('insumo e fornecedor novos que perderam a resposta são reenviados com o mesm
   await salvarDuasVezes('Insumos','Novo insumo','Descrição','Brita 1',p=>p.material);
   await salvarDuasVezes('Fornecedores','Novo fornecedor','Nome','Areia Boa',p=>p.supplier);
 });
+
+// Revisão da Etapa 2: sem comando do servidor, o insumo da primeira tentativa já está na lista; salvar de novo atualiza.
+it('sem dispatchCommand, insumo já aplicado na lista é atualizado na nova tentativa, sem entrar duas vezes',async()=>{
+  const update=vi.fn(async()=>({ok:false}));
+  const tela=dados=><Cadastros data={dados} update={update} showToast={vi.fn()} onTab={()=>{}} currentUser={{id:'a',nome:'Admin',role:'admin'}}/>;
+  await act(async()=>root.render(tela(data)));
+  await act(async()=>botao('Insumos').click());
+  await act(async()=>botao('Novo insumo').click());
+  await digitar(campoPorRotulo('Descrição'),'Brita 1');
+  await act(async()=>botao('Salvar').click());
+  await act(async()=>root.render(tela(update.mock.calls[0][0])));
+  await act(async()=>botao('Salvar').click());
+  expect(update.mock.calls[1][0].materiais.filter(m=>m.descricao==='Brita 1')).toHaveLength(1);
+});

@@ -225,7 +225,8 @@ export default function Comercial({data,update,dispatchCommand,showToast,current
     const primeira={id:`${id}-1`,leadId:id,tipo:"primeiro_contato",titulo:f.proximaAtividade||"Primeiro contato",dataHora:f.proximaAtividadeEm,responsavelId:f.responsavelId,status:"pendente",observacoes:"Criada automaticamente",createdAt:now};
     setSalvandoComercial(tag);
     try{
-      await persistirComercial(atual=>({leads:antigo?(atual.leads||[]).map(l=>l.id===id?novo:l):[...(atual.leads||[]),novo],...(antigo?{}:{atividades:[...(atual.atividades||[]),primeira]})}),{mensagem:tag==="perda"?"Perda registrada com histórico.":antigo?"Lead atualizado.":"Lead criado com tarefa de primeiro contato.",aoConfirmar:()=>{setLeadForm(null);setPerdaForm(null);}});
+      // Atualiza ou anexa pelo id na lista vigente: a tentativa anterior pode já ter deixado o lead e a tarefa no estado local.
+      await persistirComercial(atual=>({leads:(atual.leads||[]).some(l=>l.id===id)?atual.leads.map(l=>l.id===id?novo:l):[...(atual.leads||[]),novo],...(antigo||(atual.atividades||[]).some(a=>a.id===primeira.id)?{}:{atividades:[...(atual.atividades||[]),primeira]})}),{mensagem:tag==="perda"?"Perda registrada com histórico.":antigo?"Lead atualizado.":"Lead criado com tarefa de primeiro contato.",aoConfirmar:()=>{setLeadForm(null);setPerdaForm(null);}});
     }finally{setSalvandoComercial("");}
   };
   const salvarLead=async()=>{

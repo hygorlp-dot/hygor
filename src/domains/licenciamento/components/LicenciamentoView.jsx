@@ -87,8 +87,9 @@ export default function Licenciamento({ data, showToast, obraIdFixo="", currentU
   const condoVazio={id:"",nome:"",cidade:"",uf:"PE",cep:"",endereco:"",contato:"",telefone:"",email:"",checklistTipo:"generico",atendimento:"",observacoes:"",ativo:true};
   const [condForm,setCondForm]=useState(condoVazio),[condErro,setCondErro]=useState("");
   // O id do condomínio novo vale até salvar ou limpar: repetir depois de uma resposta perdida reenvia o mesmo id e a mesma chave.
-  const tentativa=useRef(null),novoCondo=useRef("");
-  const limparCondo=()=>{novoCondo.current="";setCondForm(condoVazio);};
+  // Se esse id já está em Cadastrados e os campos mudaram, é outro condomínio e ganha id novo (não sobrescreve o gravado).
+  const tentativa=useRef(null),novoCondo=useRef(null);
+  const limparCondo=()=>{novoCondo.current=null;setCondForm(condoVazio);};
   const condominios=(data.condominios||[]).filter(x=>x.ativo!==false);
   const obrasAtivas=(data.obras||[]).filter(o=>o.status!=="done");
   const obraId=obraIdFixo||obraSel||obrasAtivas[0]?.id||(data.obras||[])[0]?.id||"";
@@ -167,7 +168,9 @@ export default function Licenciamento({ data, showToast, obraIdFixo="", currentU
   const salvarCondominio=()=>gravarItem("condominio",async()=>{
     if(!condForm.nome.trim()){setCondErro("Informe o nome do condomínio.");requestAnimationFrame(()=>document.querySelector('[role="dialog"] [aria-invalid="true"]')?.focus());return;}
     if(!dispatchCommand){showToast?.("O cadastro de condomínio exige conexão com o servidor.","error");return;}
-    const id=condForm.id||(novoCondo.current||=uid());
+    const campos=JSON.stringify(condForm),guardado=novoCondo.current;
+    if(guardado&&guardado.campos!==campos&&(data.condominios||[]).some(x=>x.id===guardado.id))novoCondo.current=null;
+    const id=condForm.id||(novoCondo.current||={id:uid(),campos}).id;
     const result=await dispatchCommand(atual=>{
       const vigente=(atual.condominios||[]).find(x=>x.id===id);
       return {

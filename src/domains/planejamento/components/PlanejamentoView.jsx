@@ -2219,12 +2219,15 @@ function MiniFF({ label, v, c }) {
 // na própria janela e o que foi digitado continua nela.
 function useGravacaoDaJanela(onSalvar, onClose) {
   const [estado, setEstado] = useState("");
+  // Se a janela foi fechada durante a gravação, a resposta não fecha a janela que estiver aberta depois.
+  const aberta = useRef(true);
+  useEffect(() => { aberta.current = true; return () => { aberta.current = false; }; }, []);
   const gravar = async dados => {
     setEstado(1);
     let r;
     try { r = await onSalvar(dados); } catch { r = { ok:false }; }
     if (r?.ok === false) setEstado(r.reason || "Não foi possível salvar. Tente de novo.");
-    else onClose();
+    else if (aberta.current) onClose();
   };
   return [estado === 1, estado !== 1 && estado && <Alert variant="destructive"><AlertDescription>{estado}</AlertDescription></Alert>, gravar];
 }

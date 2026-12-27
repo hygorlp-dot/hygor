@@ -158,7 +158,7 @@ export function Comunicacao({ data, currentUser, showToast }) {
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: "var(--arcd-space-2)", flexShrink: 0 }}>
                 <b style={{ fontSize: "var(--arcd-type-card-title)", color: "var(--arcd-text-primary)" }}>{r.total}</b>
-                {ehAdmin && <Btn size="sm" v="ghost" onClick={() => { setErros({}); setPontosForm(""); setMotivoForm(""); setAjusteModal({ usuario: r.usuario }); }}><Ic n="edit" s={11} /> Ajustar</Btn>}
+                {ehAdmin && <Btn size="sm" v="ghost" onClick={() => { tentativa.current = null; setErros({}); setPontosForm(""); setMotivoForm(""); setAjusteModal({ usuario: r.usuario }); }}><Ic n="edit" s={11} /> Ajustar</Btn>}
               </div>
             </div>
           ))}

@@ -232,7 +232,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
       unidade: f.unidade || "un", categoria: f.categoria || "outros",
       estoqueMin: Number(f.estoqueMin||0), precoMedio: Number(f.precoMedio||0), ativo: true,
     };
-    if(!dispatchCommand){await persistirCadastro({ ...data, materiais: f.id?(data.materiais||[]).map(m=>m.id===f.id?p:m):[...(data.materiais||[]),p]},f.id?"Insumo atualizado e salvo.":"Insumo cadastrado e salvo.",()=>setMatModal(null));return;}
+    if(!dispatchCommand){await persistirCadastro({ ...data, materiais: (data.materiais||[]).some(m=>m.id===p.id)?data.materiais.map(m=>m.id===p.id?p:m):[...(data.materiais||[]),p]},f.id?"Insumo atualizado e salvo.":"Insumo cadastrado e salvo.",()=>setMatModal(null));return;}
     const result=await dispatchCommand(atual=>{const vigente=(atual.materiais||[]).find(m=>m.id===p.id);return {type:OPERATIONAL_COMMAND.MATERIAL_SAVED,idempotencyKey:chaveDaTentativa(tentativa,`insumo-${p.id}`,f),expectedVersion:Number(vigente?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{material:p}};});
     if(!result?.ok){showToast(result?.reason||"O insumo não foi confirmado pelo servidor. Os dados continuam no formulário.","error");return;}
     setMatModal(null);showToast(f.id?"Insumo atualizado e confirmado pelo servidor.":"Insumo cadastrado e confirmado pelo servidor.");
@@ -242,7 +242,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
   const salvarForn = async (f) => {
     if (!f.nome.trim()) { showToast("Informe o nome.", "error"); return; }
     const comando = comandoFornecedor(tentativa, f, currentUser), p = comando(data).payload.supplier;
-    if(!dispatchCommand){await persistirCadastro({ ...data, fornecedores:f.id?(data.fornecedores||[]).map(x=>x.id===f.id?p:x):[...(data.fornecedores||[]),p]},f.id?"Fornecedor atualizado e salvo.":"Fornecedor cadastrado e salvo.",()=>setFornModal(null));return;}
+    if(!dispatchCommand){await persistirCadastro({ ...data, fornecedores:(data.fornecedores||[]).some(x=>x.id===p.id)?data.fornecedores.map(x=>x.id===p.id?p:x):[...(data.fornecedores||[]),p]},f.id?"Fornecedor atualizado e salvo.":"Fornecedor cadastrado e salvo.",()=>setFornModal(null));return;}
     const result=await dispatchCommand(comando);
     if(!result?.ok){showToast(result?.reason||"O fornecedor não foi confirmado pelo servidor. Os dados continuam no formulário.","error");return;}
     setFornModal(null);showToast(f.id?"Fornecedor atualizado e confirmado pelo servidor.":"Fornecedor cadastrado e confirmado pelo servidor.");

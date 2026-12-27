@@ -199,3 +199,21 @@ it('marco e tarefa só fecham a janela depois da gravação; se falhar, o erro a
   expect(janela()).toBeNull();
   expect(tarefa().fim).toBe('2025-01-22');
 });
+
+// Revisão da Etapa 2: a resposta de uma janela fechada durante "Salvando…" não fecha a janela aberta depois.
+it('fechar a janela durante a gravação e abrir outra tarefa: a confirmação da primeira não fecha a segunda',async()=>{
+  const base=inicial();latest={...base,planos:[{...base.planos[0],tarefas:[...base.planos[0].tarefas,{id:'t2',etapaId:'',nome:'Alvenaria',inicio:'2025-01-20',fim:'2025-01-31',progresso:0,depende:[]}]}]};
+  await act(async()=>root.unmount());root=createRoot(host);await act(async()=>root.render(<App/>));
+  const linhas=()=>[...host.querySelectorAll('.planning-gantt [role=button][tabindex="0"]')];
+  const janela=()=>document.body.querySelector('[role=dialog]');
+  await clicar(linhas()[0]);
+  let responder;update.mockImplementationOnce(()=>new Promise(r=>{responder=r;}));
+  await clicar(botao('Salvar',janela()));
+  await act(async()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})));
+  if(janela())await clicar(janela().querySelector('button[aria-label="Fechar"]'));
+  expect(janela()).toBeNull();
+  await clicar(linhas().find(l=>l.textContent.includes('Alvenaria'))||linhas()[1]);
+  expect(janela().textContent).toContain('Alvenaria');
+  await act(async()=>responder({ok:true}));
+  expect(janela()?.textContent).toContain('Alvenaria');
+});

@@ -141,3 +141,24 @@ it('ajuste de pontos que perdeu a resposta é reenviado com a mesma operação; 
   expect(api.adicionarAjusteRanking.mock.calls[2].slice(0,3)).toEqual(primeira.slice(0,3));
   expect(api.adicionarAjusteRanking.mock.calls[2][3]).not.toBe(primeira[3]);
 });
+
+// Revisão da Etapa 2: abrir a janela de novo começa outra operação, mesmo com os mesmos pontos e motivo.
+it('depois de uma resposta perdida, fechar e lançar um ajuste idêntico envia outra operação',async()=>{
+  api.adicionarAjusteRanking.mockReset();api.adicionarAjusteRanking.mockResolvedValueOnce({ok:false,error:'Sem conexão.'}).mockResolvedValue({ok:true});
+  await abrir();
+  await act(async()=>botao('Ranking').click());
+  const lancar=async()=>{
+    await act(async()=>[...container.querySelectorAll('button')].find(b=>b.textContent.includes('Ajustar')).click());
+    const dialogo=document.querySelector('[role="dialog"]');
+    const preencher=(campo,valor)=>act(async()=>{Object.getOwnPropertyDescriptor(Object.getPrototypeOf(campo),'value').set.call(campo,valor);campo.dispatchEvent(new Event('input',{bubbles:true}));});
+    await preencher(dialogo.querySelector('input'),'10');await preencher(dialogo.querySelector('textarea'),'Entregou no prazo');
+    await act(async()=>[...dialogo.querySelectorAll('button')].find(b=>b.textContent.includes('Salvar ajuste')).click());
+    return dialogo;
+  };
+  const dialogo=await lancar();
+  await act(async()=>[...dialogo.querySelectorAll('button')].find(b=>b.textContent.trim()==='Cancelar').click());
+  await lancar();
+  const [primeira,segunda]=api.adicionarAjusteRanking.mock.calls;
+  expect(segunda.slice(0,3)).toEqual(primeira.slice(0,3));
+  expect(segunda[3]).not.toBe(primeira[3]);
+});

@@ -5,7 +5,8 @@ import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {ConfirmacaoHost} from '../../../design-system/patterns/ConfirmacaoHost.jsx';
 import Obras from './ObrasCarteira.jsx';
 
-vi.mock('../../../api.js',async original=>({...await original(),statusOneDrive:vi.fn(async()=>({ok:false}))}));
+vi.mock('../../../api.js',async original=>({...await original(),statusOneDrive:vi.fn(async()=>({ok:false})),criarEstruturaOneDrive:vi.fn()}));
+import {criarEstruturaOneDrive,statusOneDrive} from '../../../api.js';
 let host,root,dispatchCommand,onAbrirObra;
 const largura=window.innerWidth;
 const fases=[{id:'f1',nome:'Estudo',cor:'#0D47A1',ordem:0},{id:'f2',nome:'Obra',cor:'#1E6B31',ordem:1}];
@@ -124,4 +125,35 @@ it('obra nova e cliente contratual que perderam a resposta são reenviados com o
   expect(comandos[1].payload.project.id).toBe(comandos[0].payload.project.id);
   expect(comandos[0].payload.project.id).toBeTruthy();
   expect(document.querySelector('[role=dialog]')).toBeNull();
+});
+
+// Revisão da Etapa 2: o cliente da primeira tentativa já está na lista local; salvar de novo atualiza, não anexa.
+it('cliente contratual já aplicado na lista é atualizado na nova tentativa, sem entrar duas vezes',async()=>{
+  const update=vi.fn(async()=>({ok:false}));
+  const tela=clientes=><><Obras onAbrirObra={onAbrirObra} data={{obras,fases,fasesVersion:3,employees:[],usuarios:[],comercial:{clientes}}} update={update} dispatchCommand={dispatchCommand} showToast={vi.fn()} currentUser={{id:'u1',nome:'Admin',role:'admin'}}/><ConfirmacaoHost/></>;
+  await act(async()=>root.render(tela([])));
+  await act(async()=>botao('Nova obra').click());
+  await act(async()=>[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.trim()==='Cliente').click());
+  for(const [rotulo,valor] of [['Nome completo','Ana Lima'],['CPF','52998224725'],['Telefone','81999990000'],['E-mail','ana@exemplo.com'],['Logradouro','Rua A'],['Número','10'],['Cidade','Caruaru'],['UF','PE']])await escrever(noDialogo(rotulo),valor);
+  await act(async()=>botao('Salvar cliente').click());
+  await act(async()=>root.render(tela(update.mock.calls[0][0].comercial.clientes)));
+  await act(async()=>botao('Salvar cliente').click());
+  expect(update.mock.calls[1][0].comercial.clientes).toHaveLength(1);
+});
+
+// Revisão da Etapa 2: a pasta do OneDrive entra na chave; com a pasta criada só na segunda tentativa, é outro comando.
+it('obra nova cuja pasta do OneDrive só foi criada na nova tentativa vai com outra chave e o mesmo id',async()=>{
+  statusOneDrive.mockResolvedValue({ok:true});
+  criarEstruturaOneDrive.mockResolvedValueOnce({ok:false,error:'fora do ar'}).mockResolvedValue({ok:true,driveId:'d1',folderId:'p1',folders:{},webUrl:'https://example.org/p1'});
+  await act(async()=>root.render(<><Obras key="onedrive" onAbrirObra={onAbrirObra} data={{obras,fases,fasesVersion:3,employees:[],usuarios:[]}} update={vi.fn()} dispatchCommand={dispatchCommand} showToast={vi.fn()} currentUser={{id:'u1',nome:'Admin',role:'admin'}}/><ConfirmacaoHost/></>));
+  await act(async()=>botao('Nova obra').click());
+  await escrever(noDialogo('Nome'),'Casa Nova');await escrever(noDialogo('Início do contrato'),'2027-01-04');await escrever(noDialogo('Total de parcelas'),'12');
+  dispatchCommand.mockResolvedValueOnce({ok:false,reason:'Sem conexão.'});
+  await act(async()=>principal().click());await act(async()=>principal().click());await act(async()=>principal().click());
+  const [primeiro,segundo]=dispatchCommand.mock.calls.map(([montar])=>montar({obras}));
+  expect(dispatchCommand).toHaveBeenCalledTimes(2);
+  expect(primeiro.payload.project.oneDriveFolderId).toBeFalsy();
+  expect(segundo.payload.project).toMatchObject({id:primeiro.payload.project.id,oneDriveFolderId:'p1'});
+  expect(segundo.idempotencyKey).not.toBe(primeiro.idempotencyKey);
+  statusOneDrive.mockResolvedValue({ok:false});
 });

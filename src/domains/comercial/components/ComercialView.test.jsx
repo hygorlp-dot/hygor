@@ -199,5 +199,9 @@ it('lead novo que perdeu a resposta é regravado com o mesmo id e nasce uma vez 
  expect(update.mock.calls[1][0](data).comercial.leads.find(l=>l.nome==='Carla').id).toBe(id);
  expect(update.mock.calls[1][0](data).comercial.atividades.map(a=>a.id)).toEqual(gravado.comercial.atividades.map(a=>a.id));
  expect(gravado.comercial.atividades).toHaveLength(1);
+ // A primeira tentativa já ficou no estado local: a segunda atualiza o lead e não anexa outro, nem outra tarefa.
+ const depois=update.mock.calls[1][0](gravado).comercial;
+ expect(novos(depois.leads)).toHaveLength(1);
+ expect(depois.atividades).toHaveLength(1);
  expect(document.querySelector('[role="dialog"]')).toBeNull();
 });

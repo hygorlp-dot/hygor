@@ -175,7 +175,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
   const salvarClienteDaObra=async()=>{
     const f=clienteModal;if(!f)return;
     const cliente={...clienteContratualVazio(),...f,id:f.id||novoCliente.current,nome:f.nome.trim(),createdAt:f.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
-    const lista=f.id?clientes.map(c=>c.id===f.id?cliente:c):[...clientes,cliente];
+    const lista=clientes.some(c=>c.id===cliente.id)?clientes.map(c=>c.id===cliente.id?cliente:c):[...clientes,cliente];
     const result=await update({...data,comercial:{...(data.comercial||{}),clientes:lista}});
     if(!result?.ok){
       showToast("O servidor não confirmou o cliente. Os dados continuam abertos para uma nova tentativa.","error");
@@ -426,7 +426,7 @@ export default function ObrasCarteira({ data, update, showToast, onAbrirObra, cu
         const vigente=(atual.obras||[]).find(o=>o.id===payload.id);
         return {
           type:OPERATIONAL_COMMAND.PROJECT_SAVED,
-          idempotencyKey:chaveDaTentativa(tentativa,`obra-salvar-${payload.id}`,form),
+          idempotencyKey:chaveDaTentativa(tentativa,`obra-salvar-${payload.id}`,[form,payload.oneDriveFolderId]),
           expectedVersion:Number(vigente?.version||0),
           payload:{project:payload},
         };
