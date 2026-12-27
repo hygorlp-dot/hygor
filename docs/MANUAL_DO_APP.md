@@ -1665,7 +1665,7 @@ Ao salvar, o Histórico abre no registro novo, com Gerar PDF.
 
 ### O que merece atenção
 
-Confirme os valores com o RH. Aviso prévio indenizado: 30 dias mais 3 por ano completo de casa, até 90 (Lei 12.506/2011); metade no acordo. Rescisão salva não muda; reaberta, recalcula.
+Confirme os valores com o RH. Aviso prévio indenizado: 30 dias mais 3 por ano completo de casa, até 90 (Lei 12.506/2011); metade no acordo. Rescisões já salvas mantêm o valor antigo. Para recalcular, cancele e use Reabrir: o novo registro segue a regra atual.
 
 <a id="guia-rh_indic"></a>
 

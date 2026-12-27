@@ -957,7 +957,7 @@ export const HELP_GUIDES = [
    'Revise com o RH antes de Salvar no histórico, a ação principal. Gerar PDF e Salvar no histórico dizem o que falta preencher. Se houver último dia em Equipes, use Usar esta data.',
   ],
   result:'Ao salvar, o Histórico abre no registro novo, com Gerar PDF.',
-  attention:'Confirme os valores com o RH. Aviso prévio indenizado: 30 dias mais 3 por ano completo de casa, até 90 (Lei 12.506/2011); metade no acordo. Rescisão salva não muda; reaberta, recalcula.',
+  attention:'Confirme os valores com o RH. Aviso prévio indenizado: 30 dias mais 3 por ano completo de casa, até 90 (Lei 12.506/2011); metade no acordo. Rescisões já salvas mantêm o valor antigo. Para recalcular, cancele e use Reabrir: o novo registro segue a regra atual.',
  },
  {
   id:'rh_indic',
