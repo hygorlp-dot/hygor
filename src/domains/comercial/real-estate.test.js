@@ -1,6 +1,6 @@
 import { describe,expect,it } from "vitest";
 import {
-  realEstateKpis,  attachRealEstateDocument,createPropertySale,createReservation,normalizeRealEstateCommercial,
+  attachRealEstateDocument,createPropertySale,createReservation,normalizeRealEstateCommercial,
   releaseExpiredReservations,selectRealEstateDashboard,updateUnitWithAudit,
 } from "./real-estate.js";
 
@@ -50,17 +50,6 @@ describe("domínio imobiliário comercial",()=>{
     const dashboard=selectRealEstateDashboard({...base(),unidadesImobiliarias:[changed]});
     expect(dashboard.metrics.vgvNegotiation).toBe(520000);
     expect(dashboard.metrics.activeLeads).toBe(1);
-  });
-
-  it("conversão do painel de imóveis segue a safra: duas vendas para um lead só não passam de 100%",()=>{
-    const vendas=[{id:"s1",leadId:"lead-1",valor:1},{id:"s2",leadId:"lead-1",valor:1},{id:"s3",valor:1}];
-    expect(selectRealEstateDashboard({...base(),vendasImobiliarias:vendas}).metrics).toMatchObject({salesCount:3,conversionRate:100});
-  });
-
-  it("conversão com leads e venda sem lead ligado mostra 0,0%, não \"Sem leads\"",()=>{
-    const {metrics}=selectRealEstateDashboard({...base(),vendasImobiliarias:[{id:"s1",clienteId:"c1",leadId:"",valor:1}]});
-    expect(realEstateKpis(metrics).main[3].value).toBe("0,0%");
-    expect(realEstateKpis({salesCount:1,leadsCount:0}).main[3].value).toBe("Sem leads");
   });
 
   it("organiza fotos e documentos no dossiê sem sobrescrever os arquivos existentes",()=>{

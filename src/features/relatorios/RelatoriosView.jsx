@@ -9,7 +9,7 @@ import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx"
 import { Termo } from "../../design-system/patterns/Termo.jsx";
 import { RecordAction } from "../../design-system/primitives/RecordAction.jsx";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
-import { origemPagamentoLabel, statusPagamentoPedido } from "../../domains/compras/calculations.js";
+import { origemPagamentoLabel, saldoPagamentoPedido, statusPagamentoPedido } from "../../domains/compras/calculations.js";
 import { calcLaborCostByEmployee, calcObraLaborCost, calcProjecaoContratoObra, calcRelatorioMensal } from "../../domains/financeiro/legacy-calculations.js";
 import { calculateWorkCash as calcCaixaObra } from "../../domains/financeiro/work-cash.js";
 import { CONTRACT_LABELS as contractLabels } from "../../domains/licenciamento/legacy-checklists.js";
@@ -46,8 +46,9 @@ const LazyRelatoriosChartPanel = lazy(() => import("../../components/charts/Rela
  */
 /** @typedef {{data:ReportsData, showToast:ReportToast}} ReportProps */
 /** @typedef {ReportProps & {year:number, month:number}} PeriodReportProps */
-/** @typedef {{pedidoId:string, numero:string, data:string, obra:string, fornecedor:string, item:string, unidade:string, qtd:number, precoUnit:number, subtotal:number, origemPagamento:string, statusLabel:string}} PurchaseRow */
+/** @typedef {{pedidoId:string, numero:string, data:string, obra:string, fornecedor:string, item:string, unidade:string, qtd:number, precoUnit:number, subtotal:number, saldo:number, origemPagamento:string, statusLabel:string}} PurchaseRow */
 /** @typedef {{comprado:number, pago:number, pendente:number}} PurchaseTotals */
+/** @typedef {"areaM2"|"trabalhadores"|"presentes"|"meiodia"|"faltas"|"semRegistro"|"laborCost"|"holidayPay"|"benefitCost"|"totalCost"} ColunaSomada */
 /** @typedef {{obra:ReportWork, ap:number, adminBase:number, valorAdmin:number, jaFechado:number, pendente:number, laborBase:number, materialCost:number, tercCost:number, outrosCustos:number, incluiMaoDeObra:boolean, incluiMateriais:boolean, incluiTerceirizados:boolean}} AdministrationRow */
 /** @typedef {{previsto:number, fechado:number, pendente:number}} AdministrationTotals */
 /**
@@ -65,6 +66,9 @@ const CONTRACT_LABELS = contractLabels;
 /** @type {Record<string, string|undefined>} */
 const TIPO_LABEL = rescissionLabels;
 
+// Colunas somadas por obra no Painel analítico, na ordem em que saem no Excel.
+/** @type {ColunaSomada[]} */
+const COLUNAS_SOMADAS = ["areaM2","trabalhadores","presentes","meiodia","faltas","semRegistro","laborCost","holidayPay","benefitCost","totalCost"];
 const CELULA = {padding:"var(--arcd-space-2)",fontSize:"var(--arcd-type-table)"};
 
 /** @param {{itens:{label:string, value:import("react").ReactNode, detail?:import("react").ReactNode, danger?:boolean}[], describedBy?:string}} props */
@@ -161,7 +165,7 @@ function gerarRelatorioComprasPDF(data, { inicio, fim, obraId, origem, linhas, t
 
 /** @param {ReportProps} props */
 function RelatorioCompras({ data, showToast }) {
-  const [inicio, setInicio] = useState(() => `${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,"0")}-01`);
+  const [inicio, setInicio] = useState(() => `${today().slice(0,8)}01`);
   const [fim, setFim] = useState(() => today());
   const [obraId, setObraId] = useState("all");
   const [origem, setOrigem] = useState("todas");
@@ -174,15 +178,16 @@ function RelatorioCompras({ data, showToast }) {
     /** @type {PurchaseRow[]} */
     const out = [];
     (data.pedidos||[]).forEach(p => {
-      if (p.status === "cancelado") return;
+      // Rascunho ainda não é compra: fica fora, como nas telas de Compras.
+      if (p.status === "cancelado" || p.status === "rascunho") return;
       const date = p.data;
       if (!date || date < inicio || date > fim) return;
       if (obraId!=="all" && p.obraId!==obraId) return;
       const origemPag = p.origemPagamento || "empresa";
       if (origem!=="todas" && origemPag!==origem) return;
       const statusPag = statusPagamentoPedido(p);
-      const statusLabel = statusPag==="pago"?"Pago":statusPag==="parcial"?"Parcial":statusPag==="cancelado"?"Cancelado":"Pendente";
-      (p.itens||[]).forEach(item => {
+      const statusLabel = statusPag==="pago"?"Pago":statusPag==="parcial"?"Parcial":"Pendente";
+      (p.itens||[]).forEach((item, k) => {
         const nomeItem = materialPorId.get(item.materialId)?.descricao || item.descricaoRef || "Item";
         const subtotal = Number(item.qtd||0) * Number(item.precoUnit||0);
         out.push({
@@ -191,6 +196,8 @@ function RelatorioCompras({ data, showToast }) {
           fornecedor: fornecedorPorId.get(p.fornecedorId)?.nome || "-",
           item: nomeItem, unidade: item.unidadeRef||"-",
           qtd: Number(item.qtd||0), precoUnit: Number(item.precoUnit||0), subtotal,
+          // Saldo do pedido inteiro, uma vez: a primeira linha carrega o que falta pagar.
+          saldo: k ? 0 : saldoPagamentoPedido(p),
           origemPagamento: origemPagamentoLabel(origemPag),
           statusLabel,
         });
@@ -201,8 +208,8 @@ function RelatorioCompras({ data, showToast }) {
 
   const totais = useMemo(() => {
     const comprado = linhas.reduce((s,l)=>s+l.subtotal,0);
-    const pago = linhas.filter(l=>l.statusLabel==="Pago").reduce((s,l)=>s+l.subtotal,0);
-    return { comprado, pago, pendente: comprado - pago };
+    const pendente = linhas.reduce((s,l)=>s+l.saldo,0);
+    return { comprado, pago: comprado - pendente, pendente };
   }, [linhas]);
 
   return (
@@ -443,6 +450,8 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
     let semRegistro = 0;
     let holidayPay = 0;
 
+    // "Dias sem ponto" conta só até hoje: dia que ainda não chegou não é pendência.
+    const hoje = today();
     data.employees.forEach(e => {
       days.forEach(d => {
         if (!isEmployeeEmployedOnDate(e, d)) return;
@@ -466,7 +475,7 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
           faltas++;
         } else if (isLeaveStatus(s)) {
           // Afastamento (férias/atestado/folga): não é falta nem pendência.
-        } else if (e.obra === o.id && e.active !== false) {
+        } else if (d <= hoje && e.obra === o.id && e.active !== false) {
           semRegistro++;
         }
       });
@@ -506,42 +515,14 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
 
   const filteredRows = obraCostRows.filter(r => filterObra === "all" || r.id === filterObra);
 
-  const totals = filteredRows.reduce((acc, r) => ({
-    areaM2: acc.areaM2 + r.areaM2,
-    trabalhadores: acc.trabalhadores + r.trabalhadores,
-    presentes: acc.presentes + r.presentes,
-    meiodia: acc.meiodia + r.meiodia,
-    faltas: acc.faltas + r.faltas,
-    semRegistro: acc.semRegistro + r.semRegistro,
-    laborCost: acc.laborCost + r.laborCost,
-    benefitCost: acc.benefitCost + r.benefitCost,
-    holidayPay: acc.holidayPay + r.holidayPay,
-    totalCost: acc.totalCost + r.totalCost,
-  }), {
-    areaM2: 0,
-    trabalhadores: 0,
-    presentes: 0,
-    meiodia: 0,
-    faltas: 0,
-    semRegistro: 0,
-    laborCost: 0,
-    benefitCost: 0,
-    holidayPay: 0,
-    totalCost: 0,
-  });
+  // Soma, coluna a coluna, das obras do recorte.
+  const totals = /** @type {Record<ColunaSomada, number>} */ (Object.fromEntries(
+    COLUNAS_SOMADAS.map(k => [k, filteredRows.reduce((soma, r) => soma + r[k], 0)])));
 
   const totalLaborCostPerM2 = totals.areaM2 > 0 ? totals.laborCost / totals.areaM2 : 0;
   const totalCostPerM2 = totals.areaM2 > 0 ? totals.totalCost / totals.areaM2 : 0;
 
-  const byObra = filteredRows.map(r => ({
-    id: r.id,
-    name: r.name,
-    trabalhadores: r.trabalhadores,
-    presentes: r.presentes,
-    faltas: r.faltas,
-    custo: r.laborCost,
-    custoTotal: r.totalCost,
-  }));
+  const byObra = filteredRows.map(r => ({ ...r, custo: r.laborCost, custoTotal: r.totalCost }));
 
   // Mesmo cálculo da folha e do DRE (com encargos e provisões, sem VT/VR):
   // as linhas somam o valor do indicador no mesmo recorte.
@@ -585,36 +566,8 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
         "Mão de obra por m²",
         "Total por m²",
       ],
-      ...filteredRows.map(r => [
-        r.name,
-        r.areaM2,
-        r.trabalhadores,
-        r.presentes,
-        r.meiodia,
-        r.faltas,
-        r.semRegistro,
-        r.laborCost,
-        r.holidayPay,
-        r.benefitCost,
-        r.totalCost,
-        r.laborCostPerM2,
-        r.totalCostPerM2,
-      ]),
-      [
-        "TOTAL",
-        totals.areaM2,
-        totals.trabalhadores,
-        totals.presentes,
-        totals.meiodia,
-        totals.faltas,
-        totals.semRegistro,
-        totals.laborCost,
-        totals.holidayPay,
-        totals.benefitCost,
-        totals.totalCost,
-        totalLaborCostPerM2,
-        totalCostPerM2,
-      ],
+      ...filteredRows.map(r => [r.name, ...COLUNAS_SOMADAS.map(k => r[k]), r.laborCostPerM2, r.totalCostPerM2]),
+      ["TOTAL", ...COLUNAS_SOMADAS.map(k => totals[k]), totalLaborCostPerM2, totalCostPerM2],
     ]);
 
     ws["!cols"] = [22, 10, 16, 10, 10, 10, 12, 14, 14, 12, 18, 18, 14].map(w => ({ wch: w }));
@@ -676,7 +629,7 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
         { label:"Mão de obra com VT/VR", value:fmt(totals.totalCost), detail:totals.benefitCost ? <>{fmt(totals.laborCost)} sem VT/VR, com encargos e provisões, e {fmt(totals.benefitCost)} de <Termo dica="Vale-transporte e vale-refeição pagos à equipe no mês.">VT/VR</Termo></> : `Com encargos e provisões · ${contar(totals.trabalhadores,"profissional ativo","profissionais ativos")}` },
         { label:"Mão de obra por m²", value:totals.areaM2>0?fmt(totalLaborCostPerM2):"Sem área", detail:`${totals.areaM2.toLocaleString("pt-BR")} m² analisados, sem VT/VR` },
         { label:"Faltas", value:totals.faltas, detail:"registradas no ponto do mês" },
-        { label:"Dias sem ponto", value:totals.semRegistro, detail:"inclui os dias que ainda não chegaram" },
+        { label:"Dias sem ponto", value:totals.semRegistro, detail:"até hoje" },
       ]}/>
 
       <Suspense fallback={<LoadingState label="gráfico"/>}>

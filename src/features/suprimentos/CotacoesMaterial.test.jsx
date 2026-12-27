@@ -67,6 +67,28 @@ it('cotação: erro no campo, falha do servidor mantém o formulário e grava so
   expect(gravado.cotacoesMaterial[1].erros).toBeUndefined();
 });
 
+// L14 (27/12/2026): cotação com data depois de hoje é recusada, com erro no campo.
+it('cotação com data depois de hoje mostra erro no campo Data e não grava; com a data de hoje, grava',async()=>{
+  const update=vi.fn().mockResolvedValue({ok:true});
+  await act(async()=>root.render(<CotacoesMaterial data={curvaData} update={update} showToast={vi.fn()} onTab={()=>{}} currentUser={{id:'u1',role:'admin'}}/>));
+  await act(async()=>(achar(container,'Preços a pesquisar')).click());
+  await act(async()=>container.querySelector('button[aria-label="Registrar cotação de Cimento"]').click());
+  const dialogo=()=>document.querySelector('[role="dialog"]'),data=()=>dialogo().querySelector('input[type="date"]');
+  const hoje=data().value,amanha=new Date(Date.now()+864e5*2).toISOString().slice(0,10);
+  await escrever(dialogo().querySelector('select'),'f1');
+  await escrever(dialogo().querySelector('input[type="number"]'),'4');
+  await escrever(data(),amanha);
+  await act(async()=>achar(dialogo(),'Salvar cotação').click());
+  expect(update).not.toHaveBeenCalled();
+  expect(data().getAttribute('aria-invalid')).toBe('true');
+  expect(dialogo().textContent).toContain('Cotação não aceita data depois de hoje.');
+  await escrever(data(),hoje);
+  expect(dialogo().textContent).not.toContain('depois de hoje');
+  await act(async()=>achar(dialogo(),'Salvar cotação').click());
+  expect(update).toHaveBeenCalledOnce();
+  expect(update.mock.calls[0][0](curvaData).cotacoesMaterial[0].data).toBe(hoje);
+});
+
 it('a busca vale também em Preços a pesquisar',async()=>{
   await act(async()=>root.render(<CotacoesMaterial data={curvaData} update={vi.fn()} showToast={vi.fn()} onTab={()=>{}} currentUser={{id:'u1',role:'admin'}}/>));
   await act(async()=>achar(container,'Preços a pesquisar').click());

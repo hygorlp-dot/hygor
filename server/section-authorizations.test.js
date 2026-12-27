@@ -45,6 +45,19 @@ describe("autorização de produção",()=>{
       expect(authorizeSectionChanges({role},{cotacoesMaterial:preco}),role).toMatch(/permissão/);
     }
   });
+  // L14 (27/12/2026): cotação com data depois de hoje é recusada na gravação da pesquisa de preços.
+  it("pesquisa de preços recusa cotação nova ou alterada com data depois de hoje, inclusive do administrador",()=>{
+    const now="2026-12-28T02:00:00.000Z"; // 23h do dia 27 na Bahia
+    const cot=(id,data)=>({id,codigo:"SINAPI-1",preco:12.5,data,fornecedorNome:"Depósito Central"});
+    const gravar=(role,antes,depois)=>authorizeSectionChanges({role},{cotacoesMaterial:depois},{before:{cotacoesMaterial:antes},after:{cotacoesMaterial:depois},now});
+    for(const role of ["admin","compras"]){
+      expect(gravar(role,[],[cot("c1","2026-12-28")]),role).toBe("Cotação não aceita data depois de hoje.");
+      expect(gravar(role,[],[cot("c1","2026-12-27")]),role).toBe("");
+      expect(gravar(role,[cot("c1","2026-12-01")],[cot("c1","2027-01-05")]),role).toMatch(/depois de hoje/);
+      // A que já estava gravada com data futura não impede registrar outra.
+      expect(gravar(role,[cot("velha","2027-03-01")],[cot("velha","2027-03-01"),cot("c2","2026-12-20")]),role).toBe("");
+    }
+  });
   it("permite a Suprimentos lançar contratos de terceiros sem liberar medições ou pagamentos",()=>{
     const contrato={id:"t1",obraId:"o1",name:"Prestador"};
     expect(authorizeSectionChanges({role:"compras"},{terceirizados:[contrato]})).toBe("");

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COM_ETAPAS, COM_JORNADA } from "./legacy-model.js";
-import { dataNoPeriodo, fatiasDoGrafico, filtrarLeads, gruposDoPipeline, percentualComercial, periodosRelatorio, relatorioComercial, rotuloMes, rotuloPeriodo, ordenarLeads } from "./commercial-overview.js";
+import { conversaoComercial, dataNoPeriodo, fatiasDoGrafico, filtrarLeads, gruposDoPipeline, percentualComercial, periodosRelatorio, relatorioComercial, rotuloMes, rotuloPeriodo, ordenarLeads } from "./commercial-overview.js";
 
 describe("agrupamento das etapas (CO-1)", () => {
   it("cada fase do painel lista suas etapas do Pipeline, na ordem, e conta os leads de cada uma", () => {
@@ -43,12 +43,34 @@ describe("período dos números (CO-2)", () => {
     const vendas = [{ id:"v1", leadId:"l2", responsavelId:"u", valor:1000, fechadaEm:"2026-12-10" }];
     const dez = relatorioComercial({ leads, vendas, usuarios, periodo:"mes:2026-12" });
     expect(dez.rotulo).toBe("dezembro de 2026");
-    expect(dez.vendedores).toEqual([{ id:"u", nome:"Ana", leads:1, vendas:1, receita:1000, convertidos:0, conversao:0 }]);
+    // A venda de dezembro é de um lead de novembro: fica fora da conversão e aparece à parte.
+    expect(dez.vendedores).toEqual([{ id:"u", nome:"Ana", leads:1, vendas:1, receita:1000, conversao:0 }]);
+    expect(dez.vendasAnteriores).toBe(1);
+    // Em novembro, o lead que fechou em dezembro conta como convertido: a conversão é do mês em que o lead entrou.
+    expect(relatorioComercial({ leads, vendas, usuarios, periodo:"mes:2026-11" }).vendedores).toEqual([{ id:"u", nome:"Ana", leads:1, vendas:0, receita:0, conversao:100 }]);
     expect(dez.leadsSemData).toBe(1);
     expect(dez.fases.find(f => f.id === "captura").qtd).toBe(1);
     const tudo = relatorioComercial({ leads, vendas, usuarios, periodo:"tudo" });
     expect(tudo.vendedores[0].leads).toBe(3);
     expect(tudo.leadsSemData).toBe(0);
+    expect(tudo.vendasAnteriores).toBe(0);
+    expect(tudo.vendedores[0].conversao).toBeCloseTo(100 / 3, 6);
+  });
+  // L11 (27/12/2026): converte o lead do período que virou venda; nunca passa de 100%.
+  it("a conversão conta o lead do período que virou venda, nunca passa de 100% e separa as vendas de leads anteriores", () => {
+    const usuarios = [{ id:"u", nome:"Ana" }];
+    const leads = [{ id:"n1", responsavelId:"u", createdAt:"2026-11-03" }, { id:"n2", responsavelId:"u", createdAt:"2026-11-20" },
+      { id:"o1", responsavelId:"u", createdAt:"2026-10-05" }, { id:"o2", responsavelId:"u", createdAt:"2026-09-05" }];
+    const venda = (id, leadId) => ({ id, leadId, responsavelId:"u", valor:100, fechadaEm:"2026-11-25" });
+    const vendas = [venda("v1", "n1"), venda("v2", "o1"), venda("v3", "o2"), venda("v4", "n1")];
+    // Antes: 4 vendas ÷ 2 leads = 200%. Agora: 1 dos 2 leads de novembro virou venda = 50%.
+    const nov = relatorioComercial({ leads, vendas, usuarios, periodo:"mes:2026-11" });
+    expect(nov.vendedores[0]).toMatchObject({ leads:2, vendas:4, conversao:50 });
+    expect(nov.vendasAnteriores).toBe(2);
+    expect(conversaoComercial(leads, vendas)).toBe(75);
+    expect(conversaoComercial([], vendas)).toBe(0);
+    expect(conversaoComercial(leads, [])).toBe(0);
+    expect(conversaoComercial([{ id:"x" }], [venda("a", "x"), venda("b", "x"), venda("c", "")])).toBe(100);
   });
 });
 
@@ -103,26 +125,5 @@ describe("ordem de Relacionamentos", () => {
     expect(ids("nome")).toEqual(["tarde", "perdido", "sem", "cedo"]);
     expect(ids("valor")).toEqual(["perdido", "cedo", "sem", "tarde"]);
     expect(JSON.stringify(leads)).toBe(antes);
-  });
-});
-
-describe("conversão da safra", () => {
-  const usuarios = [{ id:"u", nome:"Ana" }];
-  it("vendas do mês de leads antigos não fazem a conversão passar de 100%", () => {
-    // Antes: 2 vendas em dezembro ÷ 1 lead cadastrado em dezembro = 200%.
-    const leads = [{ id:"l1", responsavelId:"u", etapa:"transferido", createdAt:"2026-10-03" }, { id:"l2", responsavelId:"u", etapa:"transferido", createdAt:"2026-11-03" }, { id:"l3", responsavelId:"u", etapa:"novo", createdAt:"2026-12-01" }];
-    const vendas = [{ id:"v1", leadId:"l1", responsavelId:"u", valor:250000, fechadaEm:"2026-12-01" }, { id:"v2", leadId:"l2", responsavelId:"u", valor:180000, fechadaEm:"2026-12-01" }];
-    const [linha] = relatorioComercial({ leads, vendas, usuarios, periodo:"mes:2026-12" }).vendedores;
-    expect(linha).toMatchObject({ leads:1, vendas:2, receita:430000, convertidos:0, conversao:0 });
-    const tudo = relatorioComercial({ leads, vendas, usuarios, periodo:"tudo" }).vendedores[0];
-    expect(tudo).toMatchObject({ leads:3, convertidos:2 });
-    expect(tudo.conversao).toBeCloseTo(200 / 3, 6);
-  });
-  it("caso típico: lead da safra vendido depois do período conta para a safra; venda repetida ou sem lead não infla", () => {
-    const leads = [{ id:"a", createdAt:"2026-11-02" }, { id:"b", createdAt:"2026-11-05" }, { id:"c", createdAt:"2026-11-09" }, { id:"d", createdAt:"2026-11-20" }];
-    const vendas = [{ leadId:"a", fechadaEm:"2026-12-15" }, { leadId:"a", fechadaEm:"2026-12-20" }, { leadId:"" }, { leadId:"fora" }];
-    expect(relatorioComercial({ leads, vendas }).conversao).toEqual({ base:4, convertidos:1, pct:25 });
-    expect(relatorioComercial({ leads, vendas, periodo:"mes:2026-11" }).conversao).toEqual({ base:4, convertidos:1, pct:25 });
-    expect(relatorioComercial({ leads, vendas, periodo:"mes:2026-12" }).conversao).toEqual({ base:0, convertidos:0, pct:0 });
   });
 });

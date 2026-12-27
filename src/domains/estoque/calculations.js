@@ -1,12 +1,14 @@
+import { conversionFactorOf } from "../compras/unit-conversion.js";
+
 export const TIPOS_MOV = [
-  { v:"entrada",   l:"Entrada (compra)",       sinal:+1, cor:"#1E6B31" },
-  { v:"consumo",   l:"Consumo (aplicado)",     sinal:-1, cor:"#0D47A1" },
-  { v:"perda",     l:"Perda / quebra",         sinal:-1, cor:"#B71C1C" },
-  { v:"devolucao", l:"Devolução da obra",      sinal:+1, cor:"#6B6459" },
-  { v:"ajuste",    l:"Ajuste de inventário",   sinal:+1, cor:"#C2185B" },
+  { v:"entrada",   l:"Entrada (compra)",       sinal:+1 },
+  { v:"consumo",   l:"Consumo (aplicado)",     sinal:-1 },
+  { v:"perda",     l:"Perda / quebra",         sinal:-1 },
+  { v:"devolucao", l:"Devolução da obra",      sinal:+1 },
+  { v:"ajuste",    l:"Ajuste de inventário",   sinal:+1 },
   // E1.1: só nascem pelos comandos de transferência, nunca pelo movimento avulso.
-  { v:"transferencia_saida",   l:"Transferência para outra obra", sinal:-1, cor:"#6A1B9A", sistema:true },
-  { v:"transferencia_entrada", l:"Transferência de outra obra",   sinal:+1, cor:"#6A1B9A", sistema:true },
+  { v:"transferencia_saida",   l:"Transferência para outra obra", sinal:-1, sistema:true },
+  { v:"transferencia_entrada", l:"Transferência de outra obra",   sinal:+1, sistema:true },
 ];
 
 export const SINAL_MOV = Object.fromEntries(TIPOS_MOV.map(t => [t.v, t.sinal]));
@@ -54,16 +56,26 @@ export const baixarPorComposicao = (comp, qtdExecutada) =>
     }));
 
 // ── Reposicao por estoque minimo ───────────────────────────────────
+const unidadeDe = valor => String(valor || "UN").trim().toUpperCase();
+
 // Varre todas as obras ativas: material com minimo cadastrado e saldo abaixo
-// dele vira uma linha de reposicao, com o deficit ja calculado. So considera
-// obras onde o material JA circulou (teve movimento) - minimo global nao deve
-// cobrar estoque de obra que nunca usou o item.
+// dele vira uma linha. So considera obras onde o material JA circulou (teve
+// movimento) - minimo global nao deve cobrar estoque de obra que nunca usou o item.
+// Decisão de 27/12/2026 (L13): `jaPedido` soma, na unidade do estoque, os itens de solicitação
+// ainda sem pedido e o que falta receber dos pedidos em rascunho, enviados ou parciais; `repor`
+// é o que falta para o mínimo menos o já pedido. Com repor zero a linha continua (o material
+// segue abaixo do mínimo), mas sai da lista de reposição. Item sem conversão segura para a
+// unidade do cadastro não é descontado: o documento vai para `semConversao`, e a tela avisa.
 export const materiaisAbaixoMinimo = (data) => {
   const saldos = calcSaldos(data.movEstoque);
   const minimos = (data.materiais || []).filter(m => m.ativo !== false && Number(m.estoqueMin || 0) > 0);
   if (!minimos.length) return [];
   const obrasAtivas = (data.obras || []).filter(o => o.status !== "done");
-  const movimentou = new Set((data.movEstoque || []).filter(x=>!['cancelado','cancelada','estornado','estornada'].includes(String(x?.status||'').toLowerCase())).map(x => `${x.obraId}|${x.materialId}`));
+  const movimentou = new Set((data.movEstoque || []).filter(x=>!inactiveStatus(x?.status)).map(x => `${x.obraId}|${x.materialId}`));
+  const abertos = [
+    ...(data.solicitacoesCompra || []).filter(s => !s.deletedAt && !s.pedidoId && !["cancelada", "pedido_gerado"].includes(s.status)),
+    ...(data.pedidos || []).filter(p => !p.deletedAt && ["rascunho", "enviado", "parcial"].includes(p.status)),
+  ];
   const out = [];
   obrasAtivas.forEach(o => {
     minimos.forEach(m => {
@@ -71,32 +83,32 @@ export const materiaisAbaixoMinimo = (data) => {
       const saldo = saldoDe(saldos, o.id, m.id);
       const minimo = Number(m.estoqueMin || 0);
       if (saldo >= minimo) return;
+      let jaPedido = 0;
+      const semConversao = [], estoque = unidadeDe(m.unidade);
+      abertos.forEach(doc => doc.obraId === o.id && (doc.itens || []).forEach(item => {
+        // Solicitação usa `quantidade`; pedido usa `qtd` e desconta o que já chegou.
+        const qtd = Number(item.quantidade ?? item.qtd) - (item.qtdRecebida || 0);
+        if (item.materialId !== m.id || !(qtd > 0)) return;
+        const referencia = unidadeDe(item.unidadeRef || estoque);
+        const fator = referencia === estoque && conversionFactorOf({ ...item, unidadeRef: referencia });
+        if (fator > 0) jaPedido += qtd * fator;
+        else semConversao.push(doc.numero || "sem número");
+      }));
       out.push({
         obraId: o.id, obraNome: o.name,
         materialId: m.id, descricao: m.descricao, unidade: m.unidade || "un",
-        saldo, minimo, deficit: Math.ceil((minimo - saldo) * 100) / 100,
+        saldo, minimo,
+        jaPedido, repor: Math.max(0, Math.ceil((minimo - saldo - jaPedido) * 100 - 1e-6) / 100), semConversao,
       });
     });
   });
   return out.sort((a, b) => a.obraNome.localeCompare(b.obraNome) || a.descricao.localeCompare(b.descricao));
 };
 
-// Compras ainda abertas para os materiais a repor: a solicitação sem pedido e o pedido que não
-// chegou inteiro. Só informa; o déficit não é descontado.
-export const comprasAbertasDaReposicao = (data, linhas) => {
-  const faltam = new Set(linhas.map(l => `${l.obraId}|${l.materialId}`));
-  const cobre = doc => (doc.itens || []).some(i => faltam.has(`${doc.obraId}|${i.materialId}`)
-    && !(Number(i.qtdRecebida || 0) > 0 && Number(i.qtdRecebida) >= Number(i.qtd || 0)));
-  return [
-    ...(data.solicitacoesCompra || []).filter(s => !s.deletedAt && !s.pedidoId && !["cancelada", "pedido_gerado"].includes(s.status)),
-    ...(data.pedidos || []).filter(p => !p.deletedAt && ["rascunho", "enviado", "parcial"].includes(p.status)),
-  ].filter(cobre).map(doc => doc.numero || "sem número");
-};
-
 // Curva ABC pelo VALOR consumido (80/95 é o corte clássico)
 export const calcCurvaABC = (movs, materiais) => {
   const val = {};
-  (movs || []).filter(x => x.tipo === "consumo" && !['cancelado','cancelada','estornado','estornada'].includes(String(x?.status||'').toLowerCase())).forEach(x => {
+  (movs || []).filter(x => x.tipo === "consumo" && !inactiveStatus(x?.status)).forEach(x => {
     val[x.materialId] = (val[x.materialId] || 0) + Number(x.qtd||0) * Number(x.valorUnit||0);
   });
   const lista = Object.entries(val)
@@ -126,7 +138,7 @@ export const calcCurvaABC = (movs, materiais) => {
 // de fora, a curva mentiria sobre o total gasto.
 export const calcCurvaABCServicos = (movs, composicoes) => {
   const val = {};
-  (movs || []).filter(x => x.tipo === "consumo" && !['cancelado','cancelada','estornado','estornada'].includes(String(x?.status||'').toLowerCase())).forEach(x => {
+  (movs || []).filter(x => x.tipo === "consumo" && !inactiveStatus(x?.status)).forEach(x => {
     const k = x.servicoId || "__avulso__";
     if (!val[k]) val[k] = { valor: 0, execucoes: new Set() };
     val[k].valor += Number(x.qtd || 0) * Number(x.valorUnit || 0);

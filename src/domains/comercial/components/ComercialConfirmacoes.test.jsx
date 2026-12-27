@@ -300,6 +300,26 @@ it('sem vendas, o relatório diz Sem vendas, como o painel',()=>{
  expect(texto).not.toContain('0,0%');
 });
 
+// L11 (27/12/2026): a conversão conta o lead do período que virou venda e não passa de 100%.
+it('o relatório do mês não passa de 100% e mostra à parte as vendas de leads anteriores, e o painel usa a mesma conta',()=>{
+ vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date(2026,10,25,12));
+ try{
+  const novo=(id,createdAt)=>({...lead,id,nome:id,etapa:'novo',createdAt});
+  const venda=(id,leadId)=>({id,leadId,responsavelId:'u',valor:100,fechadaEm:'2026-11-20'});
+  const dados={leads:[novo('n1','2026-11-03'),novo('n2','2026-11-10'),novo('o1','2026-10-05'),novo('o2','2026-09-05')],
+   vendas:[venda('v1','n1'),venda('v2','o1'),venda('v3','o2'),venda('v4','n1')]};
+  const el=comercial('com_relatorios',dados);
+  escolher(campoPor(el,'Período'),'mes:2026-11');
+  const linha=[...el.querySelectorAll('tbody tr')].find(tr=>tr.textContent.includes('Ana'));
+  expect(linha.lastElementChild.textContent).toBe('50,0%');
+  expect(el.textContent).toContain('2 vendas de leads anteriores ao período');
+  expect(el.textContent).not.toContain('acima de 100%');
+  act(()=>root.unmount());host.remove();
+  // Painel, todo o histórico: 3 dos 4 leads viraram venda (antes: 4 vendas ÷ 4 leads = 100%).
+  expect(comercial('com_dash',dados).textContent).toContain('75,0%');
+ }finally{vi.useRealTimers();}
+});
+
 it('falha ao gravar mostra o motivo do servidor',async()=>{
  const showToast=vi.fn();
  const el=comercial('com_relationships',{},{showToast,update:vi.fn(async()=>({ok:false,reason:'Sua sessão expirou.'}))});

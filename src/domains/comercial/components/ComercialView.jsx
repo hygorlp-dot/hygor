@@ -50,7 +50,7 @@ import {FilterBar} from '../../../design-system/patterns/FilterBar.jsx';
 import {EmptyState} from '../../../design-system/patterns/FeedbackState.jsx';
 import {useRecordPage} from '../../../design-system/data/useRecordPage.js';
 import {RecordListPagination} from '../../../design-system/data/RecordListPagination.jsx';
-import {DEFINICOES,ETAPAS_FORA_DO_PAINEL,ETAPA_ANTIGA,nomeDaEtapa,ordenarLeads,SEM_PROXIMA_ACAO,TEMPERATURAS,contemBusca,filtrarLeads,gruposDoPipeline,situacaoDaAcao,origemDoLead,percentualComercial,periodosRelatorio,relatorioComercial,rotuloMes} from '../commercial-overview.js';
+import {DEFINICOES,ETAPAS_FORA_DO_PAINEL,ETAPA_ANTIGA,nomeDaEtapa,ordenarLeads,SEM_PROXIMA_ACAO,TEMPERATURAS,contemBusca,filtrarLeads,gruposDoPipeline,situacaoDaAcao,origemDoLead,conversaoComercial,percentualComercial,periodosRelatorio,relatorioComercial,rotuloMes} from '../commercial-overview.js';
 
 // O registro da perda grava `motivo`; `motivoPerda` só existe em cadastros antigos.
 const motivoDaPerda=l=>l.motivoPerda||l.motivo||"";
@@ -179,8 +179,8 @@ export default function Comercial({data,update,dispatchCommand,showToast,current
     contratos.filter(k=>["enviado","aguardando_assinatura"].includes(k.status)).forEach(k=>out.push({tipo:"contrato",cor:C.orange,texto:`Contrato ${k.numero} sem assinatura`,leadId:k.leadId}));
     contratos.filter(k=>k.assinadoEm&&!k.entradaPaga).forEach(k=>out.push({tipo:"entrada",cor:C.red,texto:`Entrada pendente: contrato ${k.numero}`,leadId:k.leadId}));return out;
   },[com.leads,com.atividades,com.reunioes,com.propostas,com.contratos]);
-  // Painel e Relatórios (todo o histórico) usam a mesma regra: relatorioComercial.
-  const {vendedores,origens,conversao:conv}=useMemo(()=>relatorioComercial({leads:leads.filter(isVisibleLead),todosLeads:leads,vendas,usuarios}),[usuarios,leads,vendas]);
+  const vendedores=useMemo(()=>relatorioComercial({leads:leads.filter(isVisibleLead),todosLeads:leads,vendas,usuarios}).vendedores,[usuarios,leads,vendas]);
+  const origens=useMemo(()=>{const m={};leads.filter(isVisibleLead).forEach(l=>{const k=l.origem||"Não informada";m[k]??={origem:k,leads:0,vendas:0,receita:0};m[k].leads++;});vendas.forEach(v=>{const l=leadBy(v.leadId),k=l?.origem||"Não informada";m[k]??={origem:k,leads:0,vendas:0,receita:0};m[k].vendas++;m[k].receita+=v.valor;});return Object.values(m);},[leads,vendas]);
 
   const leadVazio=()=>({id:"",nome:"",tipoPessoa:"PF",telefone:"",whatsapp:"",email:"",cidade:"",origem:"",indicadoPorClienteId:"",indicadoPorObraId:"",indicadoPorNome:"",responsavelId:currentUser?.id||"",servico:"",orcamentoEstimado:"",prazoDesejado:"",probabilidade:"20",fechamentoPrevisto:"",temperatura:"morno",observacoes:"",endereco:"",condominio:"",lote:"",areaTerreno:"",areaConstrucao:"",pavimentos:"",tipoServico:"",prazoPretendido:"",padrao:"alto",orcamentoDisponivel:"",projetosExistentes:"",etapa:"novo",proximaAtividade:"Primeiro contato",proximaAtividadeEm:"",qualificacao:"",documentos:[],historico:[]});
   // Salva a pesquisa de satisfacao da entrega (NPS).
@@ -563,7 +563,7 @@ export default function Comercial({data,update,dispatchCommand,showToast,current
 
   if(commercialView==="com_dash"){
     const botaoLead=<Btn size="sm" v="secondary" onClick={novoLead}>Cadastrar lead</Btn>;
-    const semAt=leadAtivos.filter(l=>!l.proximaAtividadeEm).length,reu=reunioes.filter(r=>r.status==="agendada").length,prop=propostas.filter(p=>p.status==="enviada").length,cont=contratos.filter(k=>["enviado","aguardando_assinatura"].includes(k.status)).length,vendasMes=vendas.filter(v=>v.fechadaEm?.slice(0,7)===mesAtual),funil=leadAtivos.reduce((s,l)=>s+Number(l.orcamentoEstimado||0),0),ponderada=leadAtivos.reduce((s,l)=>s+Number(l.orcamentoEstimado||0)*Number(l.probabilidade||0)/100,0),receitaMes=vendasMes.reduce((s,v)=>s+Number(v.valor||0),0),ticket=vendasMes.length?receitaMes/vendasMes.length:0,meta=metas.filter(m=>m.periodo===mesAtual).reduce((s,m)=>s+Number(m.receita||0),0),progressoMeta=meta?Math.min(100,receitaMes/meta*100):0;
+    const semAt=leadAtivos.filter(l=>!l.proximaAtividadeEm).length,reu=reunioes.filter(r=>r.status==="agendada").length,prop=propostas.filter(p=>p.status==="enviada").length,cont=contratos.filter(k=>["enviado","aguardando_assinatura"].includes(k.status)).length,vendasMes=vendas.filter(v=>v.fechadaEm?.slice(0,7)===mesAtual),funil=leadAtivos.reduce((s,l)=>s+Number(l.orcamentoEstimado||0),0),ponderada=leadAtivos.reduce((s,l)=>s+Number(l.orcamentoEstimado||0)*Number(l.probabilidade||0)/100,0),receitaMes=vendasMes.reduce((s,v)=>s+Number(v.valor||0),0),ticket=vendasMes.length?receitaMes/vendasMes.length:0,conv=conversaoComercial(leads,vendas),meta=metas.filter(m=>m.periodo===mesAtual).reduce((s,m)=>s+Number(m.receita||0),0),progressoMeta=meta?Math.min(100,receitaMes/meta*100):0;
     const perdas={};leads.filter(l=>l.etapa==="perdido").forEach(l=>{const m=motivoDaPerda(l)||"Não informado";perdas[m]=(perdas[m]||0)+1;});
     // Mesma definição de fases do Pipeline (gruposDoPipeline): cada fase lista as etapas que reúne.
     const fases=gruposDoPipeline(leadAtivos);const mesRotulo=rotuloMes(mesAtual);
@@ -589,12 +589,12 @@ export default function Comercial({data,update,dispatchCommand,showToast,current
         <KpiCard label="Funil ativo" value={fmtCompact(funil)} sub={`${contar(leadAtivos.length,"oportunidade","oportunidades")} · situação de hoje`} tab="com_funil"/>
         <KpiCard label="Valor provável de venda" value={fmtCompact(ponderada)} sub="Orçamento ponderado pela probabilidade · hoje" tab="com_funil"/>
         <KpiCard label="Vendas no mês" value={vendasMes.length} sub={`${mesRotulo} · ${fmtCompact(receitaMes)} de receita`} tab="com_contratos" definicao={{termo:"receita",texto:DEFINICOES.receita}}/>
-        <KpiCard label="Conversão geral" value={vendas.length?percentualComercial(conv.pct):"Sem vendas"} sub={`${conv.convertidos} de ${contar(conv.base,"lead","leads")} · todo o histórico${ticket?` · ticket médio de ${mesRotulo} ${fmtCompact(ticket)}`:""}`} tab="com_relatorios" definicao={{termo:"conversão e ticket médio",texto:`${DEFINICOES.conversao} Aqui, todos os leads. ${DEFINICOES.ticket}`}}/>
+        <KpiCard label="Conversão geral" value={vendas.length?percentualComercial(conv):"Sem vendas"} sub={`Todo o histórico${ticket?` · ticket médio de ${mesRotulo} ${fmtCompact(ticket)}`:""}`} tab="com_relatorios" definicao={{termo:"conversão e ticket médio",texto:`${DEFINICOES.conversao} ${DEFINICOES.ticket}`}}/>
       </div>
 
       <TaskDisclosure summary="Como são contados os indicadores comerciais">
         <ScopeNote title="Escopo">Carteira comercial disponível no seu acesso. Funil ativo e valor provável usam as oportunidades ativas; o valor provável pondera o orçamento estimado pela probabilidade cadastrada. Transferido para engenharia, Perdido e Arquivado ficam de fora.</ScopeNote>
-        <ScopeNote title="Vendas e conversão">Vendas no mês usa a data de fechamento. Conversão geral divide os leads vendidos por todos os leads, inclusive encerrados. Não é a conversão do mês nem a quantidade de contratos da central.</ScopeNote>
+        <ScopeNote title="Vendas e conversão">Vendas no mês usa a data de fechamento. Conversão geral usa todos os leads, inclusive encerrados. Não é a conversão do mês nem a quantidade de contratos da central.</ScopeNote>
         <ScopeNote title="Resultado financeiro">Valor contratado e valor provável não são recebimento nem receita reconhecida no DRE. A receita e o caixa seguem os documentos financeiros de origem.</ScopeNote>
         <ScopeNote title="Contratos antigos sem assinatura registrada">Este contador consulta os contratos do cadastro antigo enviados ou aguardando assinatura. Os contratos atuais são acompanhados na central; os dois cadastros não são somados automaticamente.</ScopeNote>
       </TaskDisclosure>
@@ -779,7 +779,7 @@ export default function Comercial({data,update,dispatchCommand,showToast,current
   } else if(commercialView==="com_relatorios"){
     const rel=relatorioComercial({leads:leads.filter(isVisibleLead),todosLeads:leads,vendas,usuarios,periodo:periodoRelatorio});
     const emOrdem=(a,b)=>(b[ordemRelatorio]||0)-(a[ordemRelatorio]||0)||b.receita-a.receita||b.leads-a.leads;rel.vendedores.sort(emOrdem);rel.origens.sort(emOrdem);
-    const fasesComLead=rel.fases.filter(f=>f.qtd),conversao=v=>!v.leads?"Sem leads":v.convertidos||v.vendas?`${percentualComercial(v.conversao)} · ${v.convertidos} de ${v.leads}`:"Sem vendas";
+    const fasesComLead=rel.fases.filter(f=>f.qtd),conversao=v=>v.vendas?percentualComercial(v.conversao):"Sem vendas";
     const dicaReceita=<>Receita <TermoDica termo="receita" dica={DEFINICOES.receita}/></>,dicaConversao=<>Conversão <TermoDica termo="conversão" dica={DEFINICOES.conversao}/></>;
     const sairDoVazio=periodoRelatorio==="tudo"?<Btn v="secondary" onClick={novoLead}><Ic n="plus"/> Novo lead</Btn>:<Btn v="secondary" onClick={()=>setPeriodoRelatorio("tudo")}>Ver todo o histórico</Btn>;
     const nomeOrigem=o=><RecordAction aria-label={`Ver leads da origem ${o.origem}`} onClick={()=>verLeads({origem:o.origem})}>{o.origem}</RecordAction>,nomeVendedor=v=><RecordAction aria-label={`Ver leads de ${v.nome}`} onClick={()=>verLeads({responsavelId:v.id})}>{v.nome}</RecordAction>;
@@ -790,6 +790,7 @@ export default function Comercial({data,update,dispatchCommand,showToast,current
         <FieldSelect label="Período" description="Leads pela data de cadastro; vendas pela data de fechamento." value={periodoRelatorio} onChange={e=>setPeriodoRelatorio(e.target.value)} options={periodosRelatorio(today())}/>
         <FieldSelect label="Ordenar por" value={ordemRelatorio} onChange={e=>setOrdemRelatorio(e.target.value)} options={[{value:"receita",label:"Maior receita"},{value:"leads",label:"Mais leads"},{value:"vendas",label:"Mais vendas"},{value:"conversao",label:"Maior conversão"}]}/>
       </FilterBar>
+      {rel.vendasAnteriores>0&&<p className="commercial-result-count" role="note">{contar(rel.vendasAnteriores,"venda","vendas")} de leads anteriores ao período.</p>}
       {rel.leadsSemData>0&&<p className="commercial-result-count">{contar(rel.leadsSemData,"lead sem data de cadastro aparece","leads sem data de cadastro aparecem")} só em Todo o histórico.</p>}
       <section className="commercial-report-section" aria-labelledby="rel-vendedor"><h3 id="rel-vendedor">Por vendedor</h3>
       {!rel.vendedores.length?<EmptyState headingLevel={3} title="Sem leads nem vendas no período" description="Escolha outro período ou cadastre leads com responsável." action={sairDoVazio}/>:isMobile

@@ -18,12 +18,19 @@ it('ao compartilhar sem suporte do aparelho, o cliente recebe o PDF com mensagem
   URL.createObjectURL=vi.fn(()=>'blob:teste');URL.revokeObjectURL=vi.fn();
   vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>{});
   await act(async()=>root.render(<ClientStatementActions projectId="obra-1" month="2026-11"/>));
-  expect([...container.querySelectorAll('button')].map(item=>item.textContent)).toEqual(['Baixar prestação de contas','Compartilhar PDF','Preparar e-mail com PDF']);
+  expect([...container.querySelectorAll('button')].map(item=>item.textContent)).toEqual(['Baixar prestação de contas','Compartilhar PDF']);
+  // Decisão de 27/12/2026: o cliente não prepara e-mail pelo portal (o rascunho saía do Financeiro para ele mesmo).
+  expect(container.textContent).not.toMatch(/e-mail/i);
+  expect(container.textContent).toContain('Baixe o PDF ou compartilhe pelo aparelho.');
   for(const texto of INTERNOS)expect(container.textContent).not.toContain(texto);
   // Sem compartilhamento no aparelho, o PDF é baixado e a mensagem não cita a equipe interna.
   await act(async()=>botao('Compartilhar PDF').click());
   await vi.waitFor(()=>expect(container.querySelector('[role="status"]')?.textContent).toBe('Este aparelho não compartilha arquivos. O PDF foi baixado.'));
   expect(fetchMock.mock.calls[0][0]).toContain('format=pdf');
+  await act(async()=>botao('Baixar prestação de contas').click());
+  await vi.waitFor(()=>expect(container.querySelector('[role="status"]')?.textContent).toBe('PDF baixado.'));
+  expect(fetchMock.mock.calls.every(([url])=>url.includes('format=pdf')&&!url.includes('email'))).toBe(true);
+  expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(2);
   for(const texto of INTERNOS)expect(container.textContent).not.toContain(texto);
 });
 

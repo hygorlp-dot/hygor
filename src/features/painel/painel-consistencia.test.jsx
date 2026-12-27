@@ -59,6 +59,23 @@ it('o Modo TV mostra as mesmas obras em atenção e as mesmas pendências do Das
   expect(texto(container.querySelector('.arcd-tv-summary'))).not.toMatch(/\b1 ações\b/);
 });
 
+// L3 (26/12/2026): a TV fazia a média simples das tarefas (70%); o Placar pondera (54,6%).
+it('o Modo TV mostra o mesmo avanço do Placar do Dashboard',async()=>{
+  const data={...dados(),planos:[{obraId:'obra-qa',tarefas:[
+    {id:'t1',nome:'Fundação',inicio:'2026-06-01',fim:'2026-06-30',progresso:100},
+    {id:'t2',nome:'Estrutura',inicio:'2026-07-01',fim:'2026-09-29',progresso:40},
+  ]}]};
+  await renderDashboard(data);
+  expect(texto(container.querySelector('.gav'))).toContain('54,6% no plano');
+  await renderTV(data);
+  const cartao=texto(container.querySelector('.desktop-tv-work'));
+  expect(cartao).toContain('54,6% executado');
+  expect(cartao).not.toContain('70% executado');
+  // Com medição oficial, as duas telas passam a mostrar o medido.
+  await renderTV({...data,medicoes:[{obraId:'obra-qa',tipo:'percentual',percentualAcumulado:30}]});
+  expect(texto(container.querySelector('.desktop-tv-work'))).toContain('30% executado');
+});
+
 it('o Dashboard lista cada pendência uma vez e o resumo conta a mesma lista',async()=>{
   await renderDashboard(dados());
   const pagina=texto(container);

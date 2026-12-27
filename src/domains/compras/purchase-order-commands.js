@@ -16,6 +16,7 @@ import { avaliarEscolhasCotacao, cotacaoMultiItens, decisoesDaCotacao, itensDaCo
 import { CANAIS_ACEITE_PEDIDO, CANAIS_ENVIO_PEDIDO } from "./order-dispatch.js";
 import { validarTituloDocumento } from "./document-title.js";
 import { indisponiveisDaCotacao } from "./quote-availability.js";
+import { erroDataCotacao } from "./quote-date.js";
 
 export const PURCHASE_ORDER_COMMAND=Object.freeze({
   PURCHASE_ORDER_SAVED:"PEDIDO_COMPRA_SALVO",
@@ -627,6 +628,9 @@ const saveQuote=(data,command,now)=>{
     return fail("A cotação foi alterada por outra pessoa. Atualize a tela.");
   }
   if(!current&&Number(command.expectedVersion)!==0)return fail("A criação da cotação exige versão inicial zero.");
+  // Data nova ou alterada não pode ser futura; a que já estava gravada não trava outras edições.
+  const dataFutura=raw.data!==current?.data&&erroDataCotacao(raw.data,now);
+  if(dataFutura)return fail(dataFutura);
   const actor=actorOf(command);
   const normalized=normalizeQuote(data,raw,current,now,actor);
   if(normalized.error)return fail(normalized.error);

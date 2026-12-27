@@ -175,23 +175,3 @@ it('painel: a fase abre o Pipeline só com ela, e Limpar filtros traz as demais'
  act(()=>botao(el,'Limpar filtros').click());
  expect(el.querySelectorAll('.pipeline-board__card')).toHaveLength(3);
 });
-
-it('conversão usa a safra: no mês com vendas de leads antigos fica em 0,0% com a base, nunca acima de 100%',()=>{
- const safra={...data,comercial:{leads:[
-  {id:'a',nome:'Antigo A',etapa:'transferido',status:'ativo',responsavelId:'u',createdAt:'2020-01-05',historico:[]},
-  {id:'b',nome:'Antigo B',etapa:'transferido',status:'ativo',responsavelId:'u',createdAt:'2020-01-06',historico:[]},
-  {id:'c',nome:'Novo C',etapa:'novo',status:'ativo',responsavelId:'u',createdAt:`${mes}-01`,historico:[]},
- ],vendas:[{id:'v1',leadId:'a',responsavelId:'u',valor:1000,fechadaEm:`${mes}-01`},{id:'v2',leadId:'b',responsavelId:'u',valor:1000,fechadaEm:`${mes}-01`}]}};
- const tela=v=><Comercial data={safra} update={vi.fn()} dispatchCommand={vi.fn()} showToast={vi.fn()} currentUser={admin} view={v} onTab={vi.fn()}/>;
- let el=render(tela('com_management'));
- const periodo=[...el.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value===`mes:${mes}`));
- change(periodo,`mes:${mes}`);
- const linha=el.querySelector('table[aria-label^="Desempenho por vendedor"] tbody tr');
- expect([...linha.querySelectorAll('td')].map(td=>td.textContent.replace(/\s/g,' '))).toEqual(['1','2','R$ 2.000,00','0,0% · 0 de 1']);
- expect(el.textContent).not.toContain('acima de 100%');
- act(()=>root.unmount());host.remove();
- el=render(tela('com_workspace'));
- const kpi=[...el.querySelectorAll('.mrc-kpi-strip__item')].find(k=>k.textContent.includes('Conversão geral'));
- expect(kpi.textContent).toContain('66,7%');
- expect(kpi.textContent).toContain('2 de 3 leads · todo o histórico');
-});
