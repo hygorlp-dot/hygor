@@ -232,7 +232,7 @@ const holidayWeekIso=holidayIso=>{
 // Regra semanal (feriados depois da data de corte, só diarista): além da regra
 // anterior, perde quem tem falta sem justificativa de segunda a sábado na
 // semana do feriado, e quem não tem nenhum dia trabalhado (P ou M) nem
-// férias, atestado ou folga lançados nessa semana. Dia sem registro não é
+// férias, atestado, folga ou falta justificada lançados nessa semana. Dia sem registro não é
 // falta (fica como pendência). Contam só os dias de vínculo.
 export const getHolidayPayRule=(data,employee,holidayIso,holidays)=>{
   const weekly=HOLIDAY_WEEKLY_RULE.active
@@ -272,7 +272,9 @@ export const getHolidayPayRule=(data,employee,holidayIso,holidays)=>{
     ...(missedBefore?[before]:[]),
     ...(missedAfter?[after]:[]),
   ]);
-  const guaranteed=employed.some(date=>["P","M","FE","AT","FG"].includes(statusOn(date)));
+  // Falta justificada protege o feriado, como atestado, férias e folga.
+  const guaranteed=employed.some(date=>["P","M","FE","AT","FG"].includes(statusOn(date))
+    ||isJustifiedAbsence(getAtt(data,employee.id,date)));
   const lostReason=absenceDates.length?"absence":(!guaranteed&&weekdays.length?"no-worked-day":null);
   return {
     holidayIso,
@@ -311,7 +313,7 @@ export const describeHolidayPayRule=rule=>{
   }
   const week=`semana de ${shortDate(rule.weekStart)} a ${shortDate(rule.weekEnd)}`;
   if(rule.lostReason==="absence")return `Perdido por falta sem justificativa em ${listDates(rule.absenceDates)}. Semana do feriado: ${shortDate(rule.weekStart)} a ${shortDate(rule.weekEnd)}.`;
-  if(rule.lostReason==="no-worked-day")return `Perdido: sem dia trabalhado na ${week}.`;
+  if(rule.lostReason==="no-worked-day")return `Perdido: sem dia trabalhado nem ausência justificada na ${week}.`;
   const pending=rule.pendingDates.length?` Há ${rule.pendingDates.length===1?"1 dia sem registro":`${rule.pendingDates.length} dias sem registro`} (${listDates(rule.pendingDates)}): confira o ponto.`:"";
   return `Sem falta sem justificativa na ${week}.${pending}`;
 };

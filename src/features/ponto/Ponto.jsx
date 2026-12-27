@@ -658,7 +658,7 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
           aria-pressed={situacaoDoMenu===status} onClick={()=>escolherSituacao(status)}>
           <span>{ATTENDANCE_STATUS_LABEL[status]||"Sem marcação"}{situacaoDoMenu===status&&<> <Ic n="check" s={14}/></>}</span>
         </RecordAction>)}
-        {situacaoDoMenu==="F"&&<RecordAction layout="row" onClick={()=>usarMenu(setJustificativa)}>{isJustifiedAbsence(attendanceFor(menu.employee.id,menu.date))?"Rever justificativa":"Justificar falta"}</RecordAction>}
+        {situacaoDoMenu==="F"&&gestor&&<RecordAction layout="row" onClick={()=>usarMenu(setJustificativa)}>{isJustifiedAbsence(attendanceFor(menu.employee.id,menu.date))?"Rever justificativa":"Justificar falta"}</RecordAction>}
         {situacaoDoMenu&&<RecordAction layout="row" onClick={()=>usarMenu(({employee,date})=>setObraCell(cellKeyFor(employee.id,date)))}>Trocar obra</RecordAction>}
       </PopoverContent>
     </Popover>}
@@ -1278,7 +1278,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
                 </>}
                 {semPresenca&&!dailyCheckPending&&<p id={motivoId} className="max-w-64 px-2 text-xs text-muted-foreground">Marque Presente ou Meio dia para liberar jornada e hora extra.</p>}
                 {!tempoNoCartao && botoesTempo}
-                {status==="F"&&<Btn {...extra} onClick={() => { if (requireUnlocked(e)) return; setJustifyModal(e); }}><Ic n="edit" /> {isJustifiedAbsence(att)?"Rever justificativa":"Justificar falta"}</Btn>}
+                {status==="F"&&["admin","rh"].includes(currentUser?.role)&&<Btn {...extra} onClick={() => { if (requireUnlocked(e)) return; setJustifyModal(e); }}><Ic n="edit" /> {isJustifiedAbsence(att)?"Rever justificativa":"Justificar falta"}</Btn>}
                 <Btn {...extra} onClick={() => { if (requireUnlocked(e)) return; setNoteModal(e.id); setNoteText(note); }}><Ic n="edit" /> Observação</Btn>
                 <Btn {...extra} onClick={() => { if (requireUnlocked(e)) return; setRoleModal(e.id); setRoleText(roleDoDia || e.role || ""); }}><Ic n="edit" /> Função do dia</Btn>
                 {podeMovimentarEquipe && <>

@@ -551,3 +551,15 @@ it('no ponto da obra, Justificar falta fica no menu da pessoa com falta e o cart
   await abrirObra({...comPresenca(),dailyCheckDate:'2026-11-23'});
   expect(naTela('Justificar falta')).toBeUndefined();
 }));
+
+it('engenheiro vê a falta justificada, mas não tem Justificar falta nem Rever justificativa nas duas telas',()=>noDia(async()=>{
+  const engenheiro={id:'eng',nome:'Engenheira',role:'engenheiro'};
+  await abrirObra({...comFalta(),dailyCheckDate:'2026-11-23'},{currentUser:engenheiro});
+  expect(naTela('Justificar falta')).toBeUndefined();
+  await abrirObra({...comFalta({faltaJustificada:true,faltaMotivo:'Consulta'}),dailyCheckDate:'2026-11-23'},{currentUser:engenheiro});
+  expect(naTela('Rever justificativa')).toBeUndefined();
+  expect(container.querySelector('.obra-attendance-card').textContent).toContain('Motivo da falta: Consulta');
+  await abrirGeral({currentUser:engenheiro},comFalta());
+  await act(async()=>container.querySelector('.ponto-dia-cell button[title="Falta"]').click());
+  expect(naTela('Presente')).toBeTruthy();expect(naTela('Justificar falta')).toBeUndefined();
+}));

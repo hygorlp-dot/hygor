@@ -247,6 +247,25 @@ describe("falta justificada no registro de ponto",()=>{
     expect(registro(faltaDeNovo)).not.toHaveProperty("faltaJustificada");
   });
 
+  it("engenheiro lança a falta, mas recebe 403 ao justificar, trocar o motivo ou remover a justificativa",()=>{
+    const rh={id:"rh-1",nome:"RH",role:"rh"};
+    const negado={ok:false,status:403,error:"Somente RH e administrador podem justificar falta ou alterar a justificativa."};
+    expect(applyAttendanceCommand(base(),engineer,falta({}),NOW).ok).toBe(true);
+    expect(applyAttendanceCommand(base(),engineer,falta({faltaJustificada:true,faltaMotivo:"Consulta"}),NOW)).toMatchObject(negado);
+    const justificada=applyAttendanceCommand(base(),rh,falta({faltaJustificada:true,faltaMotivo:"Consulta"}),NOW);
+    expect(justificada.ok).toBe(true);
+    expect(applyAttendanceCommand(justificada.data,engineer,falta({faltaJustificada:true,faltaMotivo:"Outro motivo"},2),NOW)).toMatchObject(negado);
+    expect(applyAttendanceCommand(justificada.data,engineer,falta({faltaJustificada:false},2),NOW)).toMatchObject(negado);
+    expect(registro(justificada)).toMatchObject({faltaJustificada:true,faltaMotivo:"Consulta"});
+    // Reenviar a falta como estava (observação, tela antiga) não é justificar.
+    const observacao=applyAttendanceCommand(justificada.data,engineer,falta({...registro(justificada),note:"Avisou"},2),NOW);
+    expect(observacao.ok).toBe(true);
+    expect(registro(observacao)).toMatchObject({note:"Avisou",faltaJustificada:true,faltaMotivo:"Consulta"});
+    // Trocar a situação continua sendo do engenheiro e apaga a marcação.
+    const presente=applyAttendanceCommand(justificada.data,engineer,upsert({operationId:operationId(3),record:{status:"P"}}),NOW);
+    expect(registro(presente)).not.toHaveProperty("faltaJustificada");
+  });
+
   it("perfil sem permissão de ponto não justifica falta",()=>{
     expect(applyAttendanceCommand(base(),{id:"fin",role:"financeiro"},falta({faltaJustificada:true,faltaMotivo:"Consulta"}),NOW))
       .toMatchObject({ok:false,status:403});

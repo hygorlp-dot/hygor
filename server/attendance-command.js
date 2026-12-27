@@ -22,6 +22,9 @@ export const ATTENDANCE_COMMAND = Object.freeze({
 });
 
 const WRITE_ROLES=new Set(["admin","rh","engenheiro"]);
+// Justificar falta decide se a pessoa recebe o feriado: só RH e administrador
+// (decisão do responsável, 27/12/2026). O engenheiro lança a falta, sem justificar.
+const JUSTIFY_ROLES=new Set(["admin","rh"]);
 const UNLOCK_REQUEST_ROLES=new Set(["admin","rh","engenheiro"]);
 const OPERATION_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ISO_DATE=/^\d{4}-\d{2}-\d{2}$/;
@@ -96,7 +99,7 @@ const finiteBetween=(value,min,max)=>{
   const number=Number(value||0);
   return Number.isFinite(number)&&number>=min&&number<=max?number:null;
 };
-const normalizeSubmittedRecord=({input,current,obraId})=>{
+const normalizeSubmittedRecord=({input,current,obraId,user})=>{
   if(!input||typeof input!=="object")return fail("Registro de ponto inválido.");
   const status=input.status==null||input.status===""?null:String(input.status);
   if(status!==null&&!ATTENDANCE_STATUSES.includes(status))return fail("Status de ponto inválido.");
@@ -122,6 +125,13 @@ const normalizeSubmittedRecord=({input,current,obraId})=>{
       if(!reason)return fail("Informe o motivo para justificar a falta.");
       justification.faltaJustificada=true;
       justification.faltaMotivo=reason;
+    }
+    // Reenviar a falta como já estava não é justificar; criar, trocar o motivo
+    // ou remover a justificativa é.
+    const before=previous.status==="F"&&previousJustified===true?String(previousReason||""):null;
+    const after=justification.faltaJustificada?justification.faltaMotivo:null;
+    if(before!==after&&!JUSTIFY_ROLES.has(String(user?.role||""))){
+      return fail("Somente RH e administrador podem justificar falta ou alterar a justificativa.",403);
     }
   }
   const record={
@@ -168,7 +178,7 @@ const validatePatch=({data,user,patch,now})=>{
   if(!scope.ok)return scope;
   const unlocked=ensureUnlocked({data,user,obraId,date,employeeId,now});
   if(!unlocked.ok)return unlocked;
-  const normalized=normalizeSubmittedRecord({input:patch.record,current:currentRecord,obraId});
+  const normalized=normalizeSubmittedRecord({input:patch.record,current:currentRecord,obraId,user});
   if(!normalized.ok)return normalized;
   return {ok:true,employeeId,date,employee,obraId,currentRecord,record:normalized.record};
 };

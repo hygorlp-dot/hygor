@@ -212,8 +212,8 @@ describe("regra semanal do feriado (feriados depois de 01/01/2027)",()=>{
   it("explica por que o feriado foi pago ou perdido",()=>{
     const texto=index=>describeHolidayPayRule(rule(weeklyHolidayCases[index].data(),weeklyHolidayCases[index].holiday));
     expect(texto(0)).toBe("Perdido por falta sem justificativa em 15/10. Semana do feriado: 11/10 a 16/10.");
-    expect(texto(5)).toBe("Perdido: sem dia trabalhado na semana de 11/10 a 16/10.");
-    expect(texto(9)).toBe("Sem falta sem justificativa na semana de 11/10 a 16/10. Há 2 dias sem registro (14/10 e 15/10): confira o ponto.");
+    expect(texto(5)).toBe("Perdido: sem dia trabalhado nem ausência justificada na semana de 11/10 a 16/10.");
+    expect(texto(10)).toBe("Sem falta sem justificativa na semana de 11/10 a 16/10. Há 2 dias sem registro (14/10 e 15/10): confira o ponto.");
     const anterior={attendance:{e1:{"2026-06-23":{status:"F"}}}};
     expect(describeHolidayPayRule(getHolidayPayRule(anterior,{id:"e1",dailyRate:150},"2026-06-24",getOfficialHolidaysCaruaruPE(2026))))
       .toBe("Perdido por falta em 23/06 (dia útil anterior).");

@@ -416,7 +416,7 @@ it.each(weeklyHolidayCases)('folha, item $item: $name (R$ $total)',({data,total,
   const perdidos=regras.filter(item=>item.dataset.tone==='danger');
   expect(perdidos).toHaveLength(reason?(lostHolidays||1):0);
   if(reason==='absence')expect(perdidos[0].textContent).toContain('Perdido por falta sem justificativa em');
-  if(reason==='no-worked-day')expect(perdidos[0].textContent).toContain('Perdido: sem dia trabalhado na semana de 11/10 a 16/10.');
+  if(reason==='no-worked-day')expect(perdidos[0].textContent).toContain('Perdido: sem dia trabalhado nem ausência justificada na semana de 11/10 a 16/10.');
   if(!reason)expect(regras.at(-1).textContent).toContain('Feriado pago');
 });
 it.each(previousRuleHolidayCases)('folha: $name dá o mesmo valor de antes, com a regra semanal ligada ou travada',({data,folha})=>{
