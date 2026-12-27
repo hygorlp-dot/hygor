@@ -330,3 +330,17 @@ it('motivo justa causa herdado do cadastro já vem com 13º e férias desmarcado
   expect(campo('13º salário proporcional').checked).toBe(false);
   expect(campo('Férias proporcionais + 1/3').checked).toBe(false);
 });
+
+it('campos em reais mostram R$ dentro do campo, sem "(R$)" no rótulo, e o valor digitado segue igual',async()=>{
+  await montar();
+  for(const nome of ['Valor mensal','Adiantamentos','Outros descontos']){
+    const el=campo(nome);
+    expect(el.labels[0].textContent).not.toContain('R$');
+    expect(el.closest('.arcd-affix').querySelector('[aria-hidden="true"]').textContent).toBe('R$');
+  }
+  await escrever(campo('Valor mensal'),'3200');
+  expect(campo('Valor mensal').value).toBe('3200');
+  await escrever(campo('Motivo da rescisão'),'acordo_interno');
+  expect(campo('Valor fixo mensal do acordo').labels[0].textContent).toBe('Valor fixo mensal do acordo *');
+  expect(campo('Valor fixo mensal do acordo').getAttribute('placeholder')).toBe('Sugerido: 3.200');
+});

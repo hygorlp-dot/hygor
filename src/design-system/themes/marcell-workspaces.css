@@ -425,7 +425,6 @@
 .workspace-mobile-navigation>.workspace-module-select{width:100%;min-height:var(--arcd-touch-target-min)}
 body.no-scroll .app-header-chat-slot{display:none}
 @media screen and (max-width:767px){
- .app-header-chat-slot{display:flex;align-items:center}
  .arcd-topbar{--arcd-header-actions-gap:6px}
  .arcd-topbar .app-header-context{min-width:0;flex:1}
  .arcd-main[data-workspace="fin"] details>summary,

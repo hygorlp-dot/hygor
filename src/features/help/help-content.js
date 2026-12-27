@@ -4,7 +4,7 @@ import {PURCHASE_HELP,FINANCE_HELP,WORK_HELP} from './help-topics.js';
 // edite o guia dela aqui, sem acrescentar textos por fora. Trechos iguais em mais de
 // um guia ficam nas constantes abaixo. Depois, execute npm run manual:generate.
 export {PURCHASE_HELP,FINANCE_HELP,WORK_HELP};
-export const HELP_REVIEWED_AT = '26/12/2026';
+export const HELP_REVIEWED_AT = '27/12/2026';
 export const HELP_INTERFACE_GUIDE = [
  ['Achar na cotação o insumo criado em Cadastros','Em Compras, em Adicionar cotação, use Pesquisar no catálogo: digite parte do nome ou o código do insumo cadastrado em Cadastros, em Insumos, e selecione-o. Ele ocupa a primeira linha de item ainda vazia ou cria outra. Insumos inativos não aparecem.'],
  ['Quando o aparelho de ponto fala com o MARCELL','A batida é enviada na hora em que é registrada. Parado, o aplicativo verifica o cadastro e a Fila do aparelho a cada hora, de segunda a sexta, das 7h às 18h. Por isso, em Ponto eletrônico (app), Aparelhos da obra, à noite e no fim de semana é normal aparecer Sem contato há algumas horas. Em horário de trabalho, confira a internet do aparelho.'],
@@ -43,7 +43,7 @@ export const HELP_INTERFACE_GUIDE = [
  ['Documentos do funcionário','No prontuário, escolha a categoria e as datas, use Selecionar documento do prontuário e confira o arquivo. Use Salvar documento para concluir o envio.'],
  ['Editar a planilha do orçamento','Nas células de texto, Enter confirma a edição e Escape descarta o texto que ainda está sendo editado. Confira a versão, a etapa e a unidade antes de alterar quantidades ou preços.'],
  ['Selecionar anexos pelo teclado','Use Selecionar arquivo, Selecionar imagens e documentos ou Selecionar comprovante, conforme a tela. Os botões também funcionam com Tab e Enter. Confira o nome, os formatos e o limite indicados antes de salvar; escolher um arquivo não confirma pagamento nem aceita uma sugestão da IA.'],
- ['Usar a barra de comandos','A barra reúne Escopo (obra do topo), busca, Visualização, Filtros e as ações da tela, como Exportar para Excel, que acompanha o recorte da consulta. Em Compras, Visualização fica dentro de Filtros e Exportar fica junto da contagem de registros; os indicadores abaixo dela filtram prioridades; Vence em até 3 dias inclui hoje. Em Financeiro, a barra muda conforme a área: Hoje, Pagamentos, Caixa por conta ou Documentos. Clique no nome de um registro para abrir a ficha; use a próxima ação para operar.'],
+ ['Usar a barra de comandos','A barra reúne Escopo (obra do topo), busca, Visualização, Filtros e as ações da tela, como Exportar para Excel, que acompanha o recorte da consulta. Em Compras, Visualização fica dentro de Filtros e Exportar fica junto da contagem de registros; os indicadores abaixo dela filtram prioridades; Vence em até 3 dias inclui hoje. Em Financeiro, a barra muda conforme a área: A pagar e receber, Pagamentos, Caixa por conta ou Documentos. Clique no nome de um registro para abrir a ficha; use a próxima ação para operar.'],
  ['Reconhecer o padrão das telas','O cabeçalho mostra a finalidade da tela e as ações principais. Confira a obra, o período e os filtros antes de usar a lista. Tabelas largas têm sua própria rolagem.'],
  ['Escolher a aparência','Use o botão Alterar aparência, com ícone de paleta no cabeçalho, para escolher MARCELL Preciso (padrão, claro), MARCELL Noite (escuro) ou MARCELL Vidro (translúcido) e ajustar a densidade. Compacta aproxima títulos e controles; Confortável aumenta textos e espaçamentos. Impressão e PDF saem sempre claros. A preferência fica neste navegador; a troca mantém seus filtros e dados.'],
  ['Encontrar consultas e opções adicionais','No computador, Consultas e cadastros em Compras e Mais áreas no Financeiro abrem opções complementares. Clique novamente ou use Escape para recolher o menu. No celular, use o seletor de áreas do módulo.'],
@@ -1020,7 +1020,7 @@ export const HELP_GUIDES = [
   purpose:'Organizar a rotina de documentos, pagamentos, caixa e resultado.',
   before:'Escolha a obra no topo e confira Escopo e o período.',
   steps:[
-   'Use Hoje, Caixa por conta, Documentos ou Pagamentos para a rotina. No computador, abra Mais áreas para análises, notas fiscais e fechamento; no celular, escolha pelo seletor Áreas do financeiro.',
+   'Use A pagar e receber, Caixa por conta, Documentos ou Pagamentos para a rotina. No computador, abra Mais áreas para análises, notas fiscais e fechamento; no celular, escolha pelo seletor Áreas do financeiro.',
    'Abra uma pendência e confira o documento ou lançamento de origem.',
    'Realize a ação autorizada e confira a confirmação e a situação atual.',
   ],
@@ -1029,7 +1029,7 @@ export const HELP_GUIDES = [
  },
  {
   id:'fin_hoje',
-  title:'Financeiro · Hoje',
+  title:'Financeiro · A pagar e receber',
   purpose:'Conferir os compromissos e seus saldos por vencimento.',
   before:'Confira data e obra. Saldo em aberto não é saldo de caixa.',
   steps:[
@@ -2113,7 +2113,7 @@ export const HELP_GUIDES = [
   id:'fin_ficha',
   title:'Financeiro · Ficha rápida',
   purpose:'Conferir o compromisso e a ação permitida.',
-  before:'Confira obra, movimentação e prazo em Hoje.',
+  before:'Confira obra, movimentação e prazo na fila.',
   steps:[
    'Clique no nome na Tabela ou no Kanban.',
    'Compare Valor original, Liquidado e Saldo em aberto. Vencimento inválido fica em Sem vencimento.',
@@ -2347,7 +2347,7 @@ export const HELP_GUIDES = [
   purpose:'Escolher quais campos opcionais aparecem, mantendo identificação e avisos essenciais.',
   before:'Confira o usuário, a empresa e a lista. As escolhas são guardadas somente neste navegador.',
   steps:[
-   'Nas tabelas de Hoje, use Colunas. No Kanban, os cartões permanecem completos.',
+   'Nas filas, use Colunas. No Kanban, os cartões permanecem completos.',
    'Em Custos por etapa, use Colunas dos custos por etapa. As consultas de contratos de terceiros, materiais e garantias têm seu próprio botão Colunas.',
    'Marque os campos que quer mostrar e desmarque os opcionais. Campos obrigatórios permanecem marcados. A escolha vale para a mesma lista nas obras disponíveis.',
    'Use Concluir para voltar. Busca, filtros, página e seleção permanecem. Para voltar à apresentação inicial, use Restaurar colunas padrão.',

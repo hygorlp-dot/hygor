@@ -793,7 +793,7 @@ export function Financeiro({ data, update, showToast, currentUser, onOpenWork, d
     if(action.kind==='invoice'){conferirNota(action.id);return;}
     setDocumentMonth(row.period||'');setDocumentView({query:'',filter:'all',selected:row.id});setAreaFinanceira('documentos');
   };
-  // Só apresentação. Hoje, Pagamentos, Caixa e Documentos mostram posições, não o
+  // Só apresentação. A pagar e receber, Pagamentos, Caixa e Documentos mostram posições, não o
   // mês: o rótulo é só "Todas as obras". Na visão mensal, "Todas as obras" já soma
   // as concluídas (calcVisaoFinanceira) e o rótulo diz isso quando alguma tem
   // movimento ou compromisso no mês.
@@ -902,7 +902,7 @@ export function Financeiro({ data, update, showToast, currentUser, onOpenWork, d
   );
 
   const podeAcessarAdministrativoFinanceiro=["admin","financeiro"].includes(currentUser?.role);
-  const abasFinanceiras=[["hoje","Hoje"],["caixa","Caixa por conta"],["visao","Visão financeira"],...(podeAcessarAdministrativoFinanceiro?[["etapas","Custos por etapa"],["previsoes","Previsões gerenciais"],["documentos","Documentos"],["relatorios","Relatórios financeiros"],["pagamentos","Pagamentos"],["administrativo","Administrativo"],["fiscal","Notas fiscais"]]:[]),...(currentUser?.role==="admin"?[["fechamento","Fechamento"],["homologacao","Conferência do sistema"]]:[]),["ia","Ler documento com IA"]];
+  const abasFinanceiras=[["hoje","A pagar e receber"],["caixa","Caixa por conta"],["visao","Visão financeira"],...(podeAcessarAdministrativoFinanceiro?[["etapas","Custos por etapa"],["previsoes","Previsões gerenciais"],["documentos","Documentos"],["relatorios","Relatórios financeiros"],["pagamentos","Pagamentos"],["administrativo","Administrativo"],["fiscal","Notas fiscais"]]:[]),...(currentUser?.role==="admin"?[["fechamento","Fechamento"],["homologacao","Conferência do sistema"]]:[]),["ia","Ler documento com IA"]];
   const navegacaoFinanceira=<><WorkspaceHeading title="Gestão financeira" navigation={<WorkspaceNavigation className="financial-navigation" label="Áreas do financeiro" active={areaFinanceira} onChange={value=>{if(value==="previsoes")setForecastView(previous=>({...previous,compactCash:false}));setAreaFinanceira(value);}}
     items={abasFinanceiras.filter(([id])=>["hoje","pagamentos","caixa","documentos"].includes(id)).map(([id,label])=>({id,label}))}
     toolsLabel="Mais áreas"

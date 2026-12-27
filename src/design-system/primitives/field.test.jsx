@@ -31,3 +31,28 @@ it('mantém ajuda e erro associados ao campo quando o consumidor também informa
     container.remove();
   }
 });
+
+it('afixo "R$" fica dentro do campo sem entrar no valor nem no rótulo', () => {
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const ref = { current: null };
+  try {
+    act(() => root.render(<Input ref={ref} id="valor" label="Valor mensal" prefix="R$" description="Salário mensal." defaultValue="3200" />));
+    const input = container.querySelector('#valor');
+    const afixo = container.querySelector('.arcd-affix > span');
+    expect(ref.current).toBe(input);
+    expect(input.labels[0].textContent).toBe('Valor mensal');
+    expect(input.value).toBe('3200');
+    expect(afixo.textContent).toBe('R$');
+    expect(afixo.getAttribute('aria-hidden')).toBe('true');
+    expect(afixo.contains(input)).toBe(false);
+    expect(input.getAttribute('aria-describedby').split(' ').map(id => document.getElementById(id)?.textContent)).toEqual(['Salário mensal.']);
+    act(() => root.render(<Input id="valor" label="Valor mensal" />));
+    expect(container.querySelector('.arcd-affix')).toBeNull();
+    expect(container.querySelector('#valor').hasAttribute('aria-describedby')).toBe(false);
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+  }
+});

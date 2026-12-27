@@ -31,7 +31,7 @@ await page.getByRole('button',{name:'Abrir ficha fiscal',exact:true}).click();aw
 await page.getByRole('button',{name:'Pagamentos',exact:true}).click();if(await page.getByRole('combobox',{name:'Obra',exact:true}).inputValue()!=='a')throw Error('Filtro perdido');
 await page.getByRole('button',{name:'Ver memorial',exact:true}).click();await page.getByRole('dialog').waitFor();await page.keyboard.press('Escape');
 await page.getByRole('navigation',{name:'Áreas do financeiro'}).getByRole('button',{name:'Notas fiscais',exact:true}).click();await page.getByRole('button',{name:'Ver memorial',exact:true}).click();await page.getByRole('dialog').waitFor();await page.keyboard.press('Escape');
-await page.getByRole('button',{name:'Hoje',exact:true}).click();await page.setViewportSize({width:390,height:844});await page.screenshot({path:'artifacts/financeiro/hoje-mobile.png'});
+await page.getByRole('button',{name:'A pagar e receber',exact:true}).click();await page.setViewportSize({width:390,height:844});await page.screenshot({path:'artifacts/financeiro/hoje-mobile.png'});
 if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('Overflow mobile');
 console.log('PASS: desktop, celular, filtros compartilhados, memoriais, documento e Escape');await browser.close();
 

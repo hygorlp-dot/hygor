@@ -34,7 +34,7 @@ try{for(const width of [1440,390]){
  await selector.selectOption('a');await expect(panel.getByLabel('Data de referência do caixa')).toHaveValue('2026-10-10');
  await panel.getByLabel('Data de referência do caixa').fill('2026-10-31');
  await panel.getByRole('button',{name:'Ignorados: 1',exact:true}).click();await expect(dialog).toContainText('Tarifa QA');await page.keyboard.press('Escape');
- await selectFinanceArea(page,'Hoje');await selectFinanceArea(page,'Caixa por conta');await expect(panel.getByLabel('Saldo de abertura da conta (R$)')).toHaveValue('100');
+ await selectFinanceArea(page,'A pagar e receber');await selectFinanceArea(page,'Caixa por conta');await expect(panel.getByLabel('Saldo de abertura da conta (R$)')).toHaveValue('100');
  await expect(forecast.getByText(/Menor saldo previsto:/)).toHaveCount(0);
  await panel.scrollIntoViewIfNeeded();await panel.screenshot({path:`${output}/caixa-${width}.png`,animations:'disabled'});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(writes).toBe(0);

@@ -1191,6 +1191,10 @@ canvas {
     font-size: var(--arcd-type-control) !important;
   }
 
+  .arcd-topbar .app-header-inner {
+    padding-top: calc(8px + env(safe-area-inset-top)) !important;
+  }
+
   .app-header-inner {
     min-width: 0;
     gap: var(--arcd-space-2) !important;

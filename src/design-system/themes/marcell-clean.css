@@ -60,7 +60,6 @@
   }
 
 
-
   @media (max-width: 1099px) {
     [data-theme] .arcd-main {
       padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)) !important;
