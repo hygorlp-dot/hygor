@@ -42,7 +42,7 @@ for(const width of [390,1440])for(const theme of ['marcell','noite'])test.descri
   }
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   await bank.getByRole('button',{name:'Abrir Conciliação'}).click();
-  await expect(page.getByRole('combobox',{name:'Conta da fila'})).toHaveValue('unassigned');
+  await expect(page.getByRole('combobox',{name:'Conta',exact:true})).toHaveValue('unassigned');
   await expect(page.getByText('Aporte fictício',{exact:true})).toBeVisible();
   await expect(page.getByText('Conciliação automática pausada',{exact:true})).toBeVisible();
   expect(writes).toEqual([]);

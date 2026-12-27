@@ -4123,10 +4123,6 @@ canvas {
 .terceiros-week__summary [data-tone="success"] strong { color: var(--arcd-success-text); }
 .terceiros-week__summary [data-tone="danger"] strong { color: var(--arcd-danger-text); }
 
-.terceiros-payment-filter {
-  max-width: 420px;
-}
-
 .terceiros-payment-list {
   display: grid;
   gap: var(--arcd-space-2);
@@ -4223,7 +4219,7 @@ canvas {
 
 .terceiros-registry-filters {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: var(--arcd-space-3);
   padding: var(--arcd-space-3) var(--arcd-space-4);
   background: var(--arcd-surface-muted);
@@ -5209,10 +5205,6 @@ body.no-scroll .arcd-mobile-nav { visibility:hidden; pointer-events:none; }
 
   .terceiros-week__summary strong {
     font-size: 0.75rem;
-  }
-
-  .terceiros-payment-filter {
-    max-width: none;
   }
 
   .terceiros-payment-row {

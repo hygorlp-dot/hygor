@@ -144,7 +144,7 @@ it('o topo só lista obras com caixa e é o seletor da tela, sem "Obra do caixa"
     const topo=container.querySelector('[data-testid="work-context-stamp"] select');
     expect([...topo.options].map(o=>o.textContent)).toEqual(['Obra A','Obra C']);
     expect([...container.querySelectorAll('select')].some(s=>s.labels?.[0]?.textContent.includes('Obra do caixa'))).toBe(false);
-    expect(container.querySelector('#caixa-escopo').textContent).toBe('Escopo: Obra Obra A · segue a Obra em foco');
+    expect(container.querySelector('#caixa-escopo').textContent).toBe('Escopo: Obra A · segue a Obra em foco');
     act(()=>{topo.value='q';topo.dispatchEvent(new Event('change',{bubbles:true}));});
     expect(container.querySelector('#caixa-escopo').textContent).toContain('Obra C');
     expect(container.textContent).toContain('Envio C');

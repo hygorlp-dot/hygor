@@ -66,3 +66,12 @@ it('obra só com MEI e sem diário continua cobrando o diário, com 0 pessoas na
   expect(texto).toMatch(/Diário de obra\s*Pendente/);
 });
 
+
+it('o cabeçalho diz o escopo do painel: obras ativas da empresa ou o acesso de quem é vinculado a uma obra',async()=>{
+  await renderTV(dados([]));
+  const nota=container.querySelector('.arcd-tv-header #tv-escopo');
+  expect(nota.textContent).toBe('Escopo: Empresa · obras ativas');
+  expect(container.querySelector('[aria-label="Resumo do panorama"]').getAttribute('aria-describedby')).toBe('tv-escopo');
+  await act(async()=>root.render(<PainelTV data={dados([])} ultimaSync={null} onAtualizar={()=>{}} allowedTabs={['home','tv']} currentUser={{...admin,obraId:'obra-qa'}}/>));
+  expect(container.querySelector('#tv-escopo').textContent).toBe('Escopo: Seu acesso · obra Residencial Alameda');
+});

@@ -17,3 +17,17 @@ it('obra sem nome não vira "Obra Obra atual"',()=>{
   expect(workScopeLabel({kind:'obra',name:''})).toBe('Nenhuma obra escolhida');
   expect(workScopeLabel({kind:'todas',includesDone:true})).toBe('Todas as obras, inclusive concluídas');
 });
+
+it('conta bancária e recorte da tela saem da mesma função do rótulo',()=>{
+  expect(workScopeLabel({kind:'conta'})).toBe('Todas as contas');
+  expect(workScopeLabel({kind:'conta',name:'Inter'})).toBe('Conta Inter');
+  expect(workScopeLabel({kind:'recorte',name:'Sem lotação'})).toBe('Sem lotação');
+  expect(render(<WorkScopeNote id="n" kind="conta" name="Inter" source="local"/>).textContent).toBe('Escopo: Conta Inter · filtro desta tela; a Obra em foco não muda');
+});
+
+it('nome que já começa com "Obra" não vira "Obra Obra …"',()=>{
+  expect(workScopeLabel({kind:'obra',name:'Obra Alfa'})).toBe('Obra Alfa');
+  expect(workScopeLabel({kind:'obra',name:'obra do centro'})).toBe('obra do centro');
+  expect(workScopeLabel({kind:'obra',name:'Obrador Norte'})).toBe('Obra Obrador Norte');
+  expect(workScopeLabel({kind:'obra',name:'Residencial Alameda'})).toBe('Obra Residencial Alameda');
+});

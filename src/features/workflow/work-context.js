@@ -65,6 +65,10 @@ export function useWorkContextScreen({mode='passthrough',obraId='',allowAll=true
   },[id,key]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
+// Para telas de domínio que não podem importar features/: quem as monta põe este
+// marcador ao lado e o topo diz que a tela é da empresa (Equipes).
+export function CompanyWorkScreen(){useWorkContextScreen({mode:'company'});return null;}
+
 // Liga a obra local de uma tela ao carimbo, nos dois sentidos.
 // - Telas de várias obras passam allValue (por exemplo "all"): carimbo vazio
 //   é "Todas as obras" e escolher "Todas" na tela limpa o carimbo.

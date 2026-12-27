@@ -357,9 +357,10 @@ export function ChartPanel({ title, subtitle, legend=[], action, children, heigh
 // conteúdo de cada tela — só o invólucro visual.
 /** @typedef {import("react").ReactNode} ReactNode */
 /** @param {{title:ReactNode, description?:ReactNode, alert?:{tone?:string,text:ReactNode}, stats?:{label:string,value:ReactNode,detail?:ReactNode,color?:string}[], actions?:ReactNode, headingLevel?:number, statsDisclosure?:boolean}} props */
-export function PageHero({title,description,alert,stats,actions,headingLevel=1,statsDisclosure=false}){
+// scope: nota de escopo (WorkScopeNote) entre o título e os indicadores, que apontam para ela.
+export function PageHero({title,description,alert,stats,actions,headingLevel=1,statsDisclosure=false,scope=undefined}){
   const Heading=headingLevel===3?"h3":headingLevel===2?"h2":"h1";
-  const statistics=!!stats?.length&&<div className="page-hero__stats">
+  const statistics=!!stats?.length&&<div className="page-hero__stats" aria-describedby={scope?.props.id}>
     {stats.map(s=><div key={s.label} className="page-hero__stat">
       <p className="page-hero__stat-label">{s.label}</p>
       <p className="page-hero__stat-value" data-tone={semanticToneFromLegacyColor(s.color)}>{s.value}</p>
@@ -376,6 +377,7 @@ export function PageHero({title,description,alert,stats,actions,headingLevel=1,s
       </div>
       {actions&&<div className="page-hero-actions">{actions}</div>}
     </div>
+    {scope}
     {statistics&&(statsDisclosure?<TaskDisclosure summary="Indicadores da área">{statistics}</TaskDisclosure>:statistics)}
   </section>;
 }

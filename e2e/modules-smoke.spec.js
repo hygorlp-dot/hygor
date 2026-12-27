@@ -439,7 +439,9 @@ test("todos os módulos autorizados abrem sem erro de runtime", async ({ page })
         await tabsTerceiros.getByRole("button",{name:/^Pagamentos/}).click();
         await expect(page.getByRole("button",{name:"Semana anterior"})).toBeVisible();
         await expect(page.getByRole("button",{name:"Próxima semana"})).toBeVisible();
-        await expect(page.locator(".terceiros-payment-filter").getByLabel("Obra",{exact:true})).toBeVisible();
+        // A obra dos pagamentos vem da Obra em foco, no topo; a nota repete o escopo.
+        await expect(page.getByTestId("work-context-stamp").locator("select")).toBeVisible();
+        await expect(page.locator("#terc-escopo")).toContainText("segue a Obra em foco");
         await tabsTerceiros.getByRole("button",{name:/^Medições/}).click();
         await page.getByRole('combobox',{name:'Contrato',exact:true}).selectOption("third-party-2");
         await expect(page.getByText("Medição 1 · 20/07/2026")).toBeVisible();
