@@ -2845,7 +2845,7 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 1. Confira os indicadores e o período.
 2. Abra o grupo ou registro que explica o resultado.
 3. Acompanhe a próxima ação na área responsável.
-4. Confira o resumo de vendas e a meta mensal. Em Distribuição das oportunidades, as barras mostram a proporção de oportunidades ativas por etapa. Abra Como são contados os indicadores comerciais. Vendas no mês usa registros de venda e data de fechamento; Conversão geral divide todas as vendas por todos os leads carregados. Valor provável de venda pondera o orçamento estimado pela probabilidade. Esses valores não são recebimento nem receita reconhecida no DRE. Contratos antigos sem assinatura registrada consulta apenas os contratos anteriores; consulte os contratos atuais na central.
+4. Confira o resumo de vendas e a meta mensal. Em Distribuição das oportunidades, as barras mostram a proporção de oportunidades ativas por etapa. Abra Como são contados os indicadores comerciais. Vendas no mês usa registros de venda e data de fechamento; Conversão geral divide os leads que viraram venda por todos os leads. Valor provável de venda pondera o orçamento estimado pela probabilidade. Esses valores não são recebimento nem receita reconhecida no DRE. Contratos antigos sem assinatura registrada consulta apenas os contratos anteriores; consulte os contratos atuais na central.
 5. O título e os indicadores dizem o período: Vendas no mês e a meta usam o mês atual; Funil ativo e Valor provável de venda mostram a situação de hoje; Conversão geral usa todo o histórico. O ícone de informação em Vendas no mês e em Conversão geral explica os termos.
 6. Em Distribuição das oportunidades, cada fase (Captura, Qualificação, Reunião, Proposta, Contrato e Cliente) lista as etapas do Pipeline que têm oportunidade, com a quantidade. O painel conta só oportunidades ativas: Transferido para engenharia, Perdido e Arquivado ficam de fora. Abrir Pipeline mostra as mesmas fases no Quadro. Clique numa fase para abrir o Pipeline filtrado por ela.
 
@@ -2872,7 +2872,7 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 1. Consulte a visão de trabalho e as pendências.
 2. Abra o cliente, oportunidade ou atividade desejada.
 3. Atualize a próxima ação e confira o registro.
-4. Confira o resumo de vendas e a meta mensal. Em Distribuição das oportunidades, as barras mostram a proporção de oportunidades ativas por etapa. Abra Como são contados os indicadores comerciais. Vendas no mês usa registros de venda e data de fechamento; Conversão geral divide todas as vendas por todos os leads carregados. Valor provável de venda pondera o orçamento estimado pela probabilidade. Esses valores não são recebimento nem receita reconhecida no DRE. Contratos antigos sem assinatura registrada consulta apenas os contratos anteriores; consulte os contratos atuais na central.
+4. Confira o resumo de vendas e a meta mensal. Em Distribuição das oportunidades, as barras mostram a proporção de oportunidades ativas por etapa. Abra Como são contados os indicadores comerciais. Vendas no mês usa registros de venda e data de fechamento; Conversão geral divide os leads que viraram venda por todos os leads. Valor provável de venda pondera o orçamento estimado pela probabilidade. Esses valores não são recebimento nem receita reconhecida no DRE. Contratos antigos sem assinatura registrada consulta apenas os contratos anteriores; consulte os contratos atuais na central.
 5. O título e os indicadores dizem o período: Vendas no mês e a meta usam o mês atual; Funil ativo e Valor provável de venda mostram a situação de hoje; Conversão geral usa todo o histórico. O ícone de informação em Vendas no mês e em Conversão geral explica os termos.
 6. Em Distribuição das oportunidades, cada fase (Captura, Qualificação, Reunião, Proposta, Contrato e Cliente) lista as etapas do Pipeline que têm oportunidade, com a quantidade. O painel conta só oportunidades ativas: Transferido para engenharia, Perdido e Arquivado ficam de fora. Abrir Pipeline mostra as mesmas fases no Quadro. Clique numa fase para abrir o Pipeline filtrado por ela.
 
@@ -3008,7 +3008,7 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 1. Escolha a consulta e o período.
 2. Compare resultados, metas e pendências.
 3. Abra os registros de origem para orientar as próximas ações.
-4. Em Relatórios comerciais, escolha o Período: Todo o histórico, um dos últimos 12 meses ou o ano. Leads contam pela data de cadastro e vendas pela data de fechamento; o período aparece no título de cada tabela. Leads sem data de cadastro só entram em Todo o histórico, e a tela avisa quantos são. A conversão de um mês pode passar de 100% quando o vendedor fecha vendas de leads cadastrados em meses anteriores; a tela avisa quando isso acontece.
+4. Em Relatórios comerciais, escolha o Período: Todo o histórico, um dos últimos 12 meses ou o ano. Leads contam pela data de cadastro e vendas pela data de fechamento; o período aparece no título de cada tabela. Leads sem data de cadastro só entram em Todo o histórico, e a tela avisa quantos são. Conversão: dos leads cadastrados no período, quantos já viraram venda, em qualquer data; a coluna mostra a base, como 1 de 2, e não passa de 100%.
 5. As tabelas mostram Por vendedor, Por origem e Funil por fase (as mesmas fases do painel e do Pipeline). Fases sem lead não aparecem. Exportar Excel baixa a tabela por vendedor do período escolhido.
 
 ### Como conferir se deu certo
@@ -3393,7 +3393,7 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 1. Escolha o relatório e o período.
 2. Ajuste os filtros de responsável, etapa ou origem disponíveis.
 3. Confira os detalhes e use a saída de relatório quando disponível.
-4. Em Relatórios comerciais, escolha o Período: Todo o histórico, um dos últimos 12 meses ou o ano. Leads contam pela data de cadastro e vendas pela data de fechamento; o período aparece no título de cada tabela. Leads sem data de cadastro só entram em Todo o histórico, e a tela avisa quantos são. A conversão de um mês pode passar de 100% quando o vendedor fecha vendas de leads cadastrados em meses anteriores; a tela avisa quando isso acontece.
+4. Em Relatórios comerciais, escolha o Período: Todo o histórico, um dos últimos 12 meses ou o ano. Leads contam pela data de cadastro e vendas pela data de fechamento; o período aparece no título de cada tabela. Leads sem data de cadastro só entram em Todo o histórico, e a tela avisa quantos são. Conversão: dos leads cadastrados no período, quantos já viraram venda, em qualquer data; a coluna mostra a base, como 1 de 2, e não passa de 100%.
 5. As tabelas mostram Por vendedor, Por origem e Funil por fase (as mesmas fases do painel e do Pipeline). Fases sem lead não aparecem. Exportar Excel baixa a tabela por vendedor do período escolhido.
 
 ### Como conferir se deu certo

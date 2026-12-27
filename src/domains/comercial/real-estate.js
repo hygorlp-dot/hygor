@@ -1,5 +1,5 @@
 import { toLocalISODate } from "../ponto/attendance-engine.js";
-import { percentualComercial } from "./commercial-overview.js";
+import { percentualComercial, relatorioComercial } from "./commercial-overview.js";
 const REAL_ESTATE_SCHEMA_VERSION=1;
 
 export const DEVELOPMENT_STATUSES=Object.freeze([
@@ -156,7 +156,7 @@ export const selectRealEstateDashboard=(commercial,filters={})=>{
     availableUnits:available.length,reservedUnits:units.filter(item=>item.status==="reservada").length,soldUnits:sold.length,
     activeLeads:list(data.leads).filter(item=>!["perdido","arquivado"].includes(item.etapa)&&item.status!=="arquivado").length,
     openProposals:proposals.length,salesCount:sales.length,averageTicket:sales.length?vgvSold/sales.length:0,
-    conversionRate:list(data.leads).length?sales.length/list(data.leads).length*100:0,
+    conversionRate:relatorioComercial({leads:list(data.leads),vendas:sales}).conversao.pct,
     commissionExpected:sum(sales,"comissaoPrevista"),commissionPaid:sum(sales,"comissaoPaga"),
   }};
 };

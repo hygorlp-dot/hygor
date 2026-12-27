@@ -95,6 +95,11 @@ export function dataNoPeriodo(data, periodo) {
  */
 export function relatorioComercial({ leads = [], todosLeads = leads, vendas = [], usuarios = [], periodo = "tudo" }) {
   const leadsPeriodo = leads.filter(lead => dataNoPeriodo(lead.createdAt, periodo));
+  // Conversão da safra: dos leads da base (os cadastrados no período), quantos já têm venda
+  // vinculada (leadId), fechada em qualquer data. Venda sem lead não entra; nunca passa de
+  // 100%, ao contrário de vendas do período ÷ leads do período.
+  const vendidos = new Set(vendas.map(venda => venda.leadId).filter(Boolean));
+  const safra = base => { const convertidos = base.filter(lead => vendidos.has(lead.id)).length; return { base: base.length, convertidos, pct: base.length ? convertidos / base.length * 100 : 0 }; };
   const vendasPeriodo = vendas.filter(venda => dataNoPeriodo(venda.fechadaEm, periodo));
   // A origem da venda vem do lead vinculado, mesmo que ele tenha sido retirado
   // da operação (excluído): só a contagem de leads usa a lista visível.
@@ -102,7 +107,8 @@ export function relatorioComercial({ leads = [], todosLeads = leads, vendas = []
   const vendedores = usuarios.map(usuario => {
     const ls = leadsPeriodo.filter(lead => lead.responsavelId === usuario.id);
     const vs = vendasPeriodo.filter(venda => venda.responsavelId === usuario.id);
-    return { id: usuario.id, nome: usuario.nome, leads: ls.length, vendas: vs.length, receita: vs.reduce((s, v) => s + (Number(v.valor) || 0), 0), conversao: ls.length ? vs.length / ls.length * 100 : 0 };
+    const { convertidos, pct } = safra(ls);
+    return { id: usuario.id, nome: usuario.nome, leads: ls.length, vendas: vs.length, receita: vs.reduce((s, v) => s + (Number(v.valor) || 0), 0), convertidos, conversao: pct };
   }).filter(linha => linha.leads || linha.vendas);
   const porOrigem = {};
   const origem = chave => (porOrigem[chave] ??= { origem: chave, leads: 0, vendas: 0, receita: 0 });
@@ -110,7 +116,7 @@ export function relatorioComercial({ leads = [], todosLeads = leads, vendas = []
   vendasPeriodo.forEach(venda => { const linha = origem(origemDoLead(leadPorId.get(venda.leadId))); linha.vendas++; linha.receita += Number(venda.valor) || 0; });
   const fases = gruposDoPipeline(leadsPeriodo, { incluirEncerradas: true }).map(({ id, label, qtd, valor }) => ({ id, label, qtd, valor }));
   return {
-    periodo, rotulo: rotuloPeriodo(periodo), vendedores, origens: Object.values(porOrigem), fases,
+    periodo, rotulo: rotuloPeriodo(periodo), vendedores, origens: Object.values(porOrigem), fases, conversao: safra(leadsPeriodo),
     leadsSemData: periodo === "tudo" ? 0 : leads.filter(lead => !lead.createdAt).length,
   };
 }
@@ -159,7 +165,7 @@ export const DEFINICOES = Object.freeze({
   vgv: "VGV (valor geral de vendas): soma do preço de tabela das unidades. Disponível conta as livres; vendido, as vendidas; reservado, as reservadas.",
   receita: "Receita: soma dos valores das vendas fechadas no período. Não é o valor recebido nem a receita reconhecida no DRE.",
   ticket: "Ticket médio: valor das vendas dividido pela quantidade de vendas do período.",
-  conversao: "Conversão: quantidade de vendas dividida pela quantidade de leads do mesmo período, em percentual.",
+  conversao: "Conversão: dos leads cadastrados no período, a parte que já virou venda, em qualquer data. Não passa de 100%.",
 });
 
 // ---------------------------------------------------------------- gráficos

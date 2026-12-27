@@ -52,6 +52,11 @@ describe("domínio imobiliário comercial",()=>{
     expect(dashboard.metrics.activeLeads).toBe(1);
   });
 
+  it("conversão do painel de imóveis segue a safra: duas vendas para um lead só não passam de 100%",()=>{
+    const vendas=[{id:"s1",leadId:"lead-1",valor:1},{id:"s2",leadId:"lead-1",valor:1},{id:"s3",valor:1}];
+    expect(selectRealEstateDashboard({...base(),vendasImobiliarias:vendas}).metrics).toMatchObject({salesCount:3,conversionRate:100});
+  });
+
   it("organiza fotos e documentos no dossiê sem sobrescrever os arquivos existentes",()=>{
     const first=attachRealEstateDocument(base(),{collection:"unidadesImobiliarias",recordId:"unit-1",document:{id:"doc-1",nome:"Contrato.pdf",categoria:"contrato"}});
     const second=attachRealEstateDocument(first,{collection:"unidadesImobiliarias",recordId:"unit-1",document:{id:"img-1",nome:"Fachada.webp",categoria:"foto"}});
