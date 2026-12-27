@@ -158,3 +158,13 @@ it('Financeiro completo por obra: a faixa de totais aponta para a nota de escopo
   expect(container.querySelector('#fin-obra-escopo')).not.toBeNull();
   act(()=>setWorkContextObra(''));
 });
+it('a área inicial se chama "A pagar e receber" e continua abrindo a fila de vencimentos (id "hoje")',async()=>{
+  const data={obras:[],employees:[],funcionarios:[],notasFiscais:[],pedidos:[],medicoes:[],payments:[],outrasDesp:[],despesasEmpresa:[],fechamentosFinanceiros:[],config:{}};
+  await act(async()=>root.render(<Financeiro data={data} update={vi.fn()} showToast={vi.fn()} currentUser={{id:'a',nome:'Admin',role:'admin'}} onOpenWork={vi.fn()} dispatchCommand={vi.fn()}/>));
+  const aba=container.querySelector('nav[aria-label="Áreas do financeiro"] [aria-current="page"]');
+  expect(aba.textContent).toBe('A pagar e receber');
+  const seletor=[...container.querySelectorAll('select')].find(s=>s.labels?.[0]?.textContent==='Áreas do financeiro');
+  expect(seletor.value).toBe('hoje');
+  expect(seletor.selectedOptions[0].textContent).toBe('A pagar e receber');
+  expect(container.querySelector('.finance-today')).not.toBeNull();
+});

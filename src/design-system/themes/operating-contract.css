@@ -90,8 +90,6 @@
   [data-theme] .arcd-main .workspace-navigation__desktop { padding:var(--arcd-workspace-nav-padding); }
   [data-theme] .arcd-main thead th {
     font-weight:var(--arcd-table-header-weight) !important;
-    text-transform:none;
-    letter-spacing:normal;
   }
   [data-theme] .arcd-main :is(td,th,.purchase-money) { font-variant-numeric:tabular-nums; }
   [data-theme] .workspace-navigation__tab[aria-current=page] .workspace-navigation__count { color:var(--arcd-action-primary); }

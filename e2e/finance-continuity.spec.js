@@ -156,7 +156,7 @@ test('carteira unificada leva Betufrio, locação revisada e folha provisória a
   state.employees=[{id:'employee',name:'Operário de teste',obraId:'a',dailyRate:100,active:true}];
   state.attendance={employee:{'2026-12-01':{status:'P',obraId:'a'}}};
  }});
- await selectFinanceArea(page,'Hoje');
+ await selectFinanceArea(page,'A pagar e receber');
  const label='Planejamento de pagamentos e recebimentos';
  async function choose(view){
   const mobile=page.getByRole('combobox',{name:label,exact:true});

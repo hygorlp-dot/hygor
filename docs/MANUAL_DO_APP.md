@@ -75,7 +75,7 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [DRE empresa](#guia-dre_emp)
 - [DRE obras](#guia-dre)
 - [Gestão financeira](#guia-fin)
-- [Financeiro · Hoje](#guia-fin_hoje)
+- [Financeiro · A pagar e receber](#guia-fin_hoje)
 - [Financeiro · Documentos](#guia-fin_documentos)
 - [Financeiro · Conferência fiscal](#guia-fin_fiscal)
 - [Financeiro · Pagamentos](#guia-fin_pagamentos)
@@ -1768,7 +1768,7 @@ Escolha a obra no topo e confira Escopo e o período.
 
 ### Como fazer
 
-1. Use Hoje, Caixa por conta, Documentos ou Pagamentos para a rotina. No computador, abra Mais áreas para análises, notas fiscais e fechamento; no celular, escolha pelo seletor Áreas do financeiro.
+1. Use A pagar e receber, Caixa por conta, Documentos ou Pagamentos para a rotina. No computador, abra Mais áreas para análises, notas fiscais e fechamento; no celular, escolha pelo seletor Áreas do financeiro.
 2. Abra uma pendência e confira o documento ou lançamento de origem.
 3. Realize a ação autorizada e confira a confirmação e a situação atual.
 
@@ -1782,7 +1782,7 @@ Nota, obrigação, pagamento e conciliação são etapas distintas. Consulte a o
 
 <a id="guia-fin_hoje"></a>
 
-## Financeiro · Hoje
+## Financeiro · A pagar e receber
 
 Conferir os compromissos e seus saldos por vencimento.
 
@@ -3698,7 +3698,7 @@ Conferir o compromisso e a ação permitida.
 
 ### Antes de começar
 
-Confira obra, movimentação e prazo em Hoje.
+Confira obra, movimentação e prazo na fila.
 
 ### Como fazer
 
@@ -4129,7 +4129,7 @@ Confira o usuário, a empresa e a lista. As escolhas são guardadas somente nest
 
 ### Como fazer
 
-1. Nas tabelas de Hoje, use Colunas. No Kanban, os cartões permanecem completos.
+1. Nas filas, use Colunas. No Kanban, os cartões permanecem completos.
 2. Em Custos por etapa, use Colunas dos custos por etapa. As consultas de contratos de terceiros, materiais e garantias têm seu próprio botão Colunas.
 3. Marque os campos que quer mostrar e desmarque os opcionais. Campos obrigatórios permanecem marcados. A escolha vale para a mesma lista nas obras disponíveis.
 4. Use Concluir para voltar. Busca, filtros, página e seleção permanecem. Para voltar à apresentação inicial, use Restaurar colunas padrão.
@@ -5088,7 +5088,7 @@ Use Selecionar arquivo, Selecionar imagens e documentos ou Selecionar comprovant
 
 ### Usar a barra de comandos
 
-A barra reúne Escopo (obra do topo), busca, Visualização, Filtros e as ações da tela, como Exportar para Excel, que acompanha o recorte da consulta. Em Compras, Visualização fica dentro de Filtros e Exportar fica junto da contagem de registros; os indicadores abaixo dela filtram prioridades; Vence em até 3 dias inclui hoje. Em Financeiro, a barra muda conforme a área: Hoje, Pagamentos, Caixa por conta ou Documentos. Clique no nome de um registro para abrir a ficha; use a próxima ação para operar.
+A barra reúne Escopo (obra do topo), busca, Visualização, Filtros e as ações da tela, como Exportar para Excel, que acompanha o recorte da consulta. Em Compras, Visualização fica dentro de Filtros e Exportar fica junto da contagem de registros; os indicadores abaixo dela filtram prioridades; Vence em até 3 dias inclui hoje. Em Financeiro, a barra muda conforme a área: A pagar e receber, Pagamentos, Caixa por conta ou Documentos. Clique no nome de um registro para abrir a ficha; use a próxima ação para operar.
 
 ### Reconhecer o padrão das telas
 

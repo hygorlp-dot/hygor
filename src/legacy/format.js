@@ -47,7 +47,7 @@ export const monthName = m => ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", 
 
 export const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 
-export const fullMonth = m => ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"][m] || "";
+export const fullMonth = m => MONTHS[m] || "";
 
 // Mes/ano curto a partir de uma data ISO: "ago/26". Usado na regua do Gantt.
 export const fmtMesAno = iso => {

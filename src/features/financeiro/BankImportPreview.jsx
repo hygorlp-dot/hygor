@@ -1,10 +1,9 @@
 import { contar } from "../../design-system/copy.js";
 import {useMemo} from 'react';
 import {previewBankImport,statementTotals,validBankDate} from '../../domains/conciliacao/import-preview.js';
-import {fmtDateFull} from '../../legacy/format.js';
+import {fmtDateFull,fmt as money} from '../../legacy/format.js';
 import FinancialPreview from './FinancialPreview.jsx';
 import {Alert,AlertDescription} from '../../components/ui/alert.jsx';
-const money=value=>Number(value||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const bankDate=value=>validBankDate(value)
   ? <time className="inline-block whitespace-nowrap" dateTime={value}>{fmtDateFull(value)}</time>
   : 'Data inválida';

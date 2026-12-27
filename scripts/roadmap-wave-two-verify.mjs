@@ -45,8 +45,8 @@ try{for(const width of [1440,768,390,320]){
  assert.equal(await conference.getByLabel('Nota fiscal para conferência').inputValue(),'review-invoice');await capture('purchase-return');
  await page.getByRole('dialog').getByRole('button',{name:'Fechar',exact:true}).click();
  await open('Gestão financeira');
- // Returning to Financeiro keeps its prior area. Explicitly choose Hoje.
- if(width<768)await page.getByRole('combobox',{name:'Áreas do financeiro'}).selectOption('hoje');else await page.getByRole('navigation',{name:'Áreas do financeiro'}).getByRole('button',{name:'Hoje',exact:true}).click();
+ // Returning to Financeiro keeps its prior area. Explicitly choose A pagar e receber.
+ if(width<768)await page.getByRole('combobox',{name:'Áreas do financeiro'}).selectOption('hoje');else await page.getByRole('navigation',{name:'Áreas do financeiro'}).getByRole('button',{name:'A pagar e receber',exact:true}).click();
  const today=page.locator('.finance-today');
  if(width<768)await today.getByRole('combobox',{name:'Fila de vencimentos'}).selectOption('payToday');else await today.getByRole('button',{name:/^Pagar hoje/}).click();
  await today.getByRole('button',{name:'Conferir documento',exact:true}).waitFor();await capture('today-next-action');

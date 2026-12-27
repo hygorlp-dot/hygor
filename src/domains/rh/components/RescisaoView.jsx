@@ -387,7 +387,7 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
         <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
           <Inp label="Data de admissão *" inputRef={campo("admissao")} type="date" value={form.admissao}    onChange={F("admissao")}/>
           <Inp label="Data de rescisão *" inputRef={campo("demissao")} type="date" value={form.demissao}    onChange={F("demissao")} error={erroRescisao}/>
-          <Inp label="Valor mensal (R$) *" inputRef={campo("valorMensal")} type="number" value={form.valorMensal} onChange={F("valorMensal")}
+          <Inp label="Valor mensal *" prefix="R$" inputRef={campo("valorMensal")} type="number" value={form.valorMensal} onChange={F("valorMensal")}
             description={base ? `${base.origem}: ${fmt(base.valor)}.${base.valor === Number(form.valorMensal) ? "" : " Valor alterado à mão."}` : "Salário mensal ou diária × 26."}/>
           <Inp label={usaSaldo ? "Dias trabalhados no mês *" : "Dias trabalhados no mês"} inputRef={campo("diasNoMes")} type="number" min={0} max={31} error={erroDias} value={form.diasNoMes} onChange={F("diasNoMes")} placeholder="Ex.: 12"
             description="Usado no saldo de salário. Se não houver, informe 0."/>
@@ -405,11 +405,12 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
         {form.tipo === "acordo_interno" && (
           <div style={{...CAIXA,background:"var(--arcd-surface-muted)"}}>
             <Inp
-              label="Valor fixo mensal do acordo (R$) *"
+              label="Valor fixo mensal do acordo *"
+              prefix="R$"
               type="number"
               value={form.valorFixoAcordo}
               onChange={F("valorFixoAcordo")}
-              placeholder={form.valorMensal ? `Sugerido: R$ ${Number(form.valorMensal).toLocaleString("pt-BR")}` : "Ex.: 3.000,00"}
+              placeholder={form.valorMensal ? `Sugerido: ${Number(form.valorMensal).toLocaleString("pt-BR")}` : "Ex.: 3.000,00"}
             />
             {calc && calc.isAcordoInterno && (
               <div>
@@ -464,9 +465,9 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
       <div style={CAIXA}>
         <h2 style={TITULO}>Descontos</h2>
         <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
-          <Inp label="Adiantamentos (R$)" type="number" value={form.descAdiantamento} onChange={F("descAdiantamento")}
+          <Inp label="Adiantamentos" prefix="R$" type="number" value={form.descAdiantamento} onChange={F("descAdiantamento")}
             description={adiant?.original > 0 ? `Saldo de ${fmt(adiant.saldo)}: ${fmt(adiant.original)} menos ${fmt(adiant.descontado)} de parcelas em folhas fechadas. Confira na Folha.` : undefined}/>
-          <Inp label="Outros descontos (R$)" type="number" value={form.descOutros} onChange={F("descOutros")}/>
+          <Inp label="Outros descontos" prefix="R$" type="number" value={form.descOutros} onChange={F("descOutros")}/>
         </div>
         {Number(form.descOutros||0)>0 && <Inp label="Descrição dos outros descontos" value={form.obsDesc} onChange={F("obsDesc")} placeholder="Ex.: materiais, equipamentos..."/>}
       </div>
