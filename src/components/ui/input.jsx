@@ -1,5 +1,5 @@
 import * as React from "react";
-import '../../design-system/primitives/control-contract.css';
+import '../../design-system/primitives/styles.css';
 
 import { cn } from "../../lib/utils";
 
