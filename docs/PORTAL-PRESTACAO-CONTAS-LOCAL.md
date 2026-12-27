@@ -16,9 +16,11 @@ Foi corrigida a composição da base da administração: notas fiscais deixam de
 
 Equipamentos / locação e Engenharia de campo têm incidência independente. Desmarcar remove apenas sua participação na base da taxa, preservando o custo total da obra e o DRE realizado. A configuração exige categoria explícita para excluir engenharia; não classifica profissionais ou despesas por semelhança de nomes. A categoria é escolhida entre os cadastros existentes. Contratos anteriores sem essas opções conservam a incidência anterior até alteração explícita. A regra vale também no contrato misto quando a inclusão for expressa.
 
-## PDF, e-mail e WhatsApp
+## PDF e compartilhamento
 
-Em Administração e equipe, o arquivo acompanha o Mês da consulta. Em Financeiro, usa o mês atual. Baixar prestação de contas retorna um PDF real. Compartilhar PDF usa compartilhamento de arquivo do aparelho; sem suporte, baixa o arquivo para anexação manual. Preparar e-mail com PDF gera `.eml` com o PDF incorporado, destinatário igual ao usuário conectado, remetente previsto financeiro@marcelleng.com.br e marcador de rascunho. Não envia e-mail nem garante a autenticação do remetente.
+Em Administração e equipe, o arquivo acompanha o Mês da consulta. Em Financeiro, usa o mês atual. Baixar prestação de contas retorna um PDF real. Compartilhar PDF usa compartilhamento de arquivo do aparelho; sem suporte, baixa o arquivo para anexação manual.
+
+Por decisão do responsável em 27/12/2026, o botão Preparar e-mail com PDF saiu do portal: o rascunho tinha o Financeiro como remetente e o próprio cliente como destinatário. O endpoint continua respondendo `format=email` (`.eml` com o PDF incorporado, destinatário igual ao usuário conectado, remetente previsto financeiro@marcelleng.com.br e marcador de rascunho) para a rotina interna que o usa; ele não envia e-mail nem garante a autenticação do remetente.
 
 O endpoint revalida sessão, vínculo com a obra, publicação atual dos custos, custos disponíveis e permissão de download. Seções e anexos respeitam as permissões de cada área. CPF, PIX, dados médicos e custos de outra obra não entram no relatório.
 

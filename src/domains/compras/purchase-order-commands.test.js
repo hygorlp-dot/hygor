@@ -164,6 +164,19 @@ describe("comando de criação/edição de cotação (QUOTATION_SAVED)",()=>{
     expect(result.data.solicitacoesCompra[0]).toMatchObject({status:"em_analise",cotacaoIds:["c-2"]});
   });
 
+  // L14 (27/12/2026): cotação com data depois de hoje é recusada pelo comando.
+  it("recusa cotação com data depois de hoje, pela data de negócio da Bahia, e não trava a data já gravada",()=>{
+    const agora="2026-08-25T02:00:00.000Z"; // 23h do dia 24 na Bahia
+    const salvar=(data,quote,versao=0)=>applyPurchaseOrderCommand(data,command(PURCHASE_ORDER_COMMAND.QUOTATION_SAVED,{quote},versao),agora);
+    const vazio=()=>({...base(),cotacoes:[]});
+    expect(salvar(vazio(),{...rawQuote(),data:"2026-08-25"})).toEqual({ok:false,reason:"Cotação não aceita data depois de hoje."});
+    expect(salvar(vazio(),{...rawQuote(),data:"2026-08-24"}).ok).toBe(true);
+    // Cotação antiga, gravada com data futura antes da regra: editar outro campo continua possível.
+    const antiga={...vazio(),cotacoes:[{...rawQuote(),status:"aberta",version:1,data:"2026-09-30"}]};
+    expect(salvar(antiga,{...rawQuote(),data:"2026-09-30",qtd:6},1).ok).toBe(true);
+    expect(salvar(antiga,{...rawQuote(),data:"2026-10-01"},1).ok).toBe(false);
+  });
+
   it("rejeita cotação com menos de 2 propostas válidas",()=>{
     const quote={...rawQuote(),propostas:[{id:"pr-1",fornecedorId:"f-1",precoUnit:10}]};
     const result=applyPurchaseOrderCommand(base(),command(

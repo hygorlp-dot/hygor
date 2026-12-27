@@ -64,11 +64,18 @@ it('painel da TV só oferece rotação quando há o que girar, e as setas trocam
 });
 
 it('painel da TV fala em equipe da obra, marca a pausada e não repete o diário pendente no rodapé',async()=>{
-  await act(async()=>root.render(<PainelTV data={{obras:[obraTV('1',{status:'paused',engineer:'Rui'})],employees:[{id:'e',active:true,obra:'1'}],planos:[],rdos:[],conferencias:[],qualidadeRegistros:[],solicitacoesCompra:[]}} ultimaSync={null} onAtualizar={()=>{}} allowedTabs={[]}/>));
-  const cartao=container.querySelector('.desktop-tv-work');
-  expect(cartao.textContent).toContain('Pausada · 1 pessoa na equipe');
-  expect(cartao.textContent).not.toContain('Diário de hoje pendente');
-  expect(cartao.querySelector('footer').textContent).not.toContain('Sem pendências');
+  // A pausada tem atividade atrasada (alerta próprio); a ativa só deve o diário de hoje.
+  await act(async()=>root.render(<PainelTV data={{obras:[obraTV('1',{status:'paused',engineer:'Rui'}),obraTV('2')],employees:[{id:'e',active:true,obra:'1'},{id:'f',active:true,obra:'2'}],planos:[{obraId:'1',tarefas:[{id:'t',nome:'Reboco',inicio:'2020-01-01',fim:'2020-01-31',progresso:10}]}],rdos:[],conferencias:[],qualidadeRegistros:[],solicitacoesCompra:[]}} ultimaSync={null} onAtualizar={()=>{}} allowedTabs={[]}/>));
+  const cartoes=Object.fromEntries([...container.querySelectorAll('.desktop-tv-work')].map(el=>[el.querySelector('h2').textContent,el]));
+  const pausada=cartoes['Obra 1'],ativa=cartoes['Obra 2'];
+  expect(pausada.textContent).toContain('Pausada · 1 pessoa na equipe');
+  // L12: obra pausada não tem diário esperado, mesmo com gente lotada.
+  expect(pausada.textContent).toContain('Diário de obraNão esperado (pausada)');
+  expect(ativa.textContent).toContain('Diário de obraPendente');
+  for(const cartao of [pausada,ativa]){
+    expect(cartao.textContent).not.toContain('Diário de hoje pendente');
+    expect(cartao.querySelector('footer').textContent).not.toContain('Sem pendências');
+  }
 });
 
 it('painel da TV avisa quando o navegador recusa a tela cheia',async()=>{
