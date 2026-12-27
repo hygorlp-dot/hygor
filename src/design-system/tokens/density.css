@@ -52,7 +52,6 @@
     --arcd-button-padding: 0 var(--arcd-space-2);
     --arcd-button-padding-sm: 0 var(--arcd-space-2);
     --arcd-dialog-padding: var(--arcd-space-3);
-    --arcd-page-hero-stat-size: var(--arcd-type-kpi);
   }
 
   @media (min-width: 768px) {

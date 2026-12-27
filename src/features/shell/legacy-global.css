@@ -4,18 +4,15 @@
 .chat-mention-pulse{animation:chatMentionPulse 1.4s ease-in-out infinite}
 .chat-msg-flash{outline:3px solid transparent;animation:chatMessageFlash 1.2s ease-in-out 2}
 :root{
-  --bg:var(--arcd-surface-page);--surface:var(--arcd-surface-card);--card:var(--arcd-surface-card);
-  --gold:var(--arcd-gold-400);--text:var(--arcd-text-primary);--muted:var(--arcd-text-secondary);
-  --green:var(--arcd-success-text);--red:var(--arcd-danger-text);--blue:var(--arcd-info-text);
-  --grafite:var(--arcd-text-primary);--areia:var(--arcd-surface-subtle);--cinza:var(--arcd-neutral-border);
+  --gold:var(--arcd-gold-400);
+  --green:var(--arcd-success-text);--red:var(--arcd-danger-text);
+  --grafite:var(--arcd-text-primary);
   --type-display:var(--arcd-font-sans);
   --type-body:var(--arcd-font-sans);
-  --type-data:var(--arcd-font-mono);
-  --fs-caption:var(--arcd-type-caption);--fs-label:var(--arcd-type-label);--fs-body:var(--arcd-type-body);--fs-title:var(--arcd-type-section-title);
   --fs-page-title:var(--arcd-type-page-title);
   --fs-section-title:var(--arcd-type-section-title);
   --fs-card-title:var(--arcd-type-card-title);
-  --radius-control:var(--arcd-radius-control);--radius-card:var(--arcd-box-radius);
+  --radius-control:var(--arcd-radius-control);
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body,#root{width:100%;min-width:0;max-width:100%;min-height:100%}
@@ -33,12 +30,6 @@ body{min-width:320px}
 
 /* Palavra longa (e-mail, nome de obra, descrição SINAPI) não rasga o card */
 .brk{overflow-wrap:anywhere;word-break:break-word}
-
-/* Atalhos da escala tipográfica do DESIGN.md (F19): título de página, indicador e legenda.
-   Os tamanhos fluidos antigos (até 28 px e mínimo de 10 px) saíram da escala. */
-.t-hero{font-size:var(--arcd-type-page-title);line-height:1.08;letter-spacing:-.2px}
-.t-kpi {font-size:var(--arcd-type-kpi);line-height:1;letter-spacing:-.45px}
-.t-lead{font-size:var(--arcd-type-caption)}
 
 /* Tabelas largas (orçamento, DRE) rolam sozinhas em vez de rasgar a página */
 .scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
@@ -105,7 +96,6 @@ button:focus-visible{outline:2px solid var(--arcd-gold-400);outline-offset:2px}
 .arcd-tab{min-height:32px;padding:var(--arcd-space-1) var(--arcd-space-2)!important;border:0!important;border-bottom:2px solid transparent!important;background:transparent!important;border-radius:0!important;color:var(--arcd-text-secondary);font-size:var(--arcd-type-label)!important;font-weight:600!important;white-space:nowrap}
 .arcd-tab[data-active="true"]{color:var(--arcd-text-primary)!important;border-bottom-color:var(--arcd-gold-400)!important;font-weight:600!important}
 .arcd-tab:hover{color:var(--arcd-text-primary);filter:none!important}
-.arcd-pill{min-height:23px;padding:var(--arcd-space-half) var(--arcd-space-2)!important;border-radius:var(--arcd-radius-pill)!important;font-size:var(--arcd-type-caption)!important;font-weight:600!important;letter-spacing:.08px}
 button:not(.arcd-btn)[title="Editar"],button:not(.arcd-btn)[title="Excluir"],button:not(.arcd-btn)[title="Remover"],button:not(.arcd-btn)[title="Editar obra"],button:not(.arcd-btn)[title="Excluir obra"]{
   width:28px!important;height:28px!important;min-width:28px!important;min-height:28px!important;
   padding:0!important;display:inline-grid!important;place-items:center!important;border-radius:var(--radius-control)!important;
@@ -119,20 +109,11 @@ input:focus,select:focus,textarea:focus{
 /* Cards e elevação */
 .lift-card{transition:background .15s ease,border-color .15s ease}
 .lift-card:hover{border-color:color-mix(in srgb, var(--arcd-gold-400) 53%, transparent);background:var(--arcd-surface-muted)}
-/* Elevação padrão para cards em fundo branco */
-.card-base{
-  background:var(--arcd-surface-card);
-  border:var(--arcd-border-width) solid var(--arcd-border-default);
-  box-shadow:none;
-  border-radius:var(--arcd-radius-control);
-}
 /* Linha de acento ouro */
 /* Animações */
 @keyframes fadeIn   {from{opacity:0;transform:translateY(6px)}  to{opacity:1;transform:none}}
 @keyframes spin     {to{transform:rotate(360deg)}}
-@keyframes arcdTvPhotoIn{0%{opacity:0;transform:scale(1.045)}12%{opacity:.82}100%{opacity:.86;transform:scale(1)}}
 .anim   {animation:fadeIn    .2s ease}
-.arcd-tv-photo{animation:arcdTvPhotoIn 7.8s ease-out both;will-change:opacity,transform}
 .arcd-tv:fullscreen{width:100vw;height:100vh;border-radius:0!important}
 .no-scroll{overflow:hidden}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
