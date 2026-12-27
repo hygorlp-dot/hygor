@@ -12,6 +12,7 @@ import {purchaseWorkflow} from '../compras/workflow-advisories.js';
 import {recordCompletedPurchase} from '../compras/completed-purchase.js';
 import {applyClosingCorrection,CLOSING_CORRECTION_COMMAND} from '../financeiro/closing-correction.js';
 import {
+  manterPercentualAnterior,
   normalizeTechnicalMeasurement,
   rebuildTechnicalMeasurementProjection,
   technicalMeasurementAuditEvent,
@@ -691,7 +692,7 @@ export const applyOperationalCommand=(data,command)=>{
     if(!measurement?.id)return fail("Medição técnica sem identificação.");
     if((data?.medicoesObra||[]).some(item=>item.id===measurement.id))return fail("Já existe uma medição técnica com esta identificação.");
     const nextNumber=Math.max(0,...(data?.medicoesObra||[]).filter(item=>item.obraId===measurement.obraId).map(item=>Number(item.numero||0)))+1;
-    const created={...normalizeTechnicalMeasurement({...measurement,numero:nextNumber},{now,nextNumber}),version:1};
+    const created={...normalizeTechnicalMeasurement({...measurement,itens:manterPercentualAnterior(measurement.itens,data?.medicoesObra,measurement.obraId,String(measurement.dataMedicao||measurement.data||"")),numero:nextNumber},{now,nextNumber}),version:1};
     const validation=validateTechnicalMeasurement(created,{requireApprovedItems:true});
     if(!validation.ok)return fail(validation.errors.join(" "));
     const qualityError=validateMeasurementQuality(data,created);
@@ -717,6 +718,8 @@ export const applyOperationalCommand=(data,command)=>{
     if((data?.medicoes||[]).some(item=>item.medicaoTecnicaId===id&&!inactive(item))){
       return fail("Cancele primeiro o faturamento vinculado à medição técnica.");
     }
+    const herdeiro=(data?.medicoesObra||[]).find(item=>item.id!==id&&!["cancelada","cancelado"].includes(item.status)&&(item.itens||[]).some(i=>i.herdadoDe===id));
+    if(herdeiro)return fail(`O boletim nº ${herdeiro.numero||"seguinte"} manteve percentuais deste. Cancele-o primeiro.`);
     const cancelled={...current,status:"cancelada",motivoCancelamento:reason,canceladaEm:now,canceladaPorId:command.actorId||"",canceladaPor:command.actorName||"",updatedAt:now,version:versionOf(current)+1};
     let next={...data,medicoesObra:(data.medicoesObra||[]).map(item=>item.id===id?cancelled:item)};
     next=rebuildTechnicalMeasurementProjection(next,current.obraId,now);

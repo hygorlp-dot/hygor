@@ -13,7 +13,7 @@ import { useBreakpoint } from "../../hooks/useBreakpoint";
 import { DesktopTVWork } from "../../domains/dashboard/components/DesktopTVWork.jsx";
 import { openConferenceFindings } from "../../domains/qualidade/conference-workflow.js";
 import { desvioTarefaAuto } from "../../domains/planejamento/legacy-engine.js";
-import { dashboardActiveWorks, emOperacao, membroDaEquipe, SITUACOES } from "../../domains/dashboard/gestao-a-vista.js";
+import { avancoDaObra, dashboardActiveWorks, emOperacao, membroDaEquipe, SITUACOES } from "../../domains/dashboard/gestao-a-vista.js";
 import { usePendenciasPainel, usePlacarObras } from "../dashboard/painel-dados.js";
 import { resolveHistoricalEmployeeObraId } from "../../domains/ponto/permissions.js";
 
@@ -45,10 +45,10 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
   const placar=usePlacarObras({data,currentUser,tabs:allowedTabs,hoje:dia,ultimaSync});
   const situacaoPorObra=useMemo(()=>new Map((placar.resumo?.linhas||[]).map(l=>[String(l.id),l])),[placar.resumo]);
   const linhas=useMemo(()=>obras.map(obra=>{
-    const plano=(data.planos||[]).find(p=>p.obraId===obra.id);
-    const tarefas=plano?.tarefas||[];
+    // Mesmo avanço do Placar do Dashboard (L3): medição oficial ou cronograma ponderado, nunca média simples.
+    const {avanco,tarefas}=avancoDaObra(data,obra.id);
     const executivas=tarefas.filter(t=>!t.titulo);
-    const progresso=executivas.length?Math.round(executivas.reduce((s,t)=>s+Number(t.progresso||0),0)/executivas.length):0;
+    const progresso=avanco??0;
     const tarefasComDatas=executivas.filter(t=>t.inicio&&t.fim);
     const planejado=tarefasComDatas.length?Math.round(tarefasComDatas.reduce((s,t)=>s+Number(desvioTarefaAuto(t,dia).pctPrevisto||0),0)/tarefasComDatas.length):null;
     const atrasadas=tarefas.filter(t=>t.fim&&t.fim<dia&&Number(t.progresso||0)<100);
@@ -64,7 +64,9 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
     const compras=(data.solicitacoesCompra||[]).filter(s=>s.obraId===obra.id&&!["atendida","cancelada","concluida"].includes(s.status));
     const necessidades=[];
     if(!obra.engineerId&&!obra.engineer)necessidades.push("Definir engenheiro responsável");
-    if(lotados.length&&!diarioHoje)necessidades.push("Diário de hoje pendente");
+    // Obra pausada não tem diário esperado: mesma regra do Dashboard (emOperacao, L12).
+    const diarioPendente=emOperacao(obra)&&lotados.length>0&&!diarioHoje;
+    if(diarioPendente)necessidades.push("Diário de hoje pendente");
     if(atrasadas.length)necessidades.push(contar(atrasadas.length,"atividade atrasada","atividades atrasadas"));
     if(pendencias.length)necessidades.push(contar(pendencias.length,"inconformidade aberta","inconformidades abertas"));
     if(qualidade.length)necessidades.push(contar(qualidade.length,"ficha de qualidade em inspeção","fichas de qualidade em inspeção"));
@@ -73,7 +75,7 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
     const prazo=obra.contractEnd?Math.ceil((new Date(`${obra.contractEnd}T12:00:00`)-new Date(`${dia}T12:00:00`))/86400000):null;
     const linhaPlacar=situacaoPorObra.get(String(obra.id));
     const situacao=linhaPlacar?.situacao||null;
-    const severidadeLocal=criticas||prazo!==null&&prazo<0?3:atrasadas.length||pendencias.length||!diarioHoje&&lotados.length?2:necessidades.length?1:0;
+    const severidadeLocal=criticas||prazo!==null&&prazo<0?3:atrasadas.length||pendencias.length||diarioPendente?2:necessidades.length?1:0;
     // Com o Placar disponível, a situação da obra é a dele; sem acesso, vale a leitura local.
     const severidade=situacao==="critico"?3:situacao==="atencao"?2:situacao==="ok"?Math.min(severidadeLocal,1):severidadeLocal;
     const fotosRdo=(data.rdos||[]).filter(r=>r.obraId===obra.id&&(r.fotos||[]).length)
@@ -83,7 +85,7 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
     const imagens=[...(obra.capaUrl?[{url:obra.capaUrl,tipo:"capa",legenda:"Imagem da obra",data:"",codigo:""}]:[]),...fotosRdo]
       .filter((foto,indice,lista)=>lista.findIndex(x=>x.url===foto.url)===indice);
     return {obra,pausada:!emOperacao(obra),progresso,planejado,temPlanejamento:planejado!==null,desvioFisico:planejado===null?null:progresso-planejado,equipe:equipe.length,lotados:lotados.length,diarioHoje:!!diarioHoje,atrasadas:atrasadas.length,pendencias:pendencias.length,criticas,qualidade:qualidade.length,compras:compras.length,necessidades,prazo,severidade,imagens,situacao,situacaoRotulo:situacao?SITUACOES[situacao]:"",motivo:linhaPlacar?.motivo||""};
-  }).sort((a,b)=>b.severidade-a.severidade||b.pendencias-a.pendencias||String(a.obra.name||"").localeCompare(String(b.obra.name||""))),[obras,data.planos,data.employees,data.changeLog,data.obras,data.rdos,data.conferencias,data.qualidadeRegistros,data.solicitacoesCompra,dia,situacaoPorObra]);
+  }).sort((a,b)=>b.severidade-a.severidade||b.pendencias-a.pendencias||String(a.obra.name||"").localeCompare(String(b.obra.name||""))),[obras,data,dia,situacaoPorObra]);
   const porPagina=isDesktop?4:2,totalPaginas=Math.max(1,Math.ceil(linhas.length/porPagina));
   const visiveis=linhas.slice(pagina*porPagina,pagina*porPagina+porPagina);
   const temRotacao=totalPaginas>1||linhas.some(l=>l.imagens.length>1);

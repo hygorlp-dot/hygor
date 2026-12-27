@@ -139,7 +139,7 @@ const finPagamentosPasso8='Se o valor já foi pago como adiantamento, use Alocar
 const finPagamentosPasso9='Se o comprovante chegar depois da baixa, abra o pedido em Compras e use Ficha completa · notas e anexos. Em Pagamentos e conciliação, na baixa em Baixas registradas, use Anexar comprovante e escolha o PDF ou a imagem de até 5,5 MB. Confira em Comprovantes desta baixa. Se aparecer Reenviar comprovante, use esse botão sem fechar a ficha. Essa parte aparece para Administração e Financeiro.';
 const finPagamentosResult='O histórico registra autor, data, origem, valor e os vínculos informados. Registrar no ERP não transfere dinheiro.';
 const finPagamentosAttention='Pagar não conclui entrega nem conferência fiscal. Alocar não muda a data nem o total pago. Período fechado ou rateio entre obras impede alocação. Desfaça vínculos antes de estornar ou trocar a origem. Enquanto uma confirmação estiver pendente, o registro não aceita outra operação.';
-const comDashPasso4='Confira o resumo de vendas e a meta mensal. Em Distribuição das oportunidades, as barras mostram a proporção de oportunidades ativas por etapa. Abra Como são contados os indicadores comerciais. Vendas no mês usa registros de venda e data de fechamento; Conversão geral divide todas as vendas por todos os leads carregados. Valor provável de venda pondera o orçamento estimado pela probabilidade. Esses valores não são recebimento nem receita reconhecida no DRE. Contratos antigos sem assinatura registrada consulta apenas os contratos anteriores; consulte os contratos atuais na central.';
+const comDashPasso4='Confira o resumo de vendas e a meta mensal. Em Distribuição das oportunidades, as barras mostram a proporção de oportunidades ativas por etapa. Abra Como são contados os indicadores comerciais. Vendas no mês usa registros de venda e data de fechamento; Conversão geral é a parte dos leads carregados que virou venda. Valor provável de venda pondera o orçamento estimado pela probabilidade. Esses valores não são recebimento nem receita reconhecida no DRE. Contratos antigos sem assinatura registrada consulta apenas os contratos anteriores; consulte os contratos atuais na central.';
 const comDashPasso5='O título e os indicadores dizem o período: Vendas no mês e a meta usam o mês atual; Funil ativo e Valor provável de venda mostram a situação de hoje; Conversão geral usa todo o histórico. O ícone de informação em Vendas no mês e em Conversão geral explica os termos.';
 const comDashPasso6='Em Distribuição das oportunidades, cada fase (Captura, Qualificação, Reunião, Proposta, Contrato e Cliente) lista as etapas do Pipeline que têm oportunidade, com a quantidade. O painel conta só oportunidades ativas: Transferido para engenharia, Perdido e Arquivado ficam de fora. Abrir Pipeline mostra as mesmas fases no Quadro. Clique numa fase para abrir o Pipeline filtrado por ela.';
 const comDashAttention='Proposta, contrato, assinatura e recebimento são etapas diferentes. Confira a situação antes de avançar.';
@@ -152,7 +152,7 @@ const comRelationshipsPasso1='Em Relacionamentos, use Pesquisar leads e os filtr
 const comRelationshipsPasso5='Na ficha de um lead salvo, abra Contratos. Abrir contratos deste lead leva à central nesse recorte. Voltar à ficha do lead recupera a ficha e suas edições ainda não salvas nesta sessão. A navegação não salva o lead.';
 const comRelationshipsAttention='Proposta, contrato, assinatura e recebimento são etapas diferentes. Confira a situação antes de avançar. Nomes, clientes ou obras iguais não vinculam contratos. Um lead novo precisa ser salvo antes da consulta por vínculo.';
 const comDealsPasso4='Propostas e contratos tem as abas Propostas, Negociações, Contratos, Clientes e Parceiros. Sem proposta cadastrada, a tela explica o próximo passo: Nova proposta, se houver lead ativo, ou Abrir Relacionamentos para cadastrar o lead primeiro.';
-const comManagementPasso4='Em Relatórios comerciais, escolha o Período: Todo o histórico, um dos últimos 12 meses ou o ano. Leads contam pela data de cadastro e vendas pela data de fechamento; o período aparece no título de cada tabela. Leads sem data de cadastro só entram em Todo o histórico, e a tela avisa quantos são. A conversão de um mês pode passar de 100% quando o vendedor fecha vendas de leads cadastrados em meses anteriores; a tela avisa quando isso acontece.';
+const comManagementPasso4='Em Relatórios comerciais, escolha o Período: Todo o histórico, um dos últimos 12 meses ou o ano. Leads contam pela data de cadastro e vendas pela data de fechamento; o período aparece no título de cada tabela. Leads sem data de cadastro só entram em Todo o histórico, e a tela avisa quantos são. A conversão é do mês em que o lead entrou, mesmo com a venda fechada depois; vendas de leads anteriores aparecem em um aviso.';
 const comManagementPasso5='As tabelas mostram Por vendedor, Por origem e Funil por fase (as mesmas fases do painel e do Pipeline). Fases sem lead não aparecem. Exportar Excel baixa a tabela por vendedor do período escolhido.';
 const comPropostasPasso4='Na proposta aceita, use Abrir cadastro do contrato para consultar o cadastro vinculado ou abrir o formulário preenchido com os dados da proposta. O documento do contrato é preparado fora do ERP.';
 const comContratosBefore='O administrador deve conferir o cadastro da contratada em Modelos de contrato. Tenha cliente, condições e documentos da negociação.';
@@ -178,7 +178,7 @@ const finRecuperacaoSteps=[
 const finRecuperacaoAttention='A recarga não envia automaticamente. Não é backup: depende dos dados deste navegador; sem armazenamento, o envio é bloqueado. Abas compartilham o rascunho. Registro indisponível mantém o trabalho salvo; confira a origem e as permissões. Se o armazenamento falhar na retomada, mantenha a ficha aberta e confira o histórico antes de outra operação. Em abas antigas, copie as edições não salvas antes de recarregar após uma atualização do ERP.';
 const clienteComprasBefore='Confira a obra e seu perfil de acesso. Para anexos, é necessária a permissão de documentos.';
 const clienteAdministracaoEquipePasso8='Em Prestação de contas em PDF, confira Período do arquivo e use Baixar prestação de contas. No Início e em Contrato e pagamentos, o relatório usa o mês atual até a data do download.';
-const clienteAdministracaoEquipePasso9='Compartilhar PDF abre o compartilhamento do aparelho; escolha o WhatsApp e confira a conversa. No computador sem essa função, o PDF é baixado para anexar. Preparar e-mail com PDF baixa um rascunho com o anexo: abra na conta correta, confira o destinatário e conclua o envio no aplicativo de e-mail.';
+const clienteAdministracaoEquipePasso9='Compartilhar PDF abre o compartilhamento do aparelho; escolha o WhatsApp e confira a conversa. No computador sem essa função, o PDF é baixado para anexar.';
 
 export const HELP_GUIDES = [
  {
@@ -348,7 +348,7 @@ export const HELP_GUIDES = [
    'No celular, use Ver indicadores na obra para consultar etapa, avanço, custo e prazo. Use Ocultar indicadores para recolher. Em qualquer tela, selecione o nome da obra para abri-la, se o seu perfil puder.',
    'No fim do Placar, abra Desafio dos diários e veja quantos dias faltam para o próximo marco de 1, 3 ou 5. O placar conta um dia por data com diário concluído, nos últimos sete dias.',
    'Na linha da obra, use Abrir rascunho ou Preparar diário para abrir o Diário de obra na data selecionada. Consultar cancelamento abre o diário cancelado somente para leitura. Use Voltar a Dashboard para retomar a data, a busca e o filtro do placar.',
-   'Em Mês dos indicadores, use as setas para escolher o mês. Ele muda só os indicadores e a leitura financeira abaixo dele; as pendências e o Placar das obras são sempre os de hoje. Obras ativas não conta as obras pausadas, que continuam no Placar. Abra Como ler os indicadores para entender cada número.',
+   'Em Mês dos indicadores, use as setas para escolher o mês. Ele muda só os indicadores e a leitura financeira abaixo dele; as pendências e o Placar das obras são sempre os de hoje. Obras ativas não conta as obras pausadas, que continuam no Placar. Obra pausada não conta em Diário de obra do dia. Abra Como ler os indicadores para entender cada número.',
    'O Calendário da empresa fica recolhido quando não há evento futuro e abre sozinho quando um evento futuro é cadastrado. Use Ver o mês para abrir a grade, Recolher o mês para fechar e Novo evento para cadastrar.',
    'Se Atualizar falhar, a tela mantém os dados exibidos. Sem conexão, reconecte-se antes de tentar novamente.',
   ],
@@ -363,7 +363,7 @@ export const HELP_GUIDES = [
   steps:[
    'Escolha Panorama executivo ou Equipe nas obras, quando o seu perfil tiver acesso.',
    'Use Tela cheia para ocupar a tela inteira, sem o menu e o cabeçalho do sistema. Use Sair da tela cheia ou a tecla Esc para voltar.',
-   'Leia o resumo: Obras em operação, Avanço executado, Pendências de hoje e Obras em atenção. Pendências de hoje e Obras em atenção são os mesmos números do Dashboard e do Placar das obras. Obras em operação não conta as obras pausadas.',
+   'Leia o resumo: Obras em operação, Avanço executado, Pendências de hoje e Obras em atenção. Pendências de hoje e Obras em atenção são os mesmos números do Dashboard e do Placar das obras. Obras em operação não conta as obras pausadas. O avanço é o do Placar das obras.',
    'Em cada obra, a primeira linha diz a situação do Placar (Em dia, Atenção, Crítico ou Pausada) e o motivo.',
    'Com várias obras, as páginas passam sozinhas. Use Pausar rotação para parar numa página e Retomar rotação para voltar a girar; as setas trocam de página, também no teclado, e a tecla espaço pausa. Se aparecer Sem atualizar há alguns minutos, confira a internet da tela.',
    'No Panorama executivo, use Pausar rotação para manter a página e as fotos atuais. Use Página anterior e Próxima página para navegar. Retomar rotação volta a alternar as obras e as fotos. O estado, ligada ou pausada, aparece ao lado. As atualizações de dados continuam durante a pausa.',
@@ -585,7 +585,7 @@ export const HELP_GUIDES = [
    'Confira Orçamento de controle da medição no início da tela. Em Avanço por serviço, use Buscar serviço da medição para conferir os avanços. O boletim confirmado registra o avanço oficial da obra. Use Gerar faturamento e confira valor, competência e vencimento. Ver cobrança abre a parcela quando seu perfil permite.',
    'Abra os serviços a medir.',
    'Informe ou confira as quantidades executadas e as evidências.',
-   'Revise os totais e salve a medição na competência correta. Serviço em branco vale 0%; o app mostra os nomes e pede confirmação.',
+   'Revise os totais e salve a medição na competência correta. Serviço em branco mantém o percentual do boletim anterior; para zerar, digite 0.',
    'Use Buscar serviço da medição para localizar um serviço sem alterar os demais. Avanço por valor pondera o valor dos serviços; sem valores vinculados, mostra Sem base de valor. No Planejamento, a média pondera a duração. O avanço oficial depende dos boletins técnicos aprovados; informar percentuais não substitui essa aprovação.',
    obrasPasso9,
    'Sem serviços no Planejamento, Confirmar boletim fica bloqueado e o aviso mostra o motivo; use Abrir Planejamento ou, se a obra tiver contrato de terceirizado por medição, Medir terceirizados (com etapas) ou Dividir em etapas.',
@@ -603,11 +603,11 @@ export const HELP_GUIDES = [
    'Consulte o saldo e o histórico do material.',
    'Registre a movimentação disponível com quantidade e motivo.',
    'Confira o saldo e a movimentação após a confirmação.',
-   'Em Movimentos, use Abrir pedido seguido do número para consultar a compra de origem. A ação aparece quando a entrada tem um pedido vinculado e seu perfil pode abrir Compras. Na tela geral, confira todas as obras listadas antes de gerar reposição. O aviso mostra as solicitações e os pedidos ainda abertos para esses materiais; gerar de novo pede tudo outra vez.',
+   'Em Movimentos, use Abrir pedido seguido do número para consultar a compra de origem. A ação aparece quando a entrada tem um pedido vinculado e seu perfil pode abrir Compras. Na tela geral, confira todas as obras listadas antes de gerar reposição. A lista mostra mínimo, saldo, já pedido e repor: desconta solicitação e pedido abertos, e material coberto sai dela.',
    'Em Cadastros e análises, abra Insumos ou Composições. Ao cadastrar ou editar, use Salvar ou Cancelar no rodapé.',
    'Para lançar uma entrada, perda, devolução ou ajuste, use Registrar movimento no alto da tela. O formulário abre com o tipo Entrada; troque o Tipo se for outro movimento. Material comprado pela empresa entra pelo recebimento do pedido em Compras: não registre de novo aqui.',
    'Baixar materiais de um serviço baixa de uma vez os insumos de uma composição. Fica em Mais ações, junto com Transferir para outra obra. Transferir para outra obra aparece só no Estoque geral, fora da página da obra: envia o material; o saldo muda na obra de destino quando ela confirmar a chegada.',
-   'Abaixo do mínimo fica em vermelho só quando há itens a repor.',
+   'Abaixo do mínimo conta também o material já pedido.',
    'Para desfazer um movimento, abra ⋯ na linha, use Estornar movimento e informe o motivo.',
   ],
   result:'O histórico explica a mudança do saldo do material.',
@@ -778,7 +778,7 @@ export const HELP_GUIDES = [
    'Localize o material e confira unidade, período e fornecedor. Compare registros equivalentes e consulte a origem quando houver diferença.',
   ],
   result:'Você identificou materiais prioritários ou preços a conferir.',
-  attention:'Preços com unidades, frete e condições diferentes não são diretamente comparáveis.',
+  attention:'Preços com unidades, frete e condições diferentes não são diretamente comparáveis. Cotação não aceita data depois de hoje.',
  },
  {
   id:'ponto',
@@ -1307,7 +1307,7 @@ export const HELP_GUIDES = [
    'Em Custo de mão de obra por obra, sem custo lançado no mês, o gráfico vira uma frase. Com mais de uma obra, selecione uma barra para destacar a obra e selecione de novo ou use Limpar destaque para voltar.',
    'Em Relatório executivo e Recebimento por administração, escolha Mês do relatório.',
    'Em Caixa de obra, confira o saldo acumulado das obras com caixa ativo.',
-   'Em Relatório de compras, use De e Até para filtrar pela data do pedido. Use Obra e Quem pagou para refinar a consulta.',
+   'Em Relatório de compras, use De e Até para filtrar pela data do pedido. Use Obra e Quem pagou para refinar a consulta. Total pago inclui pagamentos parciais; Saldo a pagar é o restante.',
    'Quando houver impressão ou exportação, confira a prévia antes de compartilhar.',
    'Em Painel analítico, Mão de obra com VT/VR soma a mão de obra própria, com encargos e provisões, e os benefícios VT/VR (vale-transporte e vale-refeição) do período. Não inclui materiais, terceirizados nem equipamentos: para o custo completo da obra, use o DRE obras. A lista por profissional usa o mesmo cálculo, sem VT/VR, e soma esse valor: depois dos dez maiores vêm Outros profissionais e Histórico arquivado.',
   ],
