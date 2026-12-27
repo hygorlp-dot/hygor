@@ -24,7 +24,7 @@
 .purchase-document-meta{display:flex;flex-wrap:wrap;gap:var(--arcd-space-1) var(--arcd-space-3);color:var(--arcd-text-secondary);font-size:var(--arcd-type-caption)}
 .purchase-document-detail{display:grid;gap:var(--arcd-space-4);min-width:0}
 .purchase-document-detail>article,.purchase-document-detail>.purchase-request-detail{display:grid;gap:var(--arcd-space-3);min-width:0}
-.purchase-request-items{margin:0;padding:0;list-style:none}
+.purchase-request-items{display:grid;gap:var(--arcd-space-1);margin:0;padding:0;list-style:none}
 .purchase-request-items>li{display:grid;grid-template-columns:minmax(5rem,auto) minmax(0,1fr) auto auto;gap:var(--arcd-space-2);align-items:center;padding:var(--arcd-space-1) 0;border-bottom:var(--arcd-border-width) solid var(--arcd-border-default);font-size:var(--arcd-type-label)}
 .purchase-request-items>li:last-child{border-bottom:0}
 .purchase-request-items b{font-weight:var(--arcd-font-weight-semibold)}

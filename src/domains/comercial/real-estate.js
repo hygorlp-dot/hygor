@@ -156,7 +156,7 @@ export const selectRealEstateDashboard=(commercial,filters={})=>{
     availableUnits:available.length,reservedUnits:units.filter(item=>item.status==="reservada").length,soldUnits:sold.length,
     activeLeads:list(data.leads).filter(item=>!["perdido","arquivado"].includes(item.etapa)&&item.status!=="arquivado").length,
     openProposals:proposals.length,salesCount:sales.length,averageTicket:sales.length?vgvSold/sales.length:0,
-    conversionRate:relatorioComercial({leads:list(data.leads),vendas:sales}).conversao.pct,
+    conversionRate:relatorioComercial({leads:list(data.leads),vendas:sales}).conversao.pct,leadsCount:list(data.leads).length,
     commissionExpected:sum(sales,"comissaoPrevista"),commissionPaid:sum(sales,"comissaoPaga"),
   }};
 };
@@ -192,7 +192,7 @@ export function realEstateKpis(metrics){
       {id:"vgvAvailable",label:"VGV disponível",value:brl(m.vgvAvailable),detail:`Valor geral de vendas · ${m.availableUnits||0} ${m.availableUnits===1?"unidade disponível":"unidades disponíveis"} hoje`,term:"vgv"},
       {id:"vgvSold",label:"VGV vendido",value:brl(m.vgvSold),detail:`${m.salesCount||0} ${m.salesCount===1?"venda":"vendas"} · todo o histórico`},
       {id:"receivable",label:"Saldo a receber",value:brl(m.receivable),detail:`Recebido ${brl(m.received)} · todo o histórico`},
-      {id:"conversionRate",label:"Conversão",value:m.conversionRate?pct(m.conversionRate):m.salesCount?"Sem leads":"Sem vendas",detail:`${m.activeLeads||0} ${m.activeLeads===1?"lead ativo":"leads ativos"} · todo o histórico`,term:"conversao"},
+      {id:"conversionRate",label:"Conversão",value:m.conversionRate?pct(m.conversionRate):!m.salesCount?"Sem vendas":m.leadsCount?pct(0):"Sem leads",detail:`${m.activeLeads||0} ${m.activeLeads===1?"lead ativo":"leads ativos"} · todo o histórico`,term:"conversao"},
     ],
     more:[
       {id:"vgvReserved",label:"VGV reservado",value:brl(m.vgvReserved)},
