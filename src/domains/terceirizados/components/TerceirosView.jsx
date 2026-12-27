@@ -1061,8 +1061,9 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
     ...(podeGerenciarMedicoes ? [["medicoes","Medições",medicoesAPagar.length+medicoesAguardandoAprovacao.length]] : []),
     ...(podeGerenciarPagamentos ? [["pagamentos","Pagamentos",pendingCount]] : []),
   ].map(([id,label,count]) => ({ id, label, count: count || null }));
-  const filtrando = Boolean(searchTerc.trim()) || filterSpec !== "all" || (!obraIdFixo && filterObra !== "all");
-  const limparFiltros = <Btn v="secondary" onClick={()=>{setSearchTerc("");setFilterSpec("all");if(!obraIdFixo)setFilterObra("all");}}>Limpar filtros</Btn>;
+  // Filtros desta tela: busca e especialidade. A obra é a do topo e "Limpar filtros" não mexe nela.
+  const filtrando = Boolean(searchTerc.trim()) || filterSpec !== "all";
+  const limparFiltros = <Btn v="secondary" onClick={()=>{setSearchTerc("");setFilterSpec("all");}}>Limpar filtros</Btn>;
   const resumoTerceiros = [
     ["Contratos ativos", activeTerc.length, `De ${contar(kanbanTerc.length,"contrato","contratos")}${obraEscopo ? " nesta obra" : ", todas as obras"}`],
     ...(totalWeekly > 0 ? [["Custo semanal", fmt(totalWeekly), "Previsão recorrente"]] : []),
@@ -1145,7 +1146,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
           </div>
         </section>
         {!filteredTerc.length&&((obraIdFixo?kanbanTerc:allTerc.filter(isVisibleThirdPartyContract)).length
-          ? <EmptyState title="Nenhum contrato com estes filtros" description="Confira a obra, a especialidade e a busca." action={limparFiltros}/>
+          ? <EmptyState title="Nenhum contrato com estes filtros" description="Confira a Obra em foco, no topo, a especialidade e a busca." action={filtrando&&limparFiltros}/>
           : <EmptyState title="Nenhum contrato de terceiro cadastrado" description="Cadastre o prestador e o contrato para acompanhar etapas, medições e pagamentos."
               action={podeGerenciarContratos&&<Btn v="secondary" onClick={abrirNovoContrato}>Novo contrato</Btn>}/>)}
       </>}

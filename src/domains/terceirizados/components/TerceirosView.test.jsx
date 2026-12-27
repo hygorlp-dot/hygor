@@ -284,3 +284,26 @@ it('Pagamentos segue a Obra em foco do topo, como o resumo',async()=>{
   expect(container.querySelector('#terc-escopo').textContent).toBe('Escopo: Obra Brisa · segue a Obra em foco');
   await act(async()=>setWorkContextObra(''));
 });
+
+it('Limpar filtros limpa só busca e especialidade; a Obra em foco do topo fica',async()=>{
+  const {setWorkContextObra,workContextObraId}=await import('../../../features/workflow/work-context.js');
+  setWorkContextObra('');
+  const dados={...data([
+    {id:'t1',name:'Elétrica Silva',obraId:'o1',situacao:'andamento',active:true,contractValue:1000,startDate:'2026-10-01',endDate:''},
+    {id:'t2',name:'Hidráulica Lima',obraId:'o2',situacao:'andamento',active:true,contractValue:500,startDate:'2026-10-01',endDate:''},
+  ]),obras:[{id:'o1',name:'Obra Aurora',status:'andamento'},{id:'o2',name:'Obra Brisa',status:'andamento'}]};
+  await montar({data:dados});
+  await act(async()=>setWorkContextObra('o2'));
+  const limpar=()=>[...container.querySelectorAll('button')].find(b=>b.textContent==='Limpar filtros');
+  // Só a obra do topo não é filtro desta tela: nada a limpar.
+  expect(limpar()).toBeUndefined();
+  const rotulo=[...container.querySelectorAll('label')].find(l=>l.textContent.startsWith('Buscar prestador'));const busca=rotulo.querySelector('input')||document.getElementById(rotulo.htmlFor);
+  await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(busca,'zzz');busca.dispatchEvent(new Event('input',{bubbles:true}));});
+  expect(container.textContent).toContain('Nenhum contrato com estes filtros');
+  await act(async()=>limpar().click());
+  expect(workContextObraId()).toBe('o2');
+  expect(container.querySelector('#terc-escopo').textContent).toBe('Escopo: Obra Brisa · segue a Obra em foco');
+  expect(container.textContent).toContain('Hidráulica Lima');
+  expect(container.textContent).not.toContain('Elétrica Silva');
+  await act(async()=>setWorkContextObra(''));
+});

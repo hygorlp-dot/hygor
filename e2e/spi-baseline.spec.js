@@ -5,14 +5,6 @@ async function login(page,user,section='plan'){
  await page.clock.setFixedTime(new Date('2026-11-02T15:00:00Z'));await page.emulateMedia({reducedMotion:'reduce'});await page.addInitScript(({id,section})=>sessionStorage.setItem(`arcd-section:${id}`,section),{id:user.id,section});
  await page.goto('/');await page.locator('#login-email').fill(user.email);await page.locator('#login-senha').fill('piloto-local');await page.getByRole('button',{name:'Acessar central MARCELL',exact:true}).click();
 }
-async function finance(page,width){
- if(width<768){await page.getByRole('button',{name:'Mais',exact:true}).click();await page.getByRole('button',{name:'Gestão financeira',exact:true}).click();}
- else{await page.getByRole('button',{name:'Financeiro ›',exact:true}).click();await page.getByRole('button',{name:'Gestão financeira',exact:true}).click();}
- if(width<768)await page.getByRole('combobox',{name:'Áreas do financeiro',exact:true}).selectOption('previsoes');else{await page.getByText('Mais áreas',{exact:true}).click();await page.getByRole('button',{name:'Previsões gerenciais',exact:true}).click();}
- await page.getByTestId('work-context-stamp').locator('select').selectOption('a');await page.getByLabel('Data de referência da previsão',{exact:true}).fill('2026-11-02');
- if(width<768)await page.getByRole('combobox',{name:'Consulta de previsões',exact:true}).selectOption('executive');else await page.getByRole('button',{name:'Relatório para diretoria',exact:true}).click();
- if(width<768)await page.getByRole('combobox',{name:'Seções do relatório executivo',exact:true}).selectOption('execution');else await page.getByRole('button',{name:'Execução',exact:true}).click();
-}
 for(const width of [1440,390,768])test(`propor, aprovar, preservar V1 e calcular SPI em ${width}px`,async({page,request,browser})=>{
  await request.post('/api/data',{data:{action:'local-reset'}});await page.setViewportSize({width,height:1000});const errors=[];page.on('pageerror',e=>errors.push(e.message));await login(page,profile);
  await page.getByText('Mais detalhes: orçamento em uso, linha de base e DRE',{exact:true}).click();await page.getByText('Linha de base aprovada e índice de prazo (SPI)',{exact:true}).click();await expect(page.getByRole('region',{name:'Histórico das linhas de base',exact:true})).toContainText('spi-baseline-v1');await expect(page.getByText(/^SPI: 0,6/)).toBeVisible();
