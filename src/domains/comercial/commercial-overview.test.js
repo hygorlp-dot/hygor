@@ -46,6 +46,8 @@ describe("período dos números (CO-2)", () => {
     // A venda de dezembro é de um lead de novembro: fica fora da conversão e aparece à parte.
     expect(dez.vendedores).toEqual([{ id:"u", nome:"Ana", leads:1, vendas:1, receita:1000, conversao:0 }]);
     expect(dez.vendasAnteriores).toBe(1);
+    // Em novembro, o lead que fechou em dezembro conta como convertido: a conversão é do mês em que o lead entrou.
+    expect(relatorioComercial({ leads, vendas, usuarios, periodo:"mes:2026-11" }).vendedores).toEqual([{ id:"u", nome:"Ana", leads:1, vendas:0, receita:0, conversao:100 }]);
     expect(dez.leadsSemData).toBe(1);
     expect(dez.fases.find(f => f.id === "captura").qtd).toBe(1);
     const tudo = relatorioComercial({ leads, vendas, usuarios, periodo:"tudo" });

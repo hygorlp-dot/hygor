@@ -89,7 +89,7 @@ export function dataNoPeriodo(data, periodo) {
 
 /**
  * Conversão (%), uma regra só para todas as telas: dos `leads` do recorte,
- * quantos têm venda entre as `vendas` do recorte. Conta o lead, não a venda:
+ * quantos têm venda entre as `vendas` recebidas. Conta o lead, não a venda:
  * nunca passa de 100%. Venda de lead de fora do recorte não entra.
  */
 export function conversaoComercial(leads, vendas) {
@@ -99,7 +99,8 @@ export function conversaoComercial(leads, vendas) {
 
 /**
  * Relatório comercial do período: leads pela data de cadastro, vendas pela data
- * de fechamento. `vendasAnteriores` conta as vendas do período cujo lead foi
+ * de fechamento. A conversão é do mês em que o lead entrou, mesmo com a venda
+ * fechada depois (decisão do responsável, 27/12/2026). `vendasAnteriores` conta as vendas do período cujo lead foi
  * cadastrado fora dele: aparecem à parte, sem entrar na conversão. Leads sem data de cadastro entram só em "Todo o histórico" e
  * são contados em `leadsSemData`, para a tela avisar. `todosLeads` (inclusive
  * excluídos) serve só para achar a origem das vendas.
@@ -113,7 +114,7 @@ export function relatorioComercial({ leads = [], todosLeads = leads, vendas = []
   const vendedores = usuarios.map(usuario => {
     const ls = leadsPeriodo.filter(lead => lead.responsavelId === usuario.id);
     const vs = vendasPeriodo.filter(venda => venda.responsavelId === usuario.id);
-    return { id: usuario.id, nome: usuario.nome, leads: ls.length, vendas: vs.length, receita: vs.reduce((s, v) => s + (Number(v.valor) || 0), 0), conversao: conversaoComercial(ls, vs) };
+    return { id: usuario.id, nome: usuario.nome, leads: ls.length, vendas: vs.length, receita: vs.reduce((s, v) => s + (Number(v.valor) || 0), 0), conversao: conversaoComercial(ls, vendas) };
   }).filter(linha => linha.leads || linha.vendas);
   const porOrigem = {};
   const origem = chave => (porOrigem[chave] ??= { origem: chave, leads: 0, vendas: 0, receita: 0 });

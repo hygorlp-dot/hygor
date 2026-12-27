@@ -164,7 +164,8 @@ it('Relatório de compras soma o que já foi pago de cada pedido e o saldo mostr
   try {
     const pedido = (id, valor, pago) => ({ id, numero: id, data: '2026-11-10', obraId: 'o1', status: 'enviado', itens: [{ id: `${id}-a`, qtd: 1, precoUnit: valor * .6 }, { id: `${id}-b`, qtd: 1, precoUnit: valor * .4 }],
       pagamentos: pago ? [{ id: `${id}-pg`, valor: pago, data: '2026-11-12' }] : [] });
-    const dados = { ...data, pedidos: [pedido('PC-1', 1000, 1000), pedido('PC-2', 1000, 400), pedido('PC-3', 500, 0)] };
+    // O rascunho ainda não é compra: não entra no comprado nem no saldo.
+    const dados = { ...data, pedidos: [pedido('PC-1', 1000, 1000), pedido('PC-2', 1000, 400), pedido('PC-3', 500, 0), { ...pedido('PC-4', 700, 0), status: 'rascunho' }] };
     await act(async () => root.render(<RelatoriosView data={dados} showToast={vi.fn()} currentUser={{ id: 'e', role: 'engenheiro' }}/>));
     await act(async () => botao('Relatório de compras').click());
     const [comprado, pago, saldo] = ['Total comprado', 'Total pago', 'Saldo a pagar'].map(r => emReais(indicadorDe(r)));

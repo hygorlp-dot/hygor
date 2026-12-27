@@ -178,7 +178,8 @@ function RelatorioCompras({ data, showToast }) {
     /** @type {PurchaseRow[]} */
     const out = [];
     (data.pedidos||[]).forEach(p => {
-      if (p.status === "cancelado") return;
+      // Rascunho ainda não é compra: fica fora, como nas telas de Compras.
+      if (p.status === "cancelado" || p.status === "rascunho") return;
       const date = p.data;
       if (!date || date < inicio || date > fim) return;
       if (obraId!=="all" && p.obraId!==obraId) return;
