@@ -30,6 +30,20 @@ describe("fila de prioridades do Dashboard", () => {
   });
 });
 
+// L12 (26/12/2026): obra pausada não conta como diário pendente, como no Modo TV.
+describe("diário do dia e obra pausada", () => {
+  const comPausada = { ...data, obras: [...data.obras, { id: "p", name: "Obra Parada", status: "paused", engineerId: "eng" }] };
+  const admin = { id: "adm", role: "admin" };
+  it("a pendência conta só as obras em operação sem diário concluído", () => {
+    const item = construirFilaOperador(comPausada, admin, colors, date).find(i => i.id === "rdo-hoje");
+    expect(item).toMatchObject({ quantidade: 2, detalhe: "2 obras sem diário concluído" });
+    expect(item.registros.map(r => r.obraId)).toEqual(["a", "b"]);
+  });
+  it("a obra pausada continua no recorte do Placar e nas demais pendências da obra", () => {
+    expect(obrasDoDiarioNoDashboard(comPausada, admin).map(o => o.id)).toEqual(["a", "b", "p"]);
+  });
+});
+
 describe("fila completa do administrador", () => {
   const full = {
     ...data,
@@ -57,6 +71,12 @@ describe("fila completa do administrador", () => {
   };
   const queue = construirFilaOperador(full, { id: "adm", role: "admin" }, colors, date);
   const byId = Object.fromEntries(queue.map(item => [item.id, item]));
+
+  it("material abaixo do mínimo que já está todo pedido sai da pendência de reposição", () => {
+    const pedido = { id: "p1", obraId: "a", status: "enviado", itens: [{ materialId: "m1", qtd: 6, qtdRecebida: 0 }] };
+    const fila = construirFilaOperador({ ...full, pedidos: [pedido] }, { id: "adm", role: "admin" }, colors, date);
+    expect(fila.find(item => item.id === "estoque-minimo")).toBeUndefined();
+  });
 
   it("inclui cada setor com a contagem e a severidade do pior caso", () => {
     expect(byId["rdo-hoje"]).toMatchObject({ quantidade: 1, severidade: 2 });

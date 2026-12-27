@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { membroDaEquipe, resumoGestaoAVista, situacaoDaObra } from "./gestao-a-vista.js";
+import { avancoDaObra, membroDaEquipe, resumoGestaoAVista, situacaoDaObra } from "./gestao-a-vista.js";
 import { resolveEmployeeAttendanceObraId } from "../ponto/permissions.js";
 
 describe("regra de situação (aprovada em 30/10/2026)", () => {
@@ -73,6 +73,18 @@ describe("resumo das obras ativas", () => {
     const { linhas } = resumoGestaoAVista(dadosObra({ budgetBaselines: [], medicoes: [] }), { hoje: "2026-10-30", custoAcumulado, obraDoDia: lotacao });
     expect(linhas[0]).toMatchObject({ orcado: null, gastoPct: null, desvio: null, avancoFonte: "cronograma" });
     expect(linhas[0].avanco).toBeGreaterThan(0);
+  });
+});
+
+// L3 (26/12/2026): uma função só para o avanço; o Placar e o Modo TV leem a mesma.
+describe("avanço da obra (avancoDaObra)", () => {
+  it("usa a medição oficial e, sem ela, o cronograma ponderado, nunca a média simples das tarefas", () => {
+    // Tarefas em 100% (30 dias) e 40% (90 dias): a média simples daria 70%.
+    expect(avancoDaObra(dadosObra(), "o1")).toMatchObject({ avanco: 50, avancoFonte: "medicao" });
+    expect(avancoDaObra(dadosObra({ medicoes: [] }), "o1")).toMatchObject({ avanco: 54.6, avancoFonte: "cronograma" });
+    expect(avancoDaObra(dadosObra(), "o2")).toMatchObject({ avanco: null, avancoFonte: null, tarefas: [] });
+    const { linhas } = resumoGestaoAVista(dadosObra({ medicoes: [] }), { hoje: "2026-10-30", custoAcumulado: () => null, obraDoDia: lotacao });
+    expect(linhas.find(l => l.id === "o1").avanco).toBe(54.6);
   });
 });
 

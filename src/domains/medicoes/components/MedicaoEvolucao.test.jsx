@@ -32,15 +32,15 @@ it('clique duplo em Confirmar boletim envia uma vez, e repetir depois da falha u
   await act(async()=>responder({ok:true}));
   expect(noDialogo('Confirmar boletim')).toHaveLength(0);
 });
-it('percentual apagado avisa que grava 0% e a ação principal fica no cabeçalho',async()=>{
-  mount(base(),vi.fn());
+it('percentual apagado avisa que mantém o do boletim anterior e a ação principal fica no cabeçalho',async()=>{
+  mount(base([boletim(1,{status:'aprovada',itens:[{tarefaId:'t',nome:'Alvenaria',pctConfirmado:40,pctDiario:40}]})]),vi.fn());
   expect(botoes('Confirmar boletim')[0].closest('header')).not.toBeNull();
   expect(container.textContent).toContain('Origem: Planejamento');
   act(()=>botoes('Confirmar boletim')[0].click());
   const campo=document.body.querySelector('[role=dialog] input[inputmode=decimal]');
   act(()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo,'');campo.dispatchEvent(new Event('input',{bubbles:true}));});
-  expect(document.body.querySelector('[role=dialog]').textContent).toContain('Em branco: grava 0%');
-  expect(document.body.querySelector('[role=dialog] [role=status]').textContent).toBe('1 serviço em branco será gravado com 0%.');
+  expect(document.body.querySelector('[role=dialog]').textContent).toContain('Em branco: mantém 40%');
+  expect(document.body.querySelector('[role=dialog] [role=status]').textContent).toBe('1 serviço em branco mantém o percentual do boletim anterior. Para zerar, digite 0.');
 });
 it('só o último boletim válido pode ser cancelado, e o cancelado aparece como tal',async()=>{
   const data=base([boletim(1),boletim(2),boletim(3,{status:'cancelada'})]);
@@ -87,17 +87,25 @@ it('sem contrato de terceirizado, o vazio leva a Terceiros com a obra',()=>{
   act(()=>botoes('Abrir Terceiros')[0].click());
   expect(navigate).toHaveBeenCalledWith('terc',{obraId:'o'});
 });
-it('serviço em branco pede confirmação com quantidade e nome; desistir não grava e aceitar grava 0%',async()=>{
-  const dispatch=vi.fn(async()=>({ok:true})),pergunta=vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValue(true);
-  mount(base(),dispatch);
-  act(()=>botoes('Confirmar boletim')[0].click());
+// Decisão de 27/12/2026: em branco mantém o percentual do boletim anterior; para zerar, digita-se 0.
+const digitar=valor=>{
   const campo=document.body.querySelector('[role=dialog] input[inputmode=decimal]');
-  act(()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo,'');campo.dispatchEvent(new Event('input',{bubbles:true}));});
+  act(()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo,valor);campo.dispatchEvent(new Event('input',{bubbles:true}));});
+};
+it('serviço em branco não pergunta nada e segue vazio para o comando; digitar 0 grava 0%',async()=>{
+  const dispatch=vi.fn(async()=>({ok:true})),pergunta=vi.spyOn(window,'confirm'),toast=vi.fn();
+  const data={...base([boletim(1,{status:'aprovada',itens:[{tarefaId:'t',nome:'Alvenaria',pctConfirmado:40,pctDiario:40,custo:100}]})]),planos:[{obraId:'o',tarefas:[{id:'t',nome:'Alvenaria',progresso:25,custo:100}]}]};
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<MedicaoEvolucao data={data} obraIdFixo="o" update={vi.fn()} showToast={toast} currentUser={{id:'u',nome:'Ana',role:'admin'}} dispatchCommand={dispatch}/>));
+  act(()=>botoes('Confirmar boletim')[0].click());
+  digitar('');
   await act(async()=>noDialogo('Confirmar boletim')[0].click());
-  expect(pergunta.mock.calls[0][0]).toContain('Gravar 1 serviço em branco com 0%?');expect(pergunta.mock.calls[0][0]).toContain('Alvenaria');
-  expect(dispatch).not.toHaveBeenCalled();expect(noDialogo('Confirmar boletim')).toHaveLength(1);
+  expect(pergunta).not.toHaveBeenCalled();
+  expect(dispatch.mock.calls[0][0].payload.measurement.itens[0].pctConfirmado).toBeNull();
+  act(()=>botoes('Confirmar boletim')[0].click());
+  digitar('0');
   await act(async()=>noDialogo('Confirmar boletim')[0].click());
-  expect(dispatch.mock.calls[0][0].payload.measurement.itens[0].pctConfirmado).toBe(0);
+  expect(dispatch.mock.calls[1][0].payload.measurement.itens[0].pctConfirmado).toBe(0);
 });
 it('com todos os serviços preenchidos, confirmar não pergunta nada',async()=>{
   const dispatch=vi.fn(async()=>({ok:true})),pergunta=vi.spyOn(window,'confirm');

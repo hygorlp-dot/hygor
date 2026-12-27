@@ -5,6 +5,7 @@ import {podeAcessarAba} from '../src/domains/administracao/abas-acesso.js';
 import {DOMAIN_FIELDS} from './domain-row-routing.js';
 import {buildSectionDelta} from '../src/domains/sync/section-delta.js';
 import {SECTION_ROLES} from '../src/domains/sync/section-roles.js';
+import {erroDataCotacao} from '../src/domains/compras/quote-date.js';
 import { D4_ACTION, isD4BankUnlinkRestricted, isD4Restricted } from '../src/domains/administracao/d4-action-restrictions.js';
 
 const scoped = value => Array.isArray(value) ? value : [];
@@ -44,7 +45,7 @@ export const scopedAdminUserError = (admin, target, users = []) => {
     ? "Este e-mail já pertence a outro usuário da empresa." : "";
 };
 
-export const authorizeSectionChanges = (user = {}, sections = {}, {before,after}={}) => {
+export const authorizeSectionChanges = (user = {}, sections = {}, {before,after,now}={}) => {
   const keys=Object.keys(sections || {}).filter(key=>key&&!key.startsWith("__"));
   if(keys.includes('companyReceivables'))return 'Cadastre valores a receber pela carteira financeira.';
   if(keys.includes('payments')&&before&&after&&d4SnapshotChanges(before,after,'payments',item=>item.companyReceivableId?
@@ -121,6 +122,14 @@ export const authorizeSectionChanges = (user = {}, sections = {}, {before,after}
         old?.conferenciaFiscalPendente===true&&item.conferenciaFiscalPendente===false||
         Boolean(item.aprovadoEm&&item.aprovadoEm!==old?.aprovadoEm);
     }))return 'Seu perfil possui restrição para aprovar notas fiscais.';
+  }
+  if(keys.includes('cotacoesMaterial')&&before&&after){
+    // Só a cotação nova ou com a data alterada: a que já estava gravada não trava outras gravações.
+    const datas=new Map((before.cotacoesMaterial||[]).map(item=>[item?.id,item?.data]));
+    for(const item of after.cotacoesMaterial||[]){
+      const erro=datas.get(item?.id)!==item?.data&&erroDataCotacao(item?.data,now);
+      if(erro)return erro;
+    }
   }
   if (user.role === "admin") return "";
   for (const key of keys) {

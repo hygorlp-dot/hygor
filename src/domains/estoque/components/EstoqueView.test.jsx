@@ -40,7 +40,7 @@ it('estoque vazio usa o vazio da base e abre a entrada pelo próprio vazio',asyn
   expect(dialogo.querySelector('select')?.value).toBe('entrada');
 });
 
-it('Abaixo do mínimo zero fica neutro; com item a repor, ganha tom de perigo e palavra',async()=>{
+it('Abaixo do mínimo zero fica neutro; com item abaixo do mínimo, ganha tom de perigo e diz o que conta',async()=>{
   await render(vazio);
   const item=()=>[...container.querySelectorAll('.mrc-kpi-strip__item')].find(el=>el.textContent.includes('Abaixo do mínimo'));
   expect(item().hasAttribute('data-tone')).toBe(false);
@@ -48,7 +48,8 @@ it('Abaixo do mínimo zero fica neutro; com item a repor, ganha tom de perigo e 
   await render({...vazio,materiais:[{id:'m1',descricao:'Cimento',unidade:'sc',estoqueMin:10}],
     movEstoque:[{id:'mv1',obraId:'o1',materialId:'m1',tipo:'entrada',qtd:2,valorUnit:30,data:'2026-12-01'}]});
   expect(item().getAttribute('data-tone')).toBe('danger');
-  expect(item().textContent).toContain('1 item a repor');
+  expect(item().querySelector('.mrc-kpi__value').textContent).toBe('1');
+  expect(item().textContent).toContain('Conta os já pedidos');
 });
 
 const comSaldo={...vazio,materiais:[{id:'m1',descricao:'Cimento',unidade:'sc',estoqueMin:10,precoMedio:30},{id:'m2',descricao:'Areia',unidade:'m3',estoqueMin:0,precoMedio:100}],
@@ -62,7 +63,7 @@ it('a faixa descreve a obra inteira, mesmo com a busca ativa',async()=>{
   await buscar('areia');
   const item=rotulo=>[...container.querySelectorAll('.mrc-kpi-strip__item')].find(el=>el.textContent.includes(rotulo));
   expect(item('Materiais em estoque').querySelector('.mrc-kpi__value').textContent).toBe('2');
-  expect(item('Abaixo do mínimo').textContent).toContain('1 item a repor');
+  expect(item('Abaixo do mínimo').querySelector('.mrc-kpi__value').textContent).toBe('1');
   expect(item('Valor na obra').textContent).toContain('123.510,00');
   expect(container.textContent).toContain('1.234,5');
 });
@@ -271,7 +272,7 @@ it('o aviso de reposição mostra a obra escolhida e recolhe as demais',async()=
   const mov=(id,obraId)=>({id,obraId,materialId:'m1',tipo:'entrada',qtd:2,data:'2026-12-01'});
   await render({...vazio,obras:[...vazio.obras,{id:'o2',name:'Obra Beta',status:'active'}],materiais,movEstoque:[mov('a','o1'),mov('b','o2')]});
   const aviso=container.querySelector('[role="status"]');
-  expect(aviso.textContent).toContain('2 materiais abaixo do mínimo em todas as obras');
+  expect(aviso.textContent).toContain('2 materiais a repor em todas as obras');
   const recolhido=aviso.querySelector('details');
   expect(recolhido.open).toBe(false);
   expect(recolhido.textContent).toContain('Ver 1 item de outras obras');
@@ -301,14 +302,28 @@ it('reposição que perdeu a resposta reenvia a mesma solicitação e não pede 
   expect(s.dados.solicitacoesCompra[0].numero).toBeTruthy();
 });
 
-it('reposição avisa o que já está em compra e ignora o que foi cancelado ou recebido',async()=>{
-  const doc=(id,numero,status)=>({id,numero,status,obraId:'o1',itens:[{id:'i'+id,materialId:'m1'}]});
-  const s=servidor({...aRepor,solicitacoesCompra:[doc('s1','SC-0001','enviada'),doc('s2','SC-0002','cancelada'),{...doc('s3','SC-0003','enviada'),obraId:'o9'}],
-    pedidos:[doc('p1','PC-0001','enviado'),doc('p2','PC-0002','recebido'),
-      {...doc('p3','PC-0003','parcial'),itens:[{id:'x',materialId:'m1',qtd:8,qtdRecebida:8},{id:'y',materialId:'m9',qtd:5,qtdRecebida:0}]},
-      {...doc('p4','PC-0004','parcial'),itens:[{id:'z',materialId:'m1',qtd:8,qtdRecebida:3}]}]});
+// L13 (27/12/2026): a reposição desconta solicitação e pedido abertos; o que não converte fica fora e avisa.
+it('reposição desconta o já pedido, mostra a conta por material e ignora cancelado, recebido e outra obra',async()=>{
+  const doc=(id,numero,status,itens)=>({id,numero,status,obraId:'o1',itens});
+  const s=servidor({...aRepor,solicitacoesCompra:[doc('s1','SC-0001','enviada',[{id:'a',materialId:'m1',quantidade:1,unidadeRef:'SC'}]),
+      doc('s2','SC-0002','cancelada',[{id:'b',materialId:'m1',quantidade:50,unidadeRef:'SC'}]),
+      {...doc('s3','SC-0003','enviada',[{id:'c',materialId:'m1',quantidade:50,unidadeRef:'SC'}]),obraId:'o9'},
+      doc('s4','SC-0004','enviada',[{id:'d',materialId:'m1',quantidade:9,unidadeRef:'KG',unidadeCompra:'KG'}])],
+    pedidos:[doc('p2','PC-0002','recebido',[{id:'e',materialId:'m1',qtd:50,qtdRecebida:0}]),
+      doc('p3','PC-0003','parcial',[{id:'x',materialId:'m1',qtd:8,qtdRecebida:8},{id:'y',materialId:'m9',qtd:5,qtdRecebida:0}]),
+      doc('p4','PC-0004','parcial',[{id:'z',materialId:'m1',qtd:5,qtdRecebida:3}])]});
   await telaReposicao(s);
-  const esperado='Já em compra para estes materiais: SC-0001, PC-0001, PC-0004.';
-  expect(container.querySelector('[role="status"]').textContent).toContain(esperado);
-  expect(await gerar()).toContain(esperado+' Uma nova solicitação pede tudo outra vez.');
+  const aviso=container.querySelector('[role="status"]').textContent;
+  // mínimo 10, saldo 2, já pedido 1 (SC-0001) + 2 (PC-0004) = 3; antes a tela pedia 8.
+  expect(aviso).toContain('Cimento — mínimo 10 · saldo 2 · já pedido 3 · repor 5 sc');
+  const semConversao='Não descontado (unidade sem conversão): SC-0004.';
+  expect(aviso).toContain(semConversao);
+  expect(await gerar()).toContain(semConversao);
+  const nova=s.dados.solicitacoesCompra.at(-1);
+  expect(nova.itens[0]).toMatchObject({materialId:'m1',quantidade:5});
+  // Com a nova solicitação aberta, o material está coberto e sai da lista; o indicador continua contando.
+  await telaReposicao(s);
+  expect(botoes().some(b=>b.textContent.includes('Gerar solicitação de reposição'))).toBe(false);
+  const kpi=[...container.querySelectorAll('.mrc-kpi-strip__item')].find(el=>el.textContent.includes('Abaixo do mínimo'));
+  expect(kpi.querySelector('.mrc-kpi__value').textContent).toBe('1');
 });

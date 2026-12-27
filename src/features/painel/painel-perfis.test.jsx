@@ -78,3 +78,17 @@ it('obra pausada fica no placar, mas não conta em Obras ativas nem em Obras em 
   expect(tv('Obras em operação')).toBe(1);
   expect(container.querySelector('.arcd-tv-summary').textContent).toContain('1 pausada fora da conta');
 });
+
+// L12 (26/12/2026): a obra pausada não entra em "Diário de obra do dia" nem na meta de diários.
+it('obra pausada não conta como diário pendente no Dashboard nem no Modo TV',async()=>{
+  const data={...dados([{id:'o1',name:'Obra Aurora',status:'active'},{id:'o3',name:'Obra Parada',status:'paused'}]),rdos:[]};
+  const user={id:'a',nome:'Admin',role:'admin'};
+  await renderDashboard(data,user);
+  const diario=[...container.querySelectorAll('.dashboard-pendencias__item')].find(el=>el.textContent.includes('Diário de obra do dia'));
+  expect(diario.textContent).toContain('1 obra sem diário concluído');
+  expect(container.textContent).toContain('0 de 1 diário concluído');
+  await renderTV(data,user);
+  const cartoes=Object.fromEntries([...container.querySelectorAll('.desktop-tv-work')].map(el=>[el.querySelector('h2').textContent,el.textContent]));
+  expect(cartoes['Obra Aurora']).toContain('Diário de obraPendente');
+  expect(cartoes['Obra Parada']).toContain('Diário de obraNão esperado (pausada)');
+});

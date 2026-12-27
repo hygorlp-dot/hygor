@@ -60,6 +60,19 @@ export const ultimoMesFechado = hoje => {
   return { ano: Number(hoje.slice(0, 4)) - (mesAtual === 0 ? 1 : 0), mes: mesAtual === 0 ? 11 : mesAtual - 1 };
 };
 
+/**
+ * Avanço da obra, um número só para o Placar do Dashboard e o Modo TV (decisão de
+ * 26/12/2026): o do boletim ou medição oficial (ponderado pelo valor) e, sem ele, o do
+ * cronograma (ponderado pela duração das etapas), com uma casa decimal.
+ */
+export function avancoDaObra(data, obraId) {
+  const plano = (data.planos || []).find(item => item.obraId === obraId) || null;
+  const tarefas = plano ? montarTarefas(plano, getPlanningBudget(data, obraId, plano).budget) : [];
+  const medido = avancoFisicoOficial(data, obraId);
+  const cronograma = tarefas.length ? progressoPlano(tarefas) : null;
+  return { tarefas, avanco: umaCasa(medido ?? cronograma), avancoFonte: medido !== null ? "medicao" : cronograma !== null ? "cronograma" : null };
+}
+
 export function resumoGestaoAVista(data, { hoje, custoAcumulado, obraDoDia, workId, showAttendance = true }) {
   const { ano, mes } = ultimoMesFechado(hoje);
   const ontemUtil = ultimoDiaUtil(hoje);
@@ -69,11 +82,7 @@ export function resumoGestaoAVista(data, { hoje, custoAcumulado, obraDoDia, work
     const orcado = aprovado ? calculateBudget(aprovado).custoDireto : null;
     const acumulado = custoAcumulado(data, obra.id, ano, mes);
     const custo = acumulado ? acumulado.custo : null;
-    const plano = (data.planos || []).find(item => item.obraId === obra.id) || null;
-    const tarefas = plano ? montarTarefas(plano, getPlanningBudget(data, obra.id, plano).budget) : [];
-    const medido = avancoFisicoOficial(data, obra.id);
-    const cronograma = tarefas.length ? progressoPlano(tarefas) : null;
-    const avanco = umaCasa(medido ?? cronograma);
+    const { tarefas, avanco, avancoFonte } = avancoDaObra(data, obra.id);
     const gastoPct = umaCasa(orcado && custo !== null ? custo / orcado * 100 : null);
     const desvio = gastoPct !== null && avanco !== null ? umaCasa(gastoPct - avanco) : null;
     const atual = tarefas.find(tarefa => Number(tarefa.progresso || 0) < 100) || null;
@@ -93,8 +102,7 @@ export function resumoGestaoAVista(data, { hoje, custoAcumulado, obraDoDia, work
       return ["P", "M"].includes(statusDe(registro)) && obraDoDia(emp, hoje, registro) === obra.id;
     }).length;
     return {
-      id: obra.id, nome: obra.name || "Obra sem nome", orcado, custo, gastoPct, avanco,
-      avancoFonte: medido !== null ? "medicao" : cronograma !== null ? "cronograma" : null,
+      id: obra.id, nome: obra.name || "Obra sem nome", orcado, custo, gastoPct, avanco, avancoFonte,
       desvio, etapas, etapaAtual: atual?.nome || (tarefas.length ? "Cronograma concluído" : null),
       entrega, diasEntrega, equipeHoje, pendenciasPonto,
       ...situacaoDaObra({ desvio, diasEntrega, pendenciasPonto }),

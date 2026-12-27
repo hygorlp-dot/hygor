@@ -80,7 +80,10 @@ type MeasurementCommand = {
   | {
       type: typeof OPERATIONAL_COMMAND.TECHNICAL_MEASUREMENT_CREATED;
       expectedVersion: number;
-      payload: { measurement: TechnicalMeasurement };
+      // No envio, serviço em branco segue como null: o comando mantém o percentual do boletim anterior.
+      payload: { measurement: Omit<TechnicalMeasurement, "itens"> & {
+        itens: (Omit<TechnicalMeasurementItem, "pctConfirmado"> & { pctConfirmado: number | null })[];
+      } };
     }
   | {
       type: typeof OPERATIONAL_COMMAND.TECHNICAL_MEASUREMENT_CANCELLED;

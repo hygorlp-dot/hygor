@@ -2,6 +2,7 @@ import { Button } from '../../../components/ui/button.jsx';
 import { contar } from '../../../design-system/copy.js';
 import { fmtDate, today } from '../../../legacy/format.js';
 import { previousOperationDay, summarizeOperationDay } from '../daily-operation.js';
+import { emOperacao } from '../gestao-a-vista.js';
 import './dashboard-daily-operation.css';
 
 export function DashboardDailyOperation({ data, workId, diaryWorks, tabs, onTab }) {
@@ -12,7 +13,8 @@ export function DashboardDailyOperation({ data, workId, diaryWorks, tabs, onTab 
   const day = today();
   const scope = {
     workId,
-    diaryWorks: showDiaries ? new Set(diaryWorks.map(work => String(work.id))) : null,
+    // Obra pausada não entra na meta de diários do dia (mesma regra da pendência e do Modo TV, L12).
+    diaryWorks: showDiaries ? new Set(diaryWorks.filter(emOperacao).map(work => String(work.id))) : null,
     showAttendance: Boolean(attendanceTab),
   };
   const days = [day, previousOperationDay(day)].map(date => ({ date, ...summarizeOperationDay(data, date, scope) }));
