@@ -14,9 +14,10 @@ import {minifyVendorChunks} from './scripts/minify-vendor-chunks.mjs';
 import {deferredOperationalChunks} from './scripts/deferred-operational-chunks.mjs';
 import {sharedStyleValues} from './scripts/shared-style-values.mjs';
 import {esmJsxRuntime} from './scripts/esm-jsx-runtime.mjs';
+import {esmReact} from './scripts/esm-react.mjs';
 
 export default defineConfig(({mode})=>mergeConfig({
-  plugins: [esmJsxRuntime(),compactHelpContent(),react(),sharedRadixPrimitives(),sharedSinapiWorker(),sharedChartHelpers(),sharedUiHelpers(),operationalChartScales(),operationalChartComponents(),pdfjsModuleExports(),minifyVendorChunks(),sharedStyleValues()],
+  plugins: [esmJsxRuntime(),esmReact(),compactHelpContent(),react(),sharedRadixPrimitives(),sharedSinapiWorker(),sharedChartHelpers(),sharedUiHelpers(),operationalChartScales(),operationalChartComponents(),pdfjsModuleExports(),minifyVendorChunks(),sharedStyleValues()],
   // Restrinja a descoberta ao aplicativo: builds e evidências HTML em
   // artifacts não são entradas de desenvolvimento.
   optimizeDeps: {entries:["index.html"]},
