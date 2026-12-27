@@ -19,6 +19,8 @@
 .workspace-command-bar__scope:has(.mrc-scope-note){flex-basis:100%;}
 .workspace-command-bar__controls{display:flex;flex:1 1 16rem;align-items:flex-end;flex-wrap:wrap;gap:var(--arcd-space-2);min-width:0;}
 .workspace-command-bar__controls>.arcd-field{flex:1 1 10rem;min-width:0;}
+/* Um seletor sozinho (por exemplo, a Conta da conciliação) não estica a linha toda. */
+.workspace-command-bar__controls>.arcd-field:only-child:has(select){flex:0 1 22rem;}
 .workspace-command-bar__controls>.mrc-queue-view{flex:0 1 8rem;}
 .workspace-command-bar__controls .workspace-filters{display:contents;}
 .workspace-command-bar__controls .workspace-filters__fields{flex-basis:100%;}
@@ -32,7 +34,7 @@
  [data-theme] .workspace-heading>.workspace-navigation{flex-basis:10rem;}
  .workspace-command-bar__scope{flex-basis:100%;}
  .workspace-command-bar__controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex-basis:100%;}
- .workspace-command-bar__controls>.arcd-field:has(input){grid-column:1/-1;}
+ .workspace-command-bar__controls>.arcd-field:is(:has(input),:only-child){grid-column:1/-1;}
  .workspace-command-bar__controls .workspace-filters__fields{grid-column:1/-1;}
  .workspace-command-bar__actions{width:100%;}
  .workspace-command-bar__actions .purchase-header-actions{flex:1;}

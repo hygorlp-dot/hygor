@@ -5,7 +5,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/ta
 import { Btn, Ic, LoadingState } from "../../legacy/ui.jsx";
 import { C } from "../../legacy/palette.js";
 import { today } from "../../legacy/format.js";
-import { contar } from "../../design-system/copy.js";
+import { UI_TEXT, contar } from "../../design-system/copy.js";
+import { WorkScopeNote, companyScope } from "../../design-system/patterns/WorkScopeNote.jsx";
 import { DISTANCE_VIEW_COLORS } from "../../design-system/themes/themeRegistry.js";
 import { useWorkspaceState } from "../../navigation/workspace-session.jsx";
 import { useBreakpoint } from "../../hooks/useBreakpoint";
@@ -126,7 +127,8 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
 
   return <div ref={raizRef} className="anim arcd-tv" data-fullscreen={telaCheia||undefined} style={{background:`radial-gradient(circle at 78% 8%,${tvMix("--mrc-gold",13)},transparent 26%),linear-gradient(142deg,var(--arcd-tv-canvas),var(--arcd-tv-panel) 62%,var(--arcd-tv-canvas))`,color:tvColors.surface}}>
     <header className="arcd-tv-header">
-      <div><h1>{visao==="equipe"&&podeVerEquipe?"Equipe nas obras":"Panorama executivo das obras"}</h1><p className="arcd-tv-subtitle">{visao==="equipe"&&podeVerEquipe?"Equipe por obra e registros recebidos do ponto":"Avanço, campo, qualidade, compras e prazos de cada obra"}</p></div>
+      <div><h1>{visao==="equipe"&&podeVerEquipe?"Equipe nas obras":"Panorama executivo das obras"}</h1><p className="arcd-tv-subtitle">{visao==="equipe"&&podeVerEquipe?"Equipe por obra e registros recebidos do ponto":"Avanço, campo, qualidade, compras e prazos de cada obra"}</p>
+        <WorkScopeNote id="tv-escopo" {...(currentUser?.obraId?companyScope(currentUser,data.obras):{kind:"recorte",name:UI_TEXT.workScope.activeWorks})}/></div>
       <div className="arcd-tv-clock"><div><p className="arcd-tv-clock__time">{agora.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</p><p className="arcd-tv-clock__date">{agora.toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"short"})}</p></div><Btn v="secondary" size="sm" onClick={alternarTelaCheia} ariaLabel={telaCheiaLabel}>{telaCheia?<Minimize size={16} aria-hidden="true"/>:<Maximize size={16} aria-hidden="true"/>} {telaCheia?"Sair da tela cheia":"Tela cheia"}</Btn></div>
     </header>
 
@@ -143,7 +145,7 @@ export function PainelTV({data,ultimaSync,onAtualizar,allowedTabs=[],currentUser
         <Btn v="secondary" size="sm" iconOnly ariaLabel="Próxima página" onClick={()=>setPagina(p=>(p+1)%totalPaginas)}><Ic n="chevR"/></Btn>
       </>}
     </div>}
-    <section aria-label="Resumo do panorama" className="arcd-tv-summary">{resumo.map(k=><div key={k.rotulo} data-tone={k.tom}><p>{k.rotulo}</p><p data-testid={`tv-${k.rotulo}`}>{k.valor}</p><p data-tone={k.tomDetalhe}>{k.detalhe}</p></div>)}</section>
+    <section aria-label="Resumo do panorama" aria-describedby="tv-escopo" className="arcd-tv-summary">{resumo.map(k=><div key={k.rotulo} data-tone={k.tom}><p>{k.rotulo}</p><p data-testid={`tv-${k.rotulo}`}>{k.valor}</p><p data-tone={k.tomDetalhe}>{k.detalhe}</p></div>)}</section>
 
     <section className="arcd-tv-grid">
       {visiveis.map((item,cardIndex)=>{const indiceImagem=item.imagens.length?(cicloImagem+cardIndex)%item.imagens.length:0;return <DesktopTVWork key={item.obra.id} item={item} photo={item.imagens[indiceImagem]}/>;})}

@@ -354,7 +354,8 @@ test('Estoque, Licenciamento, Marcos e Curva A e Terceirizados seguem o carimbo'
   // Começa em Compras: o Planejamento grava o plano ao trocar de obra, e a API
   // simulada deste teste não confirma gravações.
   const errors=await enter(page,'cmp');
-  const cadastroObra=page.locator('.terceiros-registry-filters').getByLabel('Obra',{exact:true});
+  // Terceirizados não tem seletor de obra próprio: a nota de escopo diz a obra do topo.
+  const tercEscopo=page.locator('#terc-escopo');
   async function open(label){
     await page.keyboard.press('Control+k');
     const search=page.getByPlaceholder('Buscar obra, lead, pedido, funcionário, tela...');
@@ -375,18 +376,23 @@ test('Estoque, Licenciamento, Marcos e Curva A e Terceirizados seguem o carimbo'
     await expect(stamp(page),label).toHaveValue('b');
     // Licenciamento e Marcos só mostram seletor próprio quando há obra concluída.
     if(['Licenciamento','Marcos e Curva A'].includes(label))await expect(screenObra(page),label).toHaveCount(0);
-    else await expect(label==='Terceirizados'?cadastroObra:screenObra(page),label).toHaveValue('b');
+    else if(label==='Terceirizados'){
+      await expect(screenObra(page),label).toHaveCount(0);
+      await expect(tercEscopo,label).toHaveText('Escopo: Obra Residencial Horizonte · segue a Obra em foco');
+    }
+    else await expect(screenObra(page),label).toHaveValue('b');
   }
-  // "Todas as obras" nos Terceirizados limpa o carimbo. Com o carimbo vazio o
+  // "Todas as obras" no topo, nos Terceirizados, limpa o carimbo. Com o carimbo vazio o
   // Estoque abre na primeira obra; trocar a obra nele grava o carimbo.
-  await cadastroObra.selectOption('all');
-  await expect(stamp(page)).toHaveValue('');
+  await stamp(page).selectOption('');
+  await expect(tercEscopo).toHaveText('Escopo: Todas as obras · segue a Obra em foco');
   await open('Estoque');
   await expect(screenObra(page)).toHaveValue('a');
   await screenObra(page).selectOption('b');
   await expect(stamp(page)).toHaveValue('b');
   await open('Terceirizados');
-  await expect(cadastroObra).toHaveValue('b');
+  await expect(stamp(page)).toHaveValue('b');
+  await expect(tercEscopo).toHaveText('Escopo: Obra Residencial Horizonte · segue a Obra em foco');
   expect(errors).toEqual([]);
 });
 
@@ -542,6 +548,9 @@ for(const theme of ['marcell','noite','vidro'])test(`Equipes conta situações d
     await expect(active.locator('.mrc-kpi__value')).toHaveText(String(count));
   };
   await team.getByRole('heading',{name:'Equipes',exact:true}).waitFor();
+  // Equipes é tela da empresa: o topo só diz isso, sem seletor.
+  await expect(page.getByTestId('work-context-stamp')).toHaveText(/Empresa · todas as obras/);
+  await expect(page.getByTestId('work-context-stamp').locator('select')).toHaveCount(0);
   await assertActive(3);
   const allocation=team.getByLabel('Filtrar por lotação',{exact:true});
   if(!await allocation.isVisible())await team.getByRole('button',{name:'Filtros',exact:true}).click();
@@ -554,7 +563,8 @@ for(const theme of ['marcell','noite','vidro'])test(`Equipes conta situações d
   expect(errors).toEqual([]);
 });
 
-for(const theme of ['marcell','noite','vidro'])test(`Terceirizados distingue o filtro do cadastro do resumo e das filas · ${theme}`,async({page},info)=>{
+// Decisão do responsável (Etapa B): resumo, filas e cadastro seguem a mesma obra, a do topo.
+for(const theme of ['marcell','noite','vidro'])test(`Terceirizados: resumo, filas e cadastro seguem a Obra em foco · ${theme}`,async({page},info)=>{
   const state=structuredClone(data);
   state.terceirizados=[
     {id:'terc-a',obraId:'a',name:'Equipe Alfa',specialty:'outros',active:true,contractValue:1000,etapas:[]},
@@ -562,13 +572,48 @@ for(const theme of ['marcell','noite','vidro'])test(`Terceirizados distingue o f
   ];
   const errors=await enter(page,'terc',state,theme);
   const main=page.locator('main');
-  await main.locator('.terceiros-registry-filters').getByLabel('Obra',{exact:true}).selectOption('b');
   await expect(main.getByRole('region',{name:'Resumo dos terceirizados'})).toContainText('todas as obras');
   await expect(main.getByRole('region',{name:'Resumo dos terceirizados'})).toContainText('3.000,00');
+  await expect(main.locator('.terceiros-registry-filters').getByLabel('Obra',{exact:true})).toHaveCount(0);
+  await stamp(page).selectOption('b');
+  await expect(main.locator('#terc-escopo')).toHaveText('Escopo: Obra Residencial Horizonte · segue a Obra em foco');
+  await expect(main.getByRole('region',{name:'Resumo dos terceirizados'})).toContainText('nesta obra');
+  await expect(main.getByRole('region',{name:'Resumo dos terceirizados'})).toContainText('2.000,00');
+  await expect(main.getByRole('region',{name:'Resumo dos terceirizados'})).not.toContainText('3.000,00');
   await expect(main.getByText('1 contrato encontrado',{exact:true})).toBeVisible();
   await expect(main.getByText('Equipe Beta',{exact:true}).first()).toBeVisible();
   await expect(main.getByText('Equipe Alfa',{exact:true})).toHaveCount(0);
   await page.screenshot({path:info.outputPath('terceiros-resumo-e-cadastro.png'),animations:'disabled'});
+  expect(errors).toEqual([]);
+});
+
+test('Terceirizados: Pagamentos segue a Obra em foco e, no detalhe da obra, vale a obra fixa',async({page},info)=>{
+  const state=structuredClone(data);
+  const semanal=(id,obraId,name)=>({id,obraId,name,specialty:'outros',active:true,situacao:'andamento',tipoContrato:'semanal',weeklyRate:700,contractValue:0,startDate:'2026-01-01',etapas:[]});
+  state.terceirizados=[semanal('terc-a','a','Equipe Alfa'),semanal('terc-b','b','Equipe Beta')];
+  const mobile=page.viewportSize().width<768;
+  const errors=await enter(page,'terc',state);
+  const main=page.locator('main');
+  const visao=async(id,label)=>{const sel=main.getByRole('combobox',{name:'Selecionar visão',exact:true});if(await sel.isVisible())await sel.selectOption(id);else await main.getByRole('button',{name:new RegExp(`^${label}`)}).first().click();};
+  await visao('pagamentos','Pagamentos');
+  const lista=main.locator('.terceiros-payment-list');
+  await expect(lista).toContainText('Equipe Alfa');await expect(lista).toContainText('Equipe Beta');
+  await stamp(page).selectOption('b');
+  await expect(main.locator('#terc-escopo')).toHaveText('Escopo: Obra Residencial Horizonte · segue a Obra em foco');
+  await expect(lista).toContainText('Equipe Beta');await expect(lista).not.toContainText('Equipe Alfa');
+  await expect(main.getByLabel('Obra',{exact:true})).toHaveCount(0);
+  // Detalhe da obra: a obra é fixa e o topo só mostra o nome dela.
+  await page.evaluate(()=>{location.hash='#/obras';});
+  await main.getByRole('article').filter({hasText:'Residencial Alameda'}).getByRole('button',{name:/^Abrir obra/}).click();
+  if(mobile)await main.getByRole('combobox',{name:'Telas da obra',exact:true}).selectOption('terc');
+  else{await main.getByRole('button',{name:'RH',exact:true}).click();await main.getByRole('button',{name:'Terceiros',exact:true}).click();}
+  await expect(main.locator('#terc-escopo')).toHaveText('Escopo: Obra Residencial Alameda');
+  await expect(page.getByTestId('work-context-stamp')).toContainText('Residencial Alameda');
+  await expect(page.getByTestId('work-context-stamp').locator('select')).toHaveCount(0);
+  await visao('pagamentos','Pagamentos');
+  await expect(main.locator('.terceiros-payment-list')).toContainText('Equipe Alfa');
+  await expect(main.locator('.terceiros-payment-list')).not.toContainText('Equipe Beta');
+  await page.screenshot({path:info.outputPath('terceiros-obra-fixa-pagamentos.png'),animations:'disabled'});
   expect(errors).toEqual([]);
 });
 

@@ -93,8 +93,9 @@ it('filtra por obra e avisa quando a cotação leva só 20 itens',async()=>{
   await act(async()=>root.render(<CotacoesMaterial data={data} update={vi.fn()} showToast={vi.fn()} onTab={()=>{}} currentUser={{id:'u1',role:'admin'}}/>));
   await act(async()=>achar(container,'Curva de necessidade').click());
   expect(container.textContent).toContain('Cotar 20 de 23 urgentes');
-  const obra=[...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='Obra Beta'));
-  await escrever(obra,'Obra Beta');
+  // O filtro Obra guarda o id da obra (o2), não o nome.
+  const obra=[...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='o2'&&o.textContent==='Obra Beta'));
+  await escrever(obra,'o2');
   expect(container.textContent).toContain('Cotar 1 urgente');
   expect(container.textContent).toContain('Material 99');
   expect(container.textContent).not.toContain('Material 21');
@@ -168,8 +169,8 @@ it('com uma obra filtrada, a quantidade diz que soma todas as obras quando o mat
   await abrirCurva({...curvaData,obras:[{id:'o1',name:'Obra Alfa'},{id:'o2',name:'Obra Beta'}],planos:['o1','o2'].map(obraId=>({...curvaData.planos[0],obraId})),
     orcamentos:['o1','o2'].map(orc),budgetBaselines:['o1','o2'].map(id=>({id,obraId:id,tipo:'controle',ativo:true,budgetId:id}))});
   await act(async()=>achar(container,'Curva de necessidade').click());
-  await escrever([...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='Obra Beta')),'');
+  await escrever([...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='o2')),'');
   expect(container.textContent).not.toContain('em todas as obras');
-  await escrever([...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='Obra Beta')),'Obra Beta');
+  await escrever([...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='o2')),'o2');
   expect(container.textContent).toContain('20 KG em todas as obras');
 });
