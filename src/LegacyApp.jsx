@@ -975,7 +975,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
               {currentUser.financeAccess===true&&<StandardButton variant="secondary" size="sm" onClick={trocarPerfil} disabled={switchingCompany}>
                 {currentUser.role==="financeiro"?"Voltar a Compras":"Entrar em Financeiro"}
               </StandardButton>}
-              <WorkContextStamp obras={obrasDoTopo} todasObras={data?.obras||[]}/>
+              <WorkContextStamp obras={obrasDoTopo} todasObras={data?.obras||[]} obraUsuario={currentUser?.obraId||""}/>
             </div>
 
             {/* Usuário logado + ponto rápido */}

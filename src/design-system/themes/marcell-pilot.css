@@ -111,8 +111,6 @@
     .workspace-header .arcd-page-header__actions { width: 100%; flex-basis: 100%; justify-content: flex-start; }
     .workspace-header .arcd-page-header__actions > * { flex: none; }
 
-    .workspace-header .purchase-context-bar { flex: 1 1 100%; width: 100%; }
-    .workspace-header .compras-project-picker { width: 100%; }
     .workspace-header .purchase-header-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--arcd-space-2); }
     .workspace-header .purchase-header-actions, .workspace-header .purchase-header-actions > * { width: 100%; }
     .workspace-navigation__desktop { display: none; }

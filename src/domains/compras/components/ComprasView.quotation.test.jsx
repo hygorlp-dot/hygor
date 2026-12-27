@@ -54,7 +54,10 @@ const abrirMapa = async () => {
 };
 const editar = async () => { await clicar(botao("Editar mapa", await abrirMapa())); return dialogo("Mapa de cotação"); };
 // O padrão de 1 s do vi.waitFor estoura com a suíte inteira rodando em paralelo (pre-push); 5 s cobre a carga sem mascarar travamento.
-const esperar = condicao => act(async () => { await vi.waitFor(() => { if (!condicao()) throw new Error("ainda não"); }, { timeout: 5000 }); });
+// Cada tentativa esvazia a fila do act e só então confere. Com o vi.waitFor inteiro
+// dentro de um único act, o React segurava a atualização vinda da resposta (fim do
+// "Salvando…") até o act terminar, e a espera estourava às vezes (4 em 8 na main).
+const esperar = condicao => vi.waitFor(async () => { await act(async () => {}); if (!condicao()) throw new Error("ainda não"); }, { timeout: 5000 });
 const salvar = async form => { const enviados = comandos.length; await clicar(botao("Salvar cotação", form)); await esperar(() => comandos.length > enviados && !todos("button", "Salvando...").length); };
 const ultimoAviso = () => avisos.at(-1)?.[0];
 

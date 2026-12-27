@@ -102,7 +102,10 @@ test('Compras: alinhamento, seleção, foco, menus e ação principal',async({pa
   const header=page.getByRole('group',{name:'Comandos de Compras',exact:true});
   const create=header.getByRole('button',{name:'Nova solicitação',exact:true});
   if(page.viewportSize().width>=1100){
-    const field=await header.getByLabel('Obra',{exact:true}).boundingBox(),action=await create.boundingBox();
+    // A obra vem do topo; a barra mostra a nota Escopo numa linha própria, acima dos controles.
+    const note=await header.locator('#cmp-escopo').boundingBox();
+    const field=await header.getByLabel('Buscar na fila',{exact:true}).boundingBox(),action=await create.boundingBox();
+    expect(note.y+note.height).toBeLessThanOrEqual(field.y);
     expect(Math.abs(field.y+field.height-action.y-action.height)).toBeLessThanOrEqual(2);
     const controls=await header.locator('input,select,button').evaluateAll(elements=>elements.filter(el=>el.getClientRects().length).map(el=>{const r=el.getBoundingClientRect();return {top:r.top,height:r.height};}));
     expect(Math.max(...controls.map(r=>r.height))-Math.min(...controls.map(r=>r.height))).toBeLessThanOrEqual(1);

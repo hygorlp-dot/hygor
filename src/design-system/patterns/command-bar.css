@@ -14,8 +14,9 @@
 [data-theme] .arcd-main .compras-view .workspace-heading{border-bottom:0;}
 [data-theme] .arcd-main .workspace-command-bar{display:flex;align-items:flex-end;flex-wrap:wrap;gap:var(--arcd-space-2);min-width:0;padding:var(--arcd-space-2) 0;}
 .workspace-command-bar__scope{flex:0 1 13rem;min-width:0;}
-.workspace-command-bar__scope :is(.purchase-context-bar,.compras-project-picker){width:100%;max-width:100%;}
 .workspace-command-bar__scope>*{margin:0;}
+/* Escopo em texto (WorkScopeNote) ocupa a própria linha: o topo é o seletor de obra. */
+.workspace-command-bar__scope:has(.mrc-scope-note){flex-basis:100%;}
 .workspace-command-bar__controls{display:flex;flex:1 1 16rem;align-items:flex-end;flex-wrap:wrap;gap:var(--arcd-space-2);min-width:0;}
 .workspace-command-bar__controls>.arcd-field{flex:1 1 10rem;min-width:0;}
 .workspace-command-bar__controls>.mrc-queue-view{flex:0 1 8rem;}

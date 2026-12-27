@@ -1,5 +1,6 @@
 import {purchasePriceBasisKey,purchaseHistoryByBasis} from '../price-comparison.js';
-import { contar, OBRA_EM_FOCO_DESCRICAO } from "../../../design-system/copy.js";
+import { contar } from "../../../design-system/copy.js";
+import { WorkScopeNote, workScopeLabel } from "../../../design-system/patterns/WorkScopeNote.jsx";
 import { confirmar, pedirMotivo } from "../../../design-system/confirmacao.js";
 import { EmptyState } from "../../../design-system/patterns/FeedbackState.jsx";
 import {activeCompany,companyIsolationActive} from '../../../lib/company-scope.js';
@@ -9,7 +10,6 @@ import PaymentDialog from '../../../features/financeiro/PaymentDialog.jsx';
 import {dispatchConfirmedAttempt} from '../../../features/workflow/command-attempt.js';
 import {chaveDaTentativa} from '../../../lib/tentativa.js';
 import {useQueuePreferences} from '../../../features/workflow/useQueuePreferences.js';
-import {FilePicker} from '../../../design-system/patterns/FilePicker.jsx';
 import MessageRequestImport,{MessageRequestSource} from './MessageRequestImport.jsx';
 import {findRepeatedMessageRequest,LOCAL_MESSAGE_MODE} from '../message-request.js';
 import {RecordAction} from '../../../design-system/primitives/RecordAction.jsx';
@@ -66,7 +66,7 @@ import { FornecedorEditorPilot, comandoFornecedor, ModalCotacaoWhatsApp, fornece
 import { LinksDocumentosAuditaveis, ModalLegendaDocumento, ModoIADocumento } from "../../../features/financeiro/LegacyDocumentTools.jsx";
 import { arquivoComoDataUrl } from "../../../legacy/files.js";
 import { calcOrcadoComprado, niveisUmOrcamento } from "../budget-tracking";
-import { compactNumber, fmt, fmtCompact, fmtDate, maiusculoOrcamento, pct1, proximoCodigoArcd, rotuloRamo, today, uid } from "../../../legacy/format.js";
+import { compactNumber, fmt, fmtDate, maiusculoOrcamento, pct1, proximoCodigoArcd, rotuloRamo, today, uid } from "../../../legacy/format.js";
 import { OPERATIONAL_COMMAND } from "../../sync/operational-commands";
 import { SAVE_QUEUE_STATE } from "../../sync/save-queue";
 import { getPlanningBudget } from "../../orcamentos/calculations";
@@ -75,7 +75,7 @@ import {
   STATUS_PEDIDO, statusPedido, totalPedido, recebidoPedido, pendentePedido,
   totalPagoPedido, saldoPagamentoPedido, statusPagamentoPedido,
   origemPagamentoLabel, situacaoCaixaObra,
-  historicoPrecoTodos, mapaGerencialCompras,
+  mapaGerencialCompras,
 } from "../calculations";
 import { canManagePurchases, canActOnPurchaseQueue } from "../permissions";
 import { buildPurchaseWorkspace, codigoDeCotacao, itensComCatalogo, matchesPurchaseSearch } from "../workspace";
@@ -99,9 +99,7 @@ import { Button } from "../../../design-system/primitives/Button";
 import { DialogSurface } from "../../../design-system/primitives/Dialog.jsx";
 import { Input } from "../../../design-system/primitives/Input";
 import { Select } from "../../../design-system/primitives/Select";
-import { PageHeader } from "../../../design-system/patterns/PageHeader.jsx";
 import { WorkspaceFilters } from "../../../design-system/patterns/WorkspaceNavigation.jsx";
-import { conferenciaPagamentoPedido } from "../payment-conference";
 import { movementOfOrder } from "../purchase-cancellation-command";
 import { alertasOrcamentoDoPedido, segmentosBarraOrcamento } from "../budget-tracking";
 import { contratoMaisBarato, contratosDisponiveis, saldoItemContrato } from "../supply-contracts";
@@ -974,10 +972,18 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
     if(!request){showToast?.('A solicitação não está disponível no seu acesso.','warn');return;}
     setAba('solicitacoes');setRegistroFoco(request.id);
   },[intent?.sequence,obraIdFixo]);
+  // Trocar a obra (pelo topo) tira o destaque de um registro que ficou fora do
+  // escopo, como fazia o seletor local. Registro da obra escolhida continua.
+  useEffect(()=>{
+    if(!registroFoco)return;
+    const registro=[...(data.solicitacoesCompra||[]),...(data.pedidos||[]),...(data.cotacoes||[])].find(item=>item.id===registroFoco);
+    if(registro?.obraId&&!obraIdsMapa.includes(registro.obraId))setRegistroFoco("");
+  },[obraIdsMapa]); // eslint-disable-line react-hooks/exhaustive-deps
   const todasObras = escopoMapa==="empresa"&&!obraIdFixo;
   const escopoCarimbo=todasObras?"all":obraAtual;
   const definirEscopoCarimbo=useCallback(v=>{if(v==="all"){setEscopoMapa("empresa");return;}setEscopoMapa("obra");setObraSel(v);},[setEscopoMapa,setObraSel]);
-  useSyncedWorkObra(escopoCarimbo,definirEscopoCarimbo,{allowedIds:obras.map(o=>o.id),fixed:obraIdFixo,allValue:"all"});
+  // O topo é o único seletor de obra de Compras; as concluídas seguem escolhíveis nele.
+  useSyncedWorkObra(escopoCarimbo,definirEscopoCarimbo,{allowedIds:obras.map(o=>o.id),archivedIds:obras.filter(o=>o.status==="done").map(o=>o.id),fixed:obraIdFixo,allValue:"all"});
   const materiais   = useMemo(() => (data.materiais||[]).filter(m => m.ativo !== false), [data.materiais]);
   const fornecedores= useMemo(() => (data.fornecedores||[]).filter(f => f.ativo !== false), [data.fornecedores]);
 
@@ -2192,7 +2198,9 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
   const [competenciaDre,setCompetenciaDre]=useSessionState("competenciaDre",()=>savedScope?.year!=null&&savedScope?.month!=null?`${savedScope.year}-${String(savedScope.month+1).padStart(2,"0")}`:today().slice(0,7));
   const escopoDre={obraId:todasObras?"":obraAtual,year:Number(competenciaDre.slice(0,4)),month:Number(competenciaDre.slice(5,7))-1,period:"mes"};
   useRememberWorkflowScope("cmp",escopoDre);
-  const escopoFluxo=todasObras?"Todas as obras":obraPorId.get(obraAtual)?.name||"Selecione uma obra";
+  // Obra em Compras vem do topo (Obra em foco) ou da obra fixa; a nota diz qual.
+  const escopoNota=todasObras?{kind:"todas"}:{kind:"obra",name:obraPorId.get(obraIdFixo||obraAtual)?.name||""};
+  const escopoFluxo=workScopeLabel(escopoNota);
   const abrirNovoPedido=()=>setPedModal({id:"",numero:"",titulo:"",obraId:obraAtual,fornecedorId:"",
           data:today(),previsao:"",status:"enviado",
           origemPagamento:"empresa",pagamentos:[],referenciaId:basesCompra[0]?.id||"",itens:[{id:uid(),materialId:"",qtd:"",precoUnit:"",qtdRecebida:0,orcItemId:"",orcNivel1Id:"",referenciaId:"",fonteRef:"",codigoRef:"",descricaoRef:"",unidadeRef:"",unidadeCompra:"",fatorConversao:1,precoRef:0,dataBaseRef:"",ufRef:""}],obs:""});
@@ -2200,15 +2208,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
     itens:[itemVazioCotacao()],propostas:[propostaVaziaCotacao(),propostaVaziaCotacao()]});
 
   const comandosDaLista=["fila","aprovacoes","recebimentos"].includes(aba);
-  const escopoComandos=<div className="purchase-context-bar">
-          <div className="compras-project-picker">{obraIdFixo
-            ? <Inp label="Obra" value={obras.find(o=>o.id===obraIdFixo)?.name||"Obra atual"} onChange={()=>{}} disabled/>
-            : <Select label="Obra" description={OBRA_EM_FOCO_DESCRICAO} value={todasObras?"all":obraAtual} onChange={event=>{const v=event.target.value;
-                setRegistroFoco("");setRetornosCompra([]);
-                if(v==="all"){setEscopoMapa("empresa");return;}
-                setEscopoMapa("obra");setObraSel(v);
-              }} options={[{value:"all",label:"Todas as obras"},...obras.map(o=>({value:o.id,label:o.name}))]}/>}</div>
-        </div>;
+  const escopoComandos=<WorkScopeNote id="cmp-escopo" source={obraIdFixo?"fixa":"foco"} {...escopoNota}/>;
   const acoesComandos=<div className="purchase-header-actions">
           {aba==="cotacoes"&&<Button variant="secondary" size="icon" aria-label="Voltar à fila" title="Voltar à fila" onClick={()=>irParaArea("fila")}><ArrowLeft aria-hidden="true" size={18}/></Button>}
           <Button onClick={aba==="cotacoes"?abrirNovaCotacao:aba==="pedidos"?abrirNovoPedido:abrirNovaSolicitacao}>{aba==="cotacoes"?"Adicionar cotação":aba==="pedidos"?"Novo pedido":"Nova solicitação"}</Button>

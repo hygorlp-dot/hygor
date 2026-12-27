@@ -99,7 +99,9 @@ const navigate=async(page,name)=>{
     await selector.selectOption(await option.getAttribute("value"));
   }else await page.getByRole("navigation",{name:"Fluxo de compras"}).getByRole("button",{name:new RegExp(`^${name}`)}).click();
 };
-const selectWork=page=>page.locator(".purchase-context-bar").getByLabel("Obra",{exact:true}).selectOption("a");
+// A obra de Compras é escolhida no topo (Obra em foco); a nota Escopo, na barra de comandos, diz qual vale.
+const topo=page=>page.getByTestId("work-context-stamp").locator("select");
+const selectWork=page=>topo(page).selectOption("a");
 // Itens e ações de SC e PC só existem no detalhe (RF02): a lista mostra uma linha por documento.
 const abrirDocumento=async(page,artigo,codigo)=>{
   if(!await artigo.isVisible())await page.getByRole("button",{name:new RegExp(` · ${codigo} Ver detalhes$`)}).click();
@@ -515,7 +517,7 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440
   await page.addInitScript(value=>localStorage.setItem('arcd-theme',value),theme);
   await page.route('https://**/*',route=>route.abort());
   const app=await enter(page,{role:'compras',prepare:prepareNegotiation,loseQuoteReply:theme==='noite'});
-  await page.locator('.purchase-context-bar').getByLabel('Obra',{exact:true}).selectOption('all');
+  await topo(page).selectOption('');
   await navigate(page,'Solicitar');
   const negotiation=page.locator('[id="purchase-record-negotiation-cement"]');
   await expect(negotiation.getByText(/30 UN · 2 obras/)).toBeVisible();
@@ -1114,7 +1116,7 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440
  await hub.getByRole("button",{name:"Registrar medição neste contrato",exact:true}).click();await expect(page.getByRole("heading",{name:"Terceirizados",exact:true})).toBeVisible();await expect(page.getByRole("dialog")).toBeVisible();await expect(page.getByRole("dialog").getByLabel("Data da medição",{exact:true})).toBeVisible();expect(app.state().medicoesTerc).toHaveLength(2);expect(app.state().pagsTerceiros).toHaveLength(1);expect(app.commands).toEqual([]);await page.keyboard.press("Escape");
  await page.getByRole("button",{name:"Voltar a Contratos e medições",exact:true}).click();await expect(hub).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);expect(app.errors).toEqual([]);
  await hub.scrollIntoViewIfNeeded();await page.screenshot({path:`artifacts/compras/contracts-${width}.png`});
- await page.locator(".purchase-context-bar").getByLabel("Obra",{exact:true}).selectOption("b");await hub.getByRole("tab",{name:"Serviços e medições",exact:true}).click();await expect(hub).toContainText("Serviço de outra obra");await expect(hub).not.toContainText("Serviço elétrico QA");expect(app.commands).toEqual([]);
+ await topo(page).selectOption('b');await hub.getByRole("tab",{name:"Serviços e medições",exact:true}).click();await expect(hub).toContainText("Serviço de outra obra");await expect(hub).not.toContainText("Serviço elétrico QA");expect(app.commands).toEqual([]);
 });
 // Desde 18/12/2026 Suprimentos lança contratos de terceirizados; medições continuam com a Engenharia.
 test("contratos e medições: Suprimentos consulta serviços e lança contrato, sem registrar medição",async({page})=>{
@@ -1169,7 +1171,7 @@ test("fila por obra, múltiplas palavras, aprovação e retorno preservam o cont
   await page.getByRole("button",{name:"Comparar propostas · COT-001",exact:true}).click();
   await expect(page.getByRole("button",{name:"Adicionar cotação",exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Voltar à fila",exact:true}).click();
-  await expect(page.locator('.purchase-context-bar').getByLabel('Obra',{exact:true})).toHaveValue('a');
+  await expect(topo(page)).toHaveValue('a');
   await expect(page.getByLabel("Buscar na fila")).toHaveValue("central cimento");
   await page.getByRole("button",{name:"Limpar busca",exact:true}).click();
   await expect(page.getByLabel("Buscar na fila")).toHaveValue("");
@@ -1177,10 +1179,10 @@ test("fila por obra, múltiplas palavras, aprovação e retorno preservam o cont
   const filtros=queue.getByRole('button',{name:/^Filtros/});
   if(await filtros.isVisible())await filtros.click();
   await queue.getByLabel('Etapa do fluxo').selectOption('aprovacoes');
-  await expect(page.locator('.purchase-context-bar').getByLabel('Obra',{exact:true})).toHaveValue('a');
+  await expect(topo(page)).toHaveValue('a');
   await expect(page.locator(".purchase-queue-table tbody tr")).toHaveCount(1);
   await navigate(page,"Receber");
-  await expect(page.locator('.purchase-context-bar').getByLabel('Obra',{exact:true})).toHaveValue('a');
+  await expect(topo(page)).toHaveValue('a');
   await expect(page.locator(".purchase-queue-table tbody tr")).toHaveCount(1);
   await navigate(page,"Aprovações");
   await page.getByRole("button",{name:"Ver aprovação · SC-002"}).click();
@@ -1188,7 +1190,7 @@ test("fila por obra, múltiplas palavras, aprovação e retorno preservam o cont
   await expect(approval.getByText("Aguardando configuração",{exact:true})).toBeVisible();
   await approval.getByRole("button",{name:"Voltar à fila",exact:true}).click();
   await expect(page.getByRole("button",{name:"Consultar SC-002",exact:true})).toBeFocused();
-  await expect(page.locator('.purchase-context-bar').getByLabel('Obra',{exact:true})).toHaveValue('a');
+  await expect(topo(page)).toHaveValue('a');
   expect(app.commands).toEqual([]);
   expect(app.errors).toEqual([]);
 });
@@ -1500,7 +1502,7 @@ test("comparativo por obra ordena por risco, abre a obra escolhida e explica a f
   await expect(page.getByText("2 de 2 obras sem orçamento de controle")).toBeVisible();
 
   await page.getByRole("button",{name:"Abrir compras de Residencial Horizonte",exact:true}).click();
-  await expect(page.locator(".purchase-context-bar").getByLabel("Obra",{exact:true})).toHaveValue("b");
+  await expect(topo(page)).toHaveValue('b');
   await expect(page.locator(".purchase-work-table")).toHaveCount(0);
   await expect(page.locator(".purchase-queue-table tbody tr")).toHaveCount(1);
   await expect(page.locator(".purchase-queue-table tbody tr").first()).toContainText("PC-003");
@@ -1520,11 +1522,11 @@ test("comparativo por obra ordena por risco, abre a obra escolhida e explica a f
   await expect(page.getByRole("status").filter({hasText:"Sem orçamento de controle."})).toBeVisible();
 
   // Em "Todas as obras" o orçado × comprado vira o comparativo, não um beco sem saída.
-  await page.locator(".purchase-context-bar").getByLabel("Obra",{exact:true}).selectOption("all");
+  await topo(page).selectOption('');
   await openOrcado();
   await expect(page.getByRole("heading",{name:"Orçado × comprado por obra"})).toBeVisible();
   await page.getByRole("button",{name:"Abrir compras de Residencial Alameda",exact:true}).click();
-  await expect(page.locator(".purchase-context-bar").getByLabel("Obra",{exact:true})).toHaveValue("a");
+  await expect(topo(page)).toHaveValue('a');
   await expect(page.getByRole("status").filter({hasText:"Sem orçamento de controle."})).toBeVisible();
   expect(app.errors).toEqual([]);
 });
@@ -1576,7 +1578,7 @@ test("cabeçalho compacto mostra a primeira linha da fila em 1000 px e o menu n�
   const app=await enter(page);
   await selectWork(page);
   // Obra e ações ficam na barra de comandos, logo abaixo do título.
-  await expect(page.getByRole("group",{name:"Comandos de Compras"}).getByLabel("Obra",{exact:true})).toHaveValue("a");
+  await expect(topo(page)).toHaveValue("a");await expect(page.getByRole("group",{name:"Comandos de Compras"}).locator("#cmp-escopo")).toContainText("Residencial Alameda");
   const primeira=page.locator(".purchase-queue-table tbody tr").first();
   await expect(primeira).toBeVisible();
   const caixa=await primeira.boundingBox();
@@ -1817,10 +1819,13 @@ test("painel separa Resumo de Análises, sem ação destrutiva, e cada exceção
   await abrirPainel();
   await painel.getByRole("button",{name:/sem concorrência registrada/}).click();
   // Só pedido enviado conta (o rascunho PC-002 fica de fora).
-  await expect(page.getByRole("note")).toContainText("2 pedido(s) sem concorrência registrada");
+  // A nota Escopo da barra também é role=note: a da exceção é a que tem o botão de voltar.
+  const excecao=page.getByRole("note").filter({has:page.getByRole("button",{name:"Ver todos os pedidos"})});
+  await expect(excecao).toContainText("2 pedido(s) sem concorrência registrada");
   await expect(page.locator(".purchase-order-count")).toContainText("2 pedidos de 3");
-  await page.getByRole("note").getByRole("button",{name:"Ver todos os pedidos"}).click();
-  await expect(page.getByRole("note")).toHaveCount(0);
+  await excecao.getByRole("button",{name:"Ver todos os pedidos"}).click();
+  await expect(excecao).toHaveCount(0);
+  await expect(page.getByRole("note").filter({hasText:"sem concorrência"})).toHaveCount(0);
 
   // Análises: Kanban e controle dos pedidos, só leitura.
   await abrirPainel();
