@@ -16,6 +16,9 @@
 /* Falsos candidatos lidos do código (`value.filter!==x`, tipo JSDoc `[key:string]`):
    nenhum elemento usa essas classes. */
 @source not inline('filter! [key:string]');
+/* Palavras do código que o Tailwind lê como classe (chave de estilo inline, nome de variável,
+   valor de CSS, evento do navegador). Nenhum elemento recebe essas classes: conferido token a token em src e no index.html. */
+@source not inline('transition container shadow filter transform ease-out static contents rounded border-collapse capitalize inline isolate italic line-through resize row-1 text-primary collapse uppercase absolute fixed sticky visible');
 
 @custom-variant dark (&:is(.dark *));
 
@@ -138,34 +141,8 @@ button,
 }
 
 :root {
-  --background: 0 0% 96%;
-  --foreground: 0 0% 9%;
-
-  --card: 0 0% 100%;
-  --card-foreground: 0 0% 10%;
-
-  --popover: 0 0% 100%;
-  --popover-foreground: 0 0% 10%;
-
-  /* Dourado ARCD (#7B6030) como cor primaria da marca */
-  --primary: 46 65% 52%;
-  --primary-foreground: 0 0% 9%;
-
-  --secondary: 0 0% 91%;
-  --secondary-foreground: 0 0% 9%;
-
-  --muted: 0 0% 91%;
-  --muted-foreground: 0 0% 32%;
-
-  --accent: 46 65% 95%;
-  --accent-foreground: 0 0% 9%;
-
-  --destructive: 0 70% 50%;
-  --destructive-foreground: 0 0% 100%;
-
+  /* Só os apelidos ainda lidos por var(); os demais do modelo shadcn não tinham leitor. */
   --border: 0 0% 84%;
-  --input: 0 0% 56%;
-  --ring: 46 65% 52%;
 
   --radius: 0.125rem;
 }
@@ -411,30 +388,10 @@ canvas {
   cursor: not-allowed;
 }
 
-:is(.arcd-main, .arcd-modal-body) [contenteditable="true"] {
-  min-height: 32px;
-  border: var(--arcd-border-width) dashed var(--arcd-border-strong) !important;
-  border-radius: var(--arcd-radius-control) !important;
-  background: var(--arcd-surface-card) !important;
-  cursor: text;
-}
-
 /* A classe "animUp" já era aplicada a todo painel de modal (ver Modal em
    LegacyApp.jsx), mas nunca teve uma definição de CSS - todo modal do
    sistema aparecia/sumia sem transição. Fecha essa lacuna com os tokens de
    motion já existentes; reduced-motion já zera as durações via motion.css. */
-:is(.arcd-main, .arcd-modal-body) [contenteditable="true"]:hover {
-  border-color: var(--arcd-text-secondary) !important;
-  background: var(--arcd-gray-0) !important;
-}
-
-:is(.arcd-main, .arcd-modal-body) [contenteditable="true"]:focus {
-  border-style: solid !important;
-  border-color: var(--arcd-focus-ring) !important;
-  outline: 3px solid color-mix(in srgb, var(--arcd-focus-ring) 48%, transparent);
-  outline-offset: 1px;
-}
-
 .arcd-main button:where(:not([data-record-layout="cell"])) {
   border-radius: var(--arcd-radius-md) !important;
   box-shadow: none !important;
