@@ -1,3 +1,5 @@
+import { remunerationModeOnDate } from "./remuneration-mode.js";
+
 export const RESCISSION_TYPES = Object.freeze([
   { v:"sem_justa_causa", l:"Dispensa sem justa causa (empregador)" },
   { v:"justa_causa", l:"Dispensa por justa causa" },
@@ -11,10 +13,20 @@ export const RESCISSION_TYPE_LABEL = Object.freeze(
   Object.fromEntries(RESCISSION_TYPES.map(item => [item.v, item.l])),
 );
 
+// Base mensal sugerida, pela mesma fonte da folha e do motor de custo
+// (labor-cost-engine: remunerationModeOnDate + monthlySalary): CLT na data da
+// rescisão usa o salário do cadastro; sem salário, e para diarista, diária × 26.
+export const rescissionBase = (employee, date) => {
+  const clt = remunerationModeOnDate(employee, date) === "clt";
+  const salario = clt ? Number(employee?.monthlySalary) || 0 : 0;
+  return salario > 0 ? { valor: salario, origem: "Salário CLT do cadastro" }
+    : { valor: Math.round(Number(employee?.dailyRate || 0) * 26), origem: `${clt ? "CLT sem salário no cadastro: d" : "D"}iária × 26` };
+};
+
 export const calculateRescission = (form = {}) => {
   const {
     admissao, demissao, valorMensal, diasNoMes, tipo,
-    incluirSaldo, incluir13, incluirFerias, incluirAviso,
+    incluirSaldo, incluir13, incluirFerias, incluirAviso, avisoDias,
     valorFixoAcordo, descAdiantamento, descOutros,
   } = form;
   if (!admissao || !demissao) return null;
@@ -92,9 +104,12 @@ export const calculateRescission = (form = {}) => {
   const dec13 = incluir13 && motivoDefinido ? (vm / 12) * avos13 : 0;
   const feriasBruto = incluirFerias && motivoDefinido ? (vm / 12) * avosFerias : 0;
   const feriasTotal = feriasBruto * (4 / 3);
-  const aviso = incluirAviso && tipo === "sem_justa_causa" ? vm : 0;
-  const avisoAcordo = incluirAviso && tipo === "acordo_mutuo" ? vm * 0.5 : 0;
-  const avisoPrevio = aviso + avisoAcordo;
+  // Lei 12.506/2011: 30 dias + 3 por ano completo na mesma empresa, até 90.
+  // avisoDias preenchido à mão prevalece. No acordo mútuo o aviso é pela metade.
+  const avisoSugerido = Math.min(90, 30 + 3 * anos);
+  const diasAviso = Number(avisoDias) > 0 ? Number(avisoDias) : avisoSugerido;
+  const fatorAviso = !incluirAviso ? 0 : tipo === "sem_justa_causa" ? 1 : tipo === "acordo_mutuo" ? 0.5 : 0;
+  const avisoPrevio = vm * diasAviso / 30 * fatorAviso;
   const totalBruto = saldoSalario + dec13 + feriasTotal + avisoPrevio;
   const totalLiquido = Math.max(0, totalBruto - totalDesc);
 
@@ -102,6 +117,7 @@ export const calculateRescission = (form = {}) => {
     isAcordoInterno:false,
     anos, totalMeses, diasResto, avos13, avosFerias,
     saldoSalario, dec13, feriasBruto, feriasTotal, avisoPrevio,
+    avisoDias: diasAviso, avisoSugerido,
     totalBruto, totalDesc, totalLiquido,
   };
 };

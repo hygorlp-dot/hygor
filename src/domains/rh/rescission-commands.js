@@ -60,6 +60,7 @@ const createRescission = (data, command, now) => {
     incluir13:raw.incluir13 === true,
     incluirFerias:raw.incluirFerias === true,
     incluirAviso:raw.incluirAviso === true,
+    avisoDias:Number(raw.avisoDias || 0),
     descAdiantamento:Number(raw.descAdiantamento || 0),
     descOutros:Number(raw.descOutros || 0),
     obsDesc:String(raw.obsDesc || "").trim(),
@@ -78,9 +79,12 @@ const createRescission = (data, command, now) => {
   if (!validDate(input.admissao) || !validDate(input.demissao)) return fail("Informe datas válidas de admissão e rescisão.");
   if (!RESCISSION_TYPE_LABEL[input.tipo]) return fail("O motivo da rescisão é inválido.");
   if (!nonNegativeNumber(input.valorMensal) || !nonNegativeNumber(input.valorFixoAcordo)
-      || !nonNegativeNumber(input.descAdiantamento) || !nonNegativeNumber(input.descOutros)) {
+      || !nonNegativeNumber(input.descAdiantamento) || !nonNegativeNumber(input.descOutros)
+      || !nonNegativeNumber(input.avisoDias)) {
     return fail("Os valores da rescisão não podem ser negativos ou inválidos.");
   }
+  // 90 dias é o teto da Lei 12.506; acima disso o total gravado iria inflado ao DRE.
+  if (input.avisoDias > 90) return fail("O aviso prévio tem no máximo 90 dias.");
   const workedDays = input.diasNoMes;
   if (!Number.isFinite(workedDays) || workedDays < 0 || workedDays > 31) {
     return fail("Os dias trabalhados no mês precisam estar entre 0 e 31.");

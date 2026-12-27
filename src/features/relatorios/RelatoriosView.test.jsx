@@ -96,6 +96,47 @@ it('ao sair e voltar, mês e visão continuam os escolhidos, e mês futuro é av
   expect(container.textContent).toContain('Visão consolidada de receita, custo e resultado por obra.');
 });
 
+// L2 (26/12/2026): a lista por profissional usa o custo da folha e do DRE e soma o indicador.
+it('a lista por profissional inclui encargos e feriado e soma o indicador, no total e por obra',async()=>{
+  const {laborByEmployeeScenario}=await import('../../fixtures/labor-by-employee.js');
+  vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date(2026,10,25,12));
+  try{
+    await act(async()=>root.render(<RelatoriosView data={laborByEmployeeScenario()} showToast={vi.fn()} currentUser={{id:'a',role:'admin'}}/>));
+    const reais=texto=>Number(texto.replace(/[^\d,-]/g,'').replace(',','.'));
+    const indicador=()=>reais([...container.querySelectorAll('.mrc-kpi-strip__item')].find(k=>k.textContent.includes('Mão de obra com VT/VR')).querySelector('.mrc-kpi__value').textContent);
+    const linhas=()=>[...[...container.querySelectorAll('h3')].find(h=>h.textContent.includes('por profissional')).parentElement.querySelectorAll(':scope > div')]
+      .map(l=>[l.querySelector('p').textContent,reais(l.lastElementChild.textContent)]);
+    // Ana: (2 dias + 2 feriados) × R$ 100 × 1,20 = R$ 480 (antes, R$ 400 sem encargo).
+    // Bruno: salário de R$ 2.100 × 1,6029 = R$ 3.366,18 (antes, fora da lista por não ter diária).
+    expect(linhas()).toEqual([['Bruno Mensalista',3366.18],['Ana Diarista',480]]);
+    expect(indicador()).toBe(3846.18);
+    expect(linhas().reduce((t,[,v])=>t+v,0)).toBeCloseTo(indicador(),2);
+    // A obra do recorte vem da Obra em foco, no topo.
+    const {setWorkContextObra}=await import('../workflow/work-context.js');
+    await act(async()=>setWorkContextObra('o2'));
+    // Na Horizonte, Ana tem um dia e o feriado de 20/11, pago pela obra do último dia trabalhado.
+    expect(linhas()).toEqual([['Bruno Mensalista',3366.18],['Ana Diarista',240]]);
+    expect(linhas().reduce((t,[,v])=>t+v,0)).toBeCloseTo(indicador(),2);
+  }finally{vi.useRealTimers();const {setWorkContextObra}=await import('../workflow/work-context.js');act(()=>setWorkContextObra(''));}
+});
+
+it('profissional sem obra fica fora da lista e do indicador em todas as obras, e a soma continua fechando',async()=>{
+  const {laborByEmployeeScenario}=await import('../../fixtures/labor-by-employee.js');
+  const data=laborByEmployeeScenario();
+  data.employees.push({id:'e3',name:'Caio Sem Obra',active:true,startDate:'2026-01-01',obra:'',dailyRate:200});
+  data.attendance.e3={'2026-11-05':{status:'P'},'2026-11-06':{status:'P'}};
+  vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date(2026,10,25,12));
+  try{
+    await act(async()=>root.render(<RelatoriosView data={data} showToast={vi.fn()} currentUser={{id:'a',role:'admin'}}/>));
+    const reais=texto=>Number(texto.replace(/[^\d,-]/g,'').replace(',','.'));
+    const indicador=reais([...container.querySelectorAll('.mrc-kpi-strip__item')].find(k=>k.textContent.includes('Mão de obra com VT/VR')).querySelector('.mrc-kpi__value').textContent);
+    const linhas=[...[...container.querySelectorAll('h3')].find(h=>h.textContent.includes('por profissional')).parentElement.querySelectorAll(':scope > div')]
+      .map(l=>[l.querySelector('p').textContent,reais(l.lastElementChild.textContent)]);
+    expect(linhas.map(([nome])=>nome)).not.toContain('Caio Sem Obra');
+    expect(linhas.reduce((t,[,v])=>t+v,0)).toBeCloseTo(indicador,2);
+  }finally{vi.useRealTimers();}
+});
+
 it('o Painel analítico segue o topo, sem "Escopo da análise", e a aba Caixa de obra deixa o topo em "Empresa"', async () => {
   const { WorkContextStamp } = await import('../workflow/WorkContextStamp.jsx');
   const { setWorkContextObra } = await import('../workflow/work-context.js');

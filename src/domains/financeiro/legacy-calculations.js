@@ -21,6 +21,7 @@ import { getHolidayPayRule } from "../ponto/attendance-engine";
 
 export const {
   calcObraLaborCost,
+  calcLaborCostByEmployee,
   calcDREObra,
   calcDREConsolidado,
   calcDREHistorico,

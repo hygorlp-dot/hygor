@@ -24,9 +24,9 @@ import { chaveDaTentativa } from "../../../lib/tentativa.js";
 import { useWorkspaceState } from "../../../navigation/workspace-session.jsx";
 import { escapeHtml, fmt, fmtDateFull, today, uid } from "../../../legacy/format.js";
 import { OPERATIONAL_COMMAND } from "../../sync/operational-commands";
-import { isAdvanceActive } from "../advance-commands";
+import { advanceBalance } from "../advance-commands";
 import {
-  calculateRescission, RESCISSION_TYPE_LABEL, RESCISSION_TYPES,
+  calculateRescission, rescissionBase, RESCISSION_TYPE_LABEL, RESCISSION_TYPES,
 } from "../rescission-calculations";
 import { isRescissionActive } from "../rescission-commands";
 
@@ -55,7 +55,7 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
     tipoHerdado: "",
     valorFixoAcordo: "",
     incluirSaldo: true, incluir13: true, incluirFerias: true,
-    incluirAviso: false,
+    incluirAviso: false, avisoDias: "", // vazio = dias sugeridos pelo tempo de casa
     descAdiantamento: "", descOutros: "", obsDesc: "",
     obs: "",
   };
@@ -93,11 +93,9 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
     const emp = data.employees.find(e => e.id === empId);
     if (!emp) return;
     const obra = data.obras.find(o => o.id === emp.obra);
-    const vm   = Number(emp.dailyRate || 0) * 26; // 26 dias úteis/mês
-    // Achado de auditoria de 20/08/2026: somava TODO adiantamento do
-    // funcionário, inclusive os já cancelados/estornados, sugerindo um
-    // desconto maior do que a dívida real na rescisão.
-    const pendAdv = (data.advances||[]).filter(a => a.empId === empId && isAdvanceActive(a)).reduce((s,a)=>s+Number(a.amount||0),0);
+    // Decisão do responsável em 26/12/2026: o desconto sugerido é o saldo, sem as
+    // parcelas de folhas já fechadas (e sem adiantamento cancelado, achado de 20/08/2026).
+    const pendAdv = advanceBalance(data, empId).saldo;
     // O motivo de desligamento registrado em Equipe já é salvo no vocabulário
     // de RESCISSION_TYPES (ver DISMISSAL_TO_RESCISSION_TYPE), então pode ser
     // herdado diretamente aqui. Só funcionários desligados depois desta
@@ -112,7 +110,7 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
         empId, empName: emp.name, empCPF: emp.cpf||"",
         empFuncao: emp.role||"", obraId: obra?.id||"", obraName: obra?.name||"",
         admissao: emp.startDate||"",
-        valorMensal: String(Math.round(vm)),
+        valorMensal: String(rescissionBase(emp, f.demissao || today()).valor),
         descAdiantamento: pendAdv > 0 ? String(pendAdv) : "",
         tipoHerdado,
       }, tipoHerdado || semHerdado(f));
@@ -120,9 +118,10 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
   };
 
   const calc = calculateRescission(form);
-  // Avisos de conferência: nenhum deles preenche campo nem muda o cálculo.
+  // De onde vieram as sugestões: só texto, nenhum deles preenche campo nem muda o cálculo.
   const cadastro = data.employees.find(e => e.id === form.empId);
-  const salarioCadastro = cadastro?.remunerationMode === "clt" ? Number(cadastro.monthlySalary) || 0 : 0;
+  const base = cadastro && rescissionBase(cadastro, form.demissao || today());
+  const adiant = cadastro && advanceBalance(data, cadastro.id);
   const erroRescisao = form.admissao && form.demissao && form.demissao < form.admissao ? "A rescisão não pode ser anterior à admissão." : "";
   const erroDias = form.diasNoMes !== "" && !(Number(form.diasNoMes) >= 0 && Number(form.diasNoMes) <= 31) ? "Informe de 0 a 31 dias." : "";
   // Mesmo teste do cálculo e do servidor: só um motivo da lista libera as verbas (tipo legado fica bloqueado).
@@ -234,7 +233,7 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
           fonte.incluirSaldo  && ["Saldo de salário",   `${contar(Number(fonte.diasNoMes)||0,"dia","dias")} em ${fmtDateFull(fonte.demissao)}`, c.saldoSalario],
           fonte.incluir13     && [`13º salário proporcional`, `${c.avos13}/12 avos`, c.dec13],
           fonte.incluirFerias && [`Férias proporcionais + 1/3`, `${c.avosFerias}/12 avos x 4/3`, c.feriasTotal],
-          fonte.incluirAviso  && c.avisoPrevio > 0 && ["Aviso prévio", "30 dias", c.avisoPrevio],
+          fonte.incluirAviso  && c.avisoPrevio > 0 && ["Aviso prévio", contar(c.avisoDias||30,"dia","dias"), c.avisoPrevio],
         ].filter(Boolean);
     const descs = [
       Number(fonte.descAdiantamento||0) > 0 && ["Adiantamentos", Number(fonte.descAdiantamento)],
@@ -384,14 +383,10 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
           <Inp label="Data de admissão *" inputRef={campo("admissao")} type="date" value={form.admissao}    onChange={F("admissao")}/>
           <Inp label="Data de rescisão *" inputRef={campo("demissao")} type="date" value={form.demissao}    onChange={F("demissao")} error={erroRescisao}/>
           <Inp label="Valor mensal (R$) *" inputRef={campo("valorMensal")} type="number" value={form.valorMensal} onChange={F("valorMensal")}
-            description={cadastro ? "Sugerido pela diária × 26. Confira antes de salvar." : "Salário mensal ou diária × 26."}/>
+            description={base ? `${base.origem}: ${fmt(base.valor)}.${base.valor === Number(form.valorMensal) ? "" : " Valor alterado à mão."}` : "Salário mensal ou diária × 26."}/>
           <Inp label={usaSaldo ? "Dias trabalhados no mês *" : "Dias trabalhados no mês"} inputRef={campo("diasNoMes")} type="number" min={0} max={31} error={erroDias} value={form.diasNoMes} onChange={F("diasNoMes")} placeholder="Ex.: 12"
             description="Usado no saldo de salário. Se não houver, informe 0."/>
         </div>
-        {salarioCadastro > 0 && salarioCadastro !== Number(form.valorMensal) && <div role="status" style={AVISO}>
-          <span>Salário CLT em Equipes: {fmt(salarioCadastro)}.</span>
-          <Btn v="secondary" size="sm" onClick={()=>F("valorMensal")(String(salarioCadastro))}>Usar este salário</Btn>
-        </div>}
         {cadastro?.endDate && cadastro.endDate !== form.demissao && <div role="status" style={AVISO}>
           <span>Último dia cadastrado em Equipes: {fmtDateFull(cadastro.endDate)}.</span>
           <Btn v="secondary" size="sm" onClick={()=>F("demissao")(cadastro.endDate)}>Usar esta data</Btn>
@@ -440,7 +435,7 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
           ["incluirSaldo",  "Saldo de salário"],
           ["incluir13",     "13º salário proporcional"],
           ["incluirFerias", "Férias proporcionais + 1/3"],
-          ["incluirAviso",  "Aviso prévio indenizado (30 dias)"],
+          ["incluirAviso",  "Aviso prévio indenizado"],
         ].map(([key, label]) => (
           <div key={key} style={{padding:"var(--arcd-space-2)",borderRadius:"var(--arcd-box-radius)",border:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
               <Checkbox className="w-full" label={label} checked={form[key]&&verbaLiberada(key)} disabled={!verbaLiberada(key)} onChange={event=>F(key)(event.target.checked)} aria-describedby={(calc&&form[key])||!verbaLiberada(key)?`rescisao-${key}`:undefined}/>
@@ -450,12 +445,13 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
                   {key==="incluirSaldo"  && `${contar(Number(form.diasNoMes)||0,"dia","dias")} x ${fmt(Number(form.valorMensal||0)/30)} = ${fmt(calc.saldoSalario)}`}
                   {key==="incluir13"     && `${calc.avos13}/12 x ${fmt(Number(form.valorMensal||0))} = ${fmt(calc.dec13)}`}
                   {key==="incluirFerias" && `${calc.avosFerias}/12 x ${fmt(Number(form.valorMensal||0))} x 4/3 = ${fmt(calc.feriasTotal)}`}
-                  {key==="incluirAviso"  && `${form.tipo==="acordo_mutuo"?"Metade do valor mensal":"Um valor mensal"} = ${fmt(calc.avisoPrevio)}`}
+                  {key==="incluirAviso"  && `${contar(calc.avisoDias,"dia","dias")} x ${fmt(Number(form.valorMensal||0)/30)}${form.tipo==="acordo_mutuo"?" x 1/2":""} = ${fmt(calc.avisoPrevio)}`}
                 </p>
               )}
           </div>
         ))}
-        <p className="arcd-field__description">Aviso prévio com 30 dias fixos: um valor mensal (metade no acordo). Os 3 dias por ano de casa da Lei 12.506/2011 não entram{calc && avisoAplica ? `: por este tempo de serviço caberiam ${Math.min(90, 30 + 3 * calc.anos)} dias` : ""}. Confira antes de assinar.</p>
+        {calc && avisoAplica && form.incluirAviso && <Inp label="Dias de aviso prévio" type="number" min={1} max={90} value={form.avisoDias ?? ""} onChange={F("avisoDias")} placeholder={String(calc.avisoSugerido)}
+          description={`Aviso prévio: ${contar(calc.avisoSugerido,"dia","dias")} (30 + 3 por ano, ${contar(calc.anos,"ano completo","anos completos")}; limite de 90). Em branco, vale a sugestão.`}/>}
       </div>
       )} {/* fim {form.tipo !== "acordo_interno"} */}
 
@@ -464,7 +460,7 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
         <h2 style={TITULO}>Descontos</h2>
         <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
           <Inp label="Adiantamentos (R$)" type="number" value={form.descAdiantamento} onChange={F("descAdiantamento")}
-            description={Number(form.descAdiantamento) > 0 ? "Soma dos valores originais, sem abater as parcelas já descontadas na folha. Confira na Folha e corrija." : undefined}/>
+            description={adiant?.original > 0 ? `Saldo de ${fmt(adiant.saldo)}: ${fmt(adiant.original)} menos ${fmt(adiant.descontado)} de parcelas em folhas fechadas. Confira na Folha.` : undefined}/>
           <Inp label="Outros descontos (R$)" type="number" value={form.descOutros} onChange={F("descOutros")}/>
         </div>
         {Number(form.descOutros||0)>0 && <Inp label="Descrição dos outros descontos" value={form.obsDesc} onChange={F("obsDesc")} placeholder="Ex.: materiais, equipamentos..."/>}

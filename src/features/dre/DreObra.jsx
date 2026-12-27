@@ -190,7 +190,7 @@ function DRELegado({ data, showToast, currentUser=null, dispatchCommand=null, up
   const podeLancarDespesa=Boolean(dispatchCommand)&&PROJECT_EXPENSE_ROLES.includes(currentUser?.role);
   const {isDesktop}=useBreakpoint();
   const dreControls=useRef(null);
-  const {intent}=useWorkflow();
+  const {intent,navigate}=useWorkflow();
   const useSessionState=(key,initial)=>useWorkspaceState("dre",key,initial);
   useWorkspaceScroll("dre");
   const now   = new Date();
@@ -757,6 +757,13 @@ ${isConsolidado&&dre.obras.length>1?`<h2>Detalhamento por Obra</h2>${obrasSect}`
         {isDesktop&&view==="obra"&&<div className="dre-work-selector">{dreWorkSelector}</div>}
       </section>
 
+      {(razaoDRE.obra||razaoDRE.consolidado)?.companyClosed&&<Alert role="status">
+        <AlertTitle>Mês fechado</AlertTitle>
+        <AlertDescription>
+          <p>Esta tela recalcula os números com o cadastro de hoje. O valor oficial do fechamento está no DRE da empresa.</p>
+          {navigate&&podeAcessarAba(currentUser,"dre_emp")&&<Btn v="quiet" onClick={()=>navigate("dre_emp",{year,month})}>Abrir DRE da empresa</Btn>}
+        </AlertDescription>
+      </Alert>}
       {exibirAvisoCalculoLocal&&<Alert variant="warning" role="status">
         <AlertTitle>Cálculo local da obra</AlertTitle>
         <AlertDescription>

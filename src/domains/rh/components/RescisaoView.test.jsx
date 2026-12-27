@@ -153,15 +153,21 @@ it('dias do mês fora de 0 a 31 são apontados no campo e não deixam salvar',as
   expect(campo('Dias trabalhados no mês').getAttribute('aria-invalid')).toBe('true');
   await act(async()=>botao('Salvar no histórico').click());
   expect(dispatchCommand).not.toHaveBeenCalled();
-  expect(container.textContent).toContain('caberiam 33 dias');
 });
 
-it('o salário CLT do cadastro só entra no valor mensal quando pedem',async()=>{
+// Decisão do responsável em 26/12/2026: CLT usa o salário do cadastro; o valor continua editável.
+it('CLT com salário no cadastro já vem com o salário e a tela diz de onde veio; sem salário, mantém a diária × 26',async()=>{
   const base=data();Object.assign(base.employees[0],{remunerationMode:'clt',monthlySalary:3100});
+  base.employees.push({...base.employees[0],id:'e2',name:'Bia Reis',monthlySalary:0},{...base.employees[0],id:'e3',name:'Caio Luz',remunerationMode:'daily'});
   await montar({data:base});await escolherAna();
-  expect(campo('Valor mensal').value).toBe('2600');
-  await act(async()=>botao('Usar este salário').click());
-  expect(campo('Valor mensal').value).toBe('3100');expect(botao('Usar este salário')).toBeUndefined();
+  expect(campo('Valor mensal').value).toBe('3100');
+  expect(container.textContent).toContain('Salário CLT do cadastro:');expect(botao('Usar este salário')).toBeUndefined();
+  await escrever(campo('Valor mensal'),'3500');
+  expect(campo('Valor mensal').value).toBe('3500');expect(container.textContent).toContain('Valor alterado à mão.');
+  await escolher('Bia Reis');
+  expect(campo('Valor mensal').value).toBe('2600');expect(container.textContent).toContain('CLT sem salário no cadastro: diária × 26:');
+  await escolher('Caio Luz');
+  expect(campo('Valor mensal').value).toBe('2600');expect(container.textContent).toContain('Diária × 26:');
 });
 
 it('o histórico filtra pela situação',async()=>{
@@ -181,14 +187,41 @@ it('trocar de funcionário não leva dias e descontos de uma pessoa para a outra
   expect(campo('Dias trabalhados no mês').value).toBe('');
 });
 
-it('Adiantamentos avisa que o valor é o original e não abate parcelas; sem adiantamento não há aviso',async()=>{
+// Decisão do responsável em 26/12/2026: o desconto sugerido é o saldo, sem as parcelas de folhas fechadas.
+it('Adiantamentos sugere o saldo depois das folhas fechadas e mostra a conta; sem adiantamento não há aviso',async()=>{
   const base=data();await montar({data:base});await escolherAna();
-  expect(container.textContent).not.toContain('valores originais');
-  base.advances=[{id:'a1',empId:'e1',amount:300,status:'ativo'}];
+  expect(container.textContent).not.toContain('folhas fechadas');
+  const parcela=(n,dueDate)=>({id:`a1:parcela:${n}`,number:n,dueDate,amount:100,status:'programada'});
+  base.advances=[{id:'a1',empId:'e1',date:'2026-07-28',amount:300,status:'ativo',installments:[parcela(1,'2026-08-05'),parcela(2,'2026-08-20'),parcela(3,'2026-09-05')]}];
+  base.titulosFolha=[{id:'t1',employeeId:'e1',periodoInicio:'2026-07-21',periodoFim:'2026-08-05',status:'em_aberto'}];
   base.employees.push({...base.employees[0],id:'e2',name:'Bia Reis'});
-  await montar({data:base});await escolher('Bia Reis');await escolherAna();
-  expect(campo('Adiantamentos').value).toBe('300');
-  expect(container.textContent).toContain('Soma dos valores originais, sem abater as parcelas já descontadas na folha.');
+  await montar({data:base});await escolher('Bia Reis');
+  expect(campo('Adiantamentos').value).toBe('');
+  await escolherAna();
+  expect(campo('Adiantamentos').value).toBe('200');
+  expect(container.textContent.replace(/\s/g,' ')).toContain('Saldo de R$ 200,00: R$ 300,00 menos R$ 100,00 de parcelas em folhas fechadas.');
+  await escrever(campo('Adiantamentos'),'150');
+  expect(campo('Adiantamentos').value).toBe('150');
+});
+
+// Decisão do responsável em 26/12/2026: 30 dias + 3 por ano completo (Lei 12.506/2011), editável.
+it('o aviso prévio sugere 30 dias + 3 por ano completo, mostra a conta e aceita outro número de dias',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true}));vi.spyOn(window,'confirm').mockReturnValue(true);
+  await montar({dispatchCommand});await escolherAna();
+  await escrever(campo('Data de rescisão'),'2028-02-01');await escrever(campo('Motivo da rescisão'),'sem_justa_causa');
+  await escrever(campo('Dias trabalhados no mês'),'0');
+  expect(container.textContent).not.toContain('Dias de aviso prévio');
+  await act(async()=>campo('Aviso prévio').click());
+  const texto=()=>container.textContent.replace(/\s/g,' ');
+  expect(texto()).toContain('Aviso prévio: 39 dias (30 + 3 por ano, 3 anos completos; limite de 90)');
+  expect(texto()).toContain('39 dias x');expect(texto()).toContain('= R$ 3.380,00');
+  expect(campo('Dias de aviso prévio').value).toBe('');
+  await escrever(campo('Dias de aviso prévio'),'45');
+  expect(texto()).toContain('45 dias x');expect(texto()).toContain('= R$ 3.900,00');
+  await escrever(campo('Motivo da rescisão'),'acordo_mutuo');
+  expect(texto()).toContain('45 dias x');expect(texto()).toContain('x 1/2 = R$ 1.950,00');
+  await escrever(campo('Motivo da rescisão'),'pedido_demissao');
+  expect(container.textContent).not.toContain('Dias de aviso prévio');
 });
 
 it('cancelada no histórico a rescisão que ficou sem resposta, salvar o rascunho cria outra',async()=>{

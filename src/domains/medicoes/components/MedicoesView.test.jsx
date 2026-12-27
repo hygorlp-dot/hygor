@@ -239,3 +239,30 @@ it('corrigir só a descrição mantém o valor já emitido, mesmo com a mediçã
   const enviado=dispatch.mock.calls[0][0];
   expect((typeof enviado==='function'?enviado({medicoes:[{id:'m2',version:1}]}):enviado).payload.measurement).toMatchObject({id:'m2',valorPrevisto:200,percentualPeriodo:20});
 });
+
+// L8 (26/12/2026): a prévia mostra só o que será criado e quantas parcelas já existem.
+it('a prévia de gerar parcelas conta só as novas, soma só o valor delas e gera a mesma quantidade',async()=>{
+  const obra={id:'o',name:'Obra A',billingType:'mensal_fixo',contractType:'fixed_labor',parcelaMensal:500,totalParcelas:3,contractStart:'2099-01-01',diaVenc1:5};
+  const dispatch=vi.fn(async()=>({ok:true}));
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  const abrir=medicoes=>act(()=>root.render(<MedicoesView data={{obras:[obra],medicoes,medicoesObra:[]}} currentUser={{id:'u',role:'admin'}} showToast={()=>{}} dispatchCommand={dispatch}/>));
+  const botao=texto=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===texto);
+  abrir([]);
+  act(()=>botao('Gerar parcelas').click());
+  await act(async()=>botao('Gerar 3 parcelas').click());
+  const [primeira]=dispatch.mock.calls[0][0]().payload.measurements;
+  abrir([{...primeira,id:'ja'}]);
+  act(()=>botao('Gerar parcelas').click());
+  const previa=document.querySelector('[role=dialog]').textContent;
+  expect(previa).toMatch(/Total a gerar: R\$\s?1\.000,00/);
+  expect(previa).toContain('2 parcelas novas · 1 já existe e será mantida');
+  expect(previa).not.toMatch(/1\.500,00/);
+  await act(async()=>botao('Gerar 2 parcelas').click());
+  expect(dispatch.mock.calls[1][0]().payload.measurements).toHaveLength(2);
+  // Marcando Substituir, a prévia volta a prometer as três, que é o que será criado.
+  abrir([{...primeira,id:'ja'}]);
+  act(()=>botao('Gerar parcelas').click());
+  act(()=>document.querySelector('[role=dialog] input[type=checkbox]').click());
+  expect(document.querySelector('[role=dialog]').textContent).toMatch(/Total a gerar: R\$\s?1\.500,00[\s\S]*3 parcelas novas/);
+  expect(botao('Gerar 3 parcelas').disabled).toBe(false);
+});
