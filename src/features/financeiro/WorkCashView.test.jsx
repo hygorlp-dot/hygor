@@ -4,6 +4,7 @@ import {afterEach,expect,it,vi} from 'vitest';
 import WorkCashView from './WorkCashView.jsx';
 import {WorkflowContext} from '../workflow/WorkflowNavigation.jsx';
 import {setWorkContextObra,useActiveWorkContextScreen} from '../workflow/work-context.js';
+import {WorkContextStamp} from '../workflow/WorkContextStamp.jsx';
 
 let root,container;
 afterEach(()=>{act(()=>root?.unmount());container?.remove();root=null;});
@@ -132,4 +133,20 @@ it('repetir a entrada que falhou reenvia a mesma chave; corrigir o valor troca s
   const [a,b,c]=dispatch.mock.calls.map(([comando])=>comando);
   expect(b).toEqual(a);
   expect(c.payload.movement.id).toBe(a.payload.movement.id);expect(c.idempotencyKey).not.toBe(a.idempotencyKey);
+});
+
+it('o topo só lista obras com caixa e é o seletor da tela, sem "Obra do caixa"',()=>{
+  const obras=[{id:'o',name:'Obra A',hasCaixa:true,status:'active'},{id:'p',name:'Obra B',status:'active'},{id:'q',name:'Obra C',hasCaixa:true,status:'done'}];
+  const data={obras,caixaObra:[{id:'a',obraId:'q',tipo:'aporte',valor:80,data:'2026-10-01',descricao:'Envio C'}]};
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  try{
+    act(()=>root.render(<WorkflowContext.Provider value={{navigate:vi.fn(),intent:null,scopes:{}}}><WorkContextStamp obras={obras.filter(o=>o.status!=='done')} todasObras={obras}/><WorkCashView data={data} currentUser={{id:'u',role:'admin'}} showToast={()=>{}}/></WorkflowContext.Provider>));
+    const topo=container.querySelector('[data-testid="work-context-stamp"] select');
+    expect([...topo.options].map(o=>o.textContent)).toEqual(['Obra A','Obra C']);
+    expect([...container.querySelectorAll('select')].some(s=>s.labels?.[0]?.textContent.includes('Obra do caixa'))).toBe(false);
+    expect(container.querySelector('#caixa-escopo').textContent).toBe('Escopo: Obra A · segue a Obra em foco');
+    act(()=>{topo.value='q';topo.dispatchEvent(new Event('change',{bubbles:true}));});
+    expect(container.querySelector('#caixa-escopo').textContent).toContain('Obra C');
+    expect(container.textContent).toContain('Envio C');
+  }finally{act(()=>setWorkContextObra(''));}
 });

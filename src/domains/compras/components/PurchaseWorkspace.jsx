@@ -103,7 +103,7 @@ export function PurchaseWorkspace({ model, area, filters, onFiltersChange, onOpe
         {onLayoutChange&&<Select label="Visualização" value={layout} onChange={event=>onLayoutChange(event.target.value)} options={[{value:'table',label:'Tabela'},{value:'kanban',label:'Kanban'}]}/>}
         </WorkspaceFilters>
       </WorkspaceCommandBar>
-    {area === "fila" && <div className="purchase-queue-metrics" aria-label="Prioridades da fila">
+    {area === "fila" && <div className="purchase-queue-metrics" aria-label="Prioridades da fila" aria-describedby="cmp-escopo">
       <RecordAction type="button" aria-pressed={!filters.risk && !filters.stage} onClick={() => patch({risk:"",stage:""})}><span>Em andamento</span><strong>{source.length}</strong><small>{valorOu(totals.valor,source.length)}</small></RecordAction>
       <RecordAction type="button" data-tone={model.overdue>0?"danger":undefined} aria-pressed={filters.risk === "overdue"} onClick={() => patch({risk:"overdue",stage:""})}><span>Prazo vencido</span><strong>{model.overdue}</strong><small>{valorOu(totals.valorAtrasado,model.overdue,"Nenhum vencido")}</small></RecordAction>
       <RecordAction type="button" title="Vence hoje ou nos próximos 3 dias" data-tone={model.attention>0?"warning":undefined} aria-pressed={filters.risk === "soon"} onClick={() => patch({risk:"soon",stage:""})}><span>Vence em até 3 dias</span><strong>{model.attention}</strong><small>{valorOu(resumoDaFila(source.filter(row => row.deadline.tone === "warning")).valor,model.attention,"Nenhum a vencer")}</small></RecordAction>

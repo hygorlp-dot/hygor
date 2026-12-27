@@ -8,6 +8,7 @@ import { Button as DesignSystemButton } from "../../design-system/primitives/But
 import { Dialog as DesignSystemDialog } from "../../design-system/primitives/Dialog.jsx";
 import { FilterBar } from "../../design-system/patterns/FilterBar.jsx";
 import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
+import { WorkScopeNote } from "../../design-system/patterns/WorkScopeNote.jsx";
 import { EmptyState } from "../../design-system/patterns/FeedbackState.jsx";
 import { MobileRecordList } from "../../design-system/data/MobileRecordList.jsx";
 import { RecordListPagination } from "../../design-system/data/RecordListPagination.jsx";
@@ -20,6 +21,7 @@ import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
 import { confirmar } from "../../design-system/confirmacao.js";
 import { useEnvioUnico } from "../../hooks/useEnvioUnico.js";
 import { useWorkflow } from "../workflow/WorkflowNavigation.jsx";
+import { useWorkContextScreen } from "../workflow/work-context.js";
 import { useWorkspaceState } from "../../navigation/workspace-session.jsx";
 
 const limitarNotaFornecedor=n=>Math.max(0,Math.min(100,Math.round(Number(n)||0)));
@@ -31,6 +33,8 @@ const supplierOrdersLabel=count=>contar(count,"pedido","pedidos");
 export function RankingFornecedores({data,showToast,currentUser,dispatchCommand}){
   const {isDesktop,isMobile}=useBreakpoint();
   const {navigate}=useWorkflow();
+  // A Obra em foco não filtra o ranking: o filtro Obra é desta tela.
+  useWorkContextScreen({mode:"company"});
   const [busca,setBusca]=useWorkspaceState("fornecedores","search","");
   const [obraFiltro,setObraId]=useWorkspaceState("fornecedores","work","");
   const [periodo,setPeriodo]=useWorkspaceState("fornecedores","period","12");
@@ -174,7 +178,8 @@ export function RankingFornecedores({data,showToast,currentUser,dispatchCommand}
       <Inp label="Buscar fornecedor" value={busca} onChange={setBusca} placeholder="Nome, CNPJ ou ramo..."/>
       {isMobile?<TaskDisclosure summary="Obra, período e situação"><FilterBar label="Recorte do ranking" layout="grid">{filtrosRanking}</FilterBar></TaskDisclosure>:filtrosRanking}
     </FilterBar>
-    <TaskDisclosure summary="Indicadores de fornecedores" defaultOpen={isDesktop}><section className="supplier-kpis mrc-kpi-strip mrc-kpi-strip--summary">
+    <WorkScopeNote id="fornecedores-escopo" kind={currentUser?.obraId?"acesso":obraId?"obra":"todas"} name={nomeObra(obraId)} period={periodoLabel} source={currentUser?.obraId?"fixa":"local"}/>
+    <TaskDisclosure summary="Indicadores de fornecedores" defaultOpen={isDesktop}><section className="supplier-kpis mrc-kpi-strip mrc-kpi-strip--summary" aria-describedby="fornecedores-escopo">
       <div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Fornecedores avaliados</span><strong className="mrc-kpi__value">{avaliados.length}<small> de {ranking.length}</small></strong></div>
       <div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Propostas analisadas</span><strong className="mrc-kpi__value">{ranking.reduce((s,r)=>s+r.propostas.length,0)}</strong></div>
       <div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Pedidos considerados</span><strong className="mrc-kpi__value">{ranking.reduce((s,r)=>s+r.pedidos.length,0)}</strong></div>

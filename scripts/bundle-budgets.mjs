@@ -182,7 +182,10 @@ export const BUNDLE_BUDGETS = Object.freeze({
   // cada), quase tudo ajuda revisada e estados vazios. O responsável aprovou mais
   // +12 KiB em 24/12/2026 para terminar a leva por módulo. Limites por chunk e
   // de mídia permanecem iguais.
-  totalGzipBytes: 1_913 * 1024,
+  // 26/12/2026: o teto subiu de 1.913 para 1.921 KiB no #389 e o responsável mandou voltar. Com o
+  // #389 e o #391 já na main, ele fixou 1.915 KiB; daqui em diante cada etapa abre espaço
+  // removendo código sem uso, sem novo aumento.
+  totalGzipBytes: 1_915 * 1024,
   genericJavaScriptGzipBytes: 200 * 1024,
   staticMediaTotalBytes: 4 * 1024 * 1024,
   genericStaticMediaBytes: 1 * 1024 * 1024,

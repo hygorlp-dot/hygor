@@ -78,7 +78,7 @@ it('vazio de uma obra indica como ampliar para Todas as obras e zeros ficam marc
  act(()=>[...document.body.querySelectorAll('button')].find(b=>b.textContent.startsWith('Hoje ·')).click());
  const empty=container.querySelector('.arcd-feedback-state');
  expect(empty.textContent).toContain('Nenhum título para hoje · Obra A.');
- expect(empty.textContent).toContain('escolha Todas as obras em Filtros');
+ expect(empty.textContent).toContain('escolha Todas as obras em Obra em foco, no topo da tela');
  const chips=[...container.querySelectorAll('.finance-today__filters > button')];
  expect(chips.find(b=>b.textContent.startsWith('Depois')).hasAttribute('data-empty')).toBe(false);
  expect(chips.find(b=>b.textContent.startsWith('Hoje')).getAttribute('data-empty')).toBe('true');

@@ -81,7 +81,6 @@ export function Ic({ n, s = 16, color }) {
     handshake:"M11 17l2 2a1 1 0 0 0 3-3 M14 14l2.5 2.5a1 1 0 0 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 0 1-1.41 0l-2.12-2.12a1 1 0 0 0-1.41 0L3 12 M18 3l3 3-3 3 M3 21l3-3", // parceria (parceiros)
     clock:    "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 6v6l4 2",
     half:     "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 2v20 M12 7h5 M12 12h7 M12 17h5", // meio período
-    more:     "M3.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0 M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0 M17.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0", // três pontos (menu "Mais ações")
     smartphone:"M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z M12 18h.01", // celular (app de ponto da obra)
     refresh:  "M23 4v6h-6 M1 20v-6h6 M3.51 9a9 9 0 0 1 14.85-3.36L23 10 M1 14l4.64 4.36A9 9 0 0 0 20.49 15",
     // --- Gráficos e dados ---
@@ -134,8 +133,6 @@ export function Ic({ n, s = 16, color }) {
     chevL:    "M15 18l-6-6 6-6",
     chevR:    "M9 18l6-6-6-6",
     chevron:  "M6 9l6 6 6-6",
-    chevUp:   "M18 15l-6-6-6 6",
-    cornerDownRight: "M15 10l5 5-5 5 M4 4v7a4 4 0 0 0 4 4h12", // seta que desce e vira à direita (criar subnível)
     star:     "M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14 2 9.27l6.91-1.01z", // favorito
     // --- Clima (resumo diário) ---
     sun:      "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z M12 1L12 3 M12 21L12 23 M4.22 4.22L5.64 5.64 M18.36 18.36L19.78 19.78 M1 12L3 12 M21 12L23 12 M4.22 19.78L5.64 18.36 M18.36 5.64L19.78 4.22",
@@ -360,9 +357,10 @@ export function ChartPanel({ title, subtitle, legend=[], action, children, heigh
 // conteúdo de cada tela — só o invólucro visual.
 /** @typedef {import("react").ReactNode} ReactNode */
 /** @param {{title:ReactNode, description?:ReactNode, alert?:{tone?:string,text:ReactNode}, stats?:{label:string,value:ReactNode,detail?:ReactNode,color?:string}[], actions?:ReactNode, headingLevel?:number, statsDisclosure?:boolean}} props */
-export function PageHero({title,description,alert,stats,actions,headingLevel=1,statsDisclosure=false}){
+// scope: nota de escopo (WorkScopeNote) entre o título e os indicadores, que apontam para ela.
+export function PageHero({title,description,alert,stats,actions,headingLevel=1,statsDisclosure=false,scope=undefined}){
   const Heading=headingLevel===3?"h3":headingLevel===2?"h2":"h1";
-  const statistics=!!stats?.length&&<div className="page-hero__stats">
+  const statistics=!!stats?.length&&<div className="page-hero__stats" aria-describedby={scope?.props.id}>
     {stats.map(s=><div key={s.label} className="page-hero__stat">
       <p className="page-hero__stat-label">{s.label}</p>
       <p className="page-hero__stat-value" data-tone={semanticToneFromLegacyColor(s.color)}>{s.value}</p>
@@ -379,6 +377,7 @@ export function PageHero({title,description,alert,stats,actions,headingLevel=1,s
       </div>
       {actions&&<div className="page-hero-actions">{actions}</div>}
     </div>
+    {scope}
     {statistics&&(statsDisclosure?<TaskDisclosure summary="Indicadores da área">{statistics}</TaskDisclosure>:statistics)}
   </section>;
 }

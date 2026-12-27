@@ -35,7 +35,7 @@ async function prepare(page,width,mutations){
  await password.fill('piloto-local');
  await password.press('Enter');
  if(width<768)await page.getByRole('combobox',{name:'Áreas do financeiro',exact:true}).selectOption('previsoes');else{await page.getByText('Mais áreas',{exact:true}).click();await page.getByRole('button',{name:'Previsões gerenciais',exact:true}).click();}
- await page.getByLabel('Obra da previsão',{exact:true}).selectOption('all');await page.getByLabel('Data de referência da previsão',{exact:true}).fill('2026-11-02');
+ await page.getByTestId('work-context-stamp').locator('select').selectOption('');await page.getByLabel('Data de referência da previsão',{exact:true}).fill('2026-11-02');
  if(width<768)await page.getByRole('combobox',{name:'Consulta de previsões',exact:true}).selectOption('accounting');else await page.getByRole('button',{name:'Indicadores contábeis',exact:true}).click();
 }
 for(const width of [1440,390])test(`prévia, cancelamento e PDF somente com MARCELL em ${width}px`,async({page},testInfo)=>{
@@ -59,7 +59,7 @@ for(const width of [1440,390])test(`prévia, cancelamento e PDF somente com MARC
  await modal.getByRole('button',{name:'Cancelar',exact:true}).click();
  await expect(modal).toBeHidden();
  expect(popups).toBe(0);
- await expect(page.getByLabel('Obra da previsão',{exact:true})).toHaveValue('all');
+ await expect(page.getByTestId('work-context-stamp').locator('select')).toHaveValue('');await expect(page.locator('#fin-prev-escopo')).toContainText('Todas as obras e empresa');
 
  await docButton.click();
  await expect(generate).toBeEnabled();

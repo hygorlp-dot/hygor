@@ -111,12 +111,13 @@ it('a lista por profissional inclui encargos e feriado e soma o indicador, no to
     expect(linhas()).toEqual([['Bruno Mensalista',3366.18],['Ana Diarista',480]]);
     expect(indicador()).toBe(3846.18);
     expect(linhas().reduce((t,[,v])=>t+v,0)).toBeCloseTo(indicador(),2);
-    const obra=[...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='o2'));
-    await act(async()=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(obra,'o2');obra.dispatchEvent(new Event('change',{bubbles:true}));});
+    // A obra do recorte vem da Obra em foco, no topo.
+    const {setWorkContextObra}=await import('../workflow/work-context.js');
+    await act(async()=>setWorkContextObra('o2'));
     // Na Horizonte, Ana tem um dia e o feriado de 20/11, pago pela obra do último dia trabalhado.
     expect(linhas()).toEqual([['Bruno Mensalista',3366.18],['Ana Diarista',240]]);
     expect(linhas().reduce((t,[,v])=>t+v,0)).toBeCloseTo(indicador(),2);
-  }finally{vi.useRealTimers();}
+  }finally{vi.useRealTimers();const {setWorkContextObra}=await import('../workflow/work-context.js');act(()=>setWorkContextObra(''));}
 });
 
 it('profissional sem obra fica fora da lista e do indicador em todas as obras, e a soma continua fechando',async()=>{
@@ -134,4 +135,22 @@ it('profissional sem obra fica fora da lista e do indicador em todas as obras, e
     expect(linhas.map(([nome])=>nome)).not.toContain('Caio Sem Obra');
     expect(linhas.reduce((t,[,v])=>t+v,0)).toBeCloseTo(indicador,2);
   }finally{vi.useRealTimers();}
+});
+
+it('o Painel analítico segue o topo, sem "Escopo da análise", e a aba Caixa de obra deixa o topo em "Empresa"', async () => {
+  const { WorkContextStamp } = await import('../workflow/WorkContextStamp.jsx');
+  const { setWorkContextObra } = await import('../workflow/work-context.js');
+  act(() => setWorkContextObra(''));
+  try {
+    await act(async () => root.render(<><WorkContextStamp obras={data.obras}/><RelatoriosView data={data} showToast={vi.fn()} currentUser={{ id: 'a', role: 'admin' }}/></>));
+    const topo = () => container.querySelector('[data-testid="work-context-stamp"]');
+    expect([...container.querySelectorAll('select')].some(s => s.labels?.[0]?.textContent.includes('Escopo da análise'))).toBe(false);
+    const select = topo().querySelector('select');
+    await act(async () => { select.value = 'o2'; select.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(container.querySelector('#relat-escopo').textContent).toMatch(/^Escopo: Obra Horizonte · .+ · segue a Obra em foco$/);
+    await act(async () => botao('Caixa de obra').click());
+    expect(topo().querySelector('select')).toBeNull();
+    expect(topo().textContent).toBe('EscopoEmpresa · todas as obras');
+    expect(container.textContent).toContain('A Obra em foco não filtra esta tela');
+  } finally { act(() => setWorkContextObra('')); }
 });

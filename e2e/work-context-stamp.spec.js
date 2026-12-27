@@ -301,10 +301,13 @@ test('a obra do carimbo vale para Planejamento e Avanço físico, nos dois senti
 
 test('Compras e Financeiro seguem o carimbo, inclusive em "Todas as obras"',async({page})=>{
   const errors=await enter(page,'cmp');
-  const comprasObra=page.getByRole('group',{name:'Comandos de Compras'}).getByLabel('Obra',{exact:true});
-  await expect(comprasObra).toHaveValue('all');await expect(stamp(page)).toHaveValue('');
+  // O topo é o seletor de obra das duas telas; a nota Escopo diz o que está na tela.
+  const compras=page.getByRole('group',{name:'Comandos de Compras'});
+  const comprasEscopo=compras.locator('#cmp-escopo');
+  await expect(compras.getByLabel('Obra',{exact:true})).toHaveCount(0);
+  await expect(comprasEscopo).toHaveText('Escopo: Todas as obras · segue a Obra em foco');await expect(stamp(page)).toHaveValue('');
   await stamp(page).selectOption('b');
-  await expect(comprasObra).toHaveValue('b');
+  await expect(comprasEscopo).toHaveText('Escopo: Obra Residencial Horizonte · segue a Obra em foco');
   async function open(label){
     await page.keyboard.press('Control+k');
     const search=page.getByPlaceholder('Buscar obra, lead, pedido, funcionário, tela...');
@@ -313,14 +316,14 @@ test('Compras e Financeiro seguem o carimbo, inclusive em "Todas as obras"',asyn
   }
   await open('Gestão financeira');
   const finance=page.getByRole('group',{name:'Comandos do Financeiro'});
-  await finance.getByRole('button',{name:/^Filtros/}).click();
-  const finObra=finance.getByLabel('Obra',{exact:true});
-  await expect(finObra).toHaveValue('b');
-  // "Todas as obras" na tela limpa o carimbo; o carimbo vazio volta Compras a "Todas".
-  await finObra.selectOption('all');
-  await expect(stamp(page)).toHaveValue('');
+  await expect(finance.getByLabel('Obra',{exact:true})).toHaveCount(0);
+  await expect(stamp(page)).toHaveValue('b');
+  await expect(page.locator('#fin-escopo')).toContainText('Obra Residencial Horizonte');
+  // "Todas as obras" no topo limpa o carimbo; o carimbo vazio volta Compras a "Todas".
+  await stamp(page).selectOption('');
+  await expect(page.locator('#fin-escopo')).toContainText('Todas as obras');
   await open('Compras');
-  await expect(comprasObra).toHaveValue('all');
+  await expect(comprasEscopo).toContainText('Todas as obras');
   expect(errors).toEqual([]);
 });
 
@@ -351,7 +354,8 @@ test('Estoque, Licenciamento, Marcos e Curva A e Terceirizados seguem o carimbo'
   // Começa em Compras: o Planejamento grava o plano ao trocar de obra, e a API
   // simulada deste teste não confirma gravações.
   const errors=await enter(page,'cmp');
-  const cadastroObra=page.locator('.terceiros-registry-filters').getByLabel('Obra',{exact:true});
+  // Terceirizados não tem seletor de obra próprio: a nota de escopo diz a obra do topo.
+  const tercEscopo=page.locator('#terc-escopo');
   async function open(label){
     await page.keyboard.press('Control+k');
     const search=page.getByPlaceholder('Buscar obra, lead, pedido, funcionário, tela...');
@@ -372,18 +376,23 @@ test('Estoque, Licenciamento, Marcos e Curva A e Terceirizados seguem o carimbo'
     await expect(stamp(page),label).toHaveValue('b');
     // Licenciamento e Marcos só mostram seletor próprio quando há obra concluída.
     if(['Licenciamento','Marcos e Curva A'].includes(label))await expect(screenObra(page),label).toHaveCount(0);
-    else await expect(label==='Terceirizados'?cadastroObra:screenObra(page),label).toHaveValue('b');
+    else if(label==='Terceirizados'){
+      await expect(screenObra(page),label).toHaveCount(0);
+      await expect(tercEscopo,label).toHaveText('Escopo: Obra Residencial Horizonte · segue a Obra em foco');
+    }
+    else await expect(screenObra(page),label).toHaveValue('b');
   }
-  // "Todas as obras" nos Terceirizados limpa o carimbo. Com o carimbo vazio o
+  // "Todas as obras" no topo, nos Terceirizados, limpa o carimbo. Com o carimbo vazio o
   // Estoque abre na primeira obra; trocar a obra nele grava o carimbo.
-  await cadastroObra.selectOption('all');
-  await expect(stamp(page)).toHaveValue('');
+  await stamp(page).selectOption('');
+  await expect(tercEscopo).toHaveText('Escopo: Todas as obras · segue a Obra em foco');
   await open('Estoque');
   await expect(screenObra(page)).toHaveValue('a');
   await screenObra(page).selectOption('b');
   await expect(stamp(page)).toHaveValue('b');
   await open('Terceirizados');
-  await expect(cadastroObra).toHaveValue('b');
+  await expect(stamp(page)).toHaveValue('b');
+  await expect(tercEscopo).toHaveText('Escopo: Obra Residencial Horizonte · segue a Obra em foco');
   expect(errors).toEqual([]);
 });
 
@@ -409,16 +418,16 @@ const abrirPeriodo=async page=>{const linha=page.locator('main summary').filter(
 
 test('Relatórios mensais de mão de obra seguem o carimbo, inclusive em "Todas as obras"',async({page})=>{
   const errors=await enter(page,'relat');
-  const escopo=page.locator('main').getByLabel('Escopo da análise',{exact:true});
-  await expect(escopo).toHaveValue('all');
+  // O Painel analítico não repete o seletor: o topo escolhe e a nota diz o escopo.
+  const escopo=page.locator('#relat-escopo');
+  await expect(page.locator('main').getByLabel('Escopo da análise',{exact:true})).toHaveCount(0);
+  await expect(escopo).toContainText('Todas as obras');
   await stamp(page).selectOption('b');
-  await expect(escopo).toHaveValue('b');
-  // Trocar o escopo na tela atualiza o carimbo; "Todas as obras" limpa.
-  await abrirPeriodo(page);
-  await escopo.selectOption('a');
-  await expect(stamp(page)).toHaveValue('a');
-  await escopo.selectOption('all');
-  await expect(stamp(page)).toHaveValue('');
+  await expect(escopo).toContainText('Obra Residencial Horizonte');
+  await stamp(page).selectOption('a');
+  await expect(escopo).toContainText('Obra Residencial Alameda');
+  await stamp(page).selectOption('');
+  await expect(escopo).toContainText('Todas as obras');
   expect(errors).toEqual([]);
 });
 
@@ -436,11 +445,12 @@ for(const theme of ['marcell','noite','vidro'])test(`Relatórios exibem os filtr
   await abrirPeriodo(page);
   await month.selectOption('2026-9');
   await stamp(page).selectOption('b');
-  await expect(main.getByLabel('Escopo da análise',{exact:true})).toHaveValue('b');
+  await expect(main.locator('#relat-escopo')).toContainText('Obra Residencial Horizonte');
   await page.screenshot({path:info.outputPath('painel-analitico.png'),animations:'disabled'});
   await openReport('caixa','Caixa de obra');
   await expect(month).toHaveCount(0);
-  await expect(main.getByRole('note').filter({hasText:'Escopo do caixa de obra'})).toContainText('Saldo acumulado');
+  await expect(main.getByRole('note').filter({hasText:'Saldo acumulado'})).toContainText('Empresa · todas as obras');
+  await expect(page.getByTestId('work-context-stamp')).toHaveText('EscopoEmpresa · todas as obras');
   await openReport('compras','Relatório de compras');
   await expect(month).toHaveCount(0);
   await expect(main.getByLabel('De',{exact:true})).toBeVisible();
@@ -455,17 +465,29 @@ for(const theme of ['marcell','noite','vidro'])test(`Relatórios exibem os filtr
 });
 
 test('DRE obras identifica a obra consultada independentemente do carimbo',async({page})=>{
-  const errors=await enter(page,'dre',data,'noite');
-  const main=page.locator('main');
-  const scope=main.getByRole('note').filter({hasText:'Recorte deste DRE'});
+  const errors=await enter(page,'cmp',data,'noite');
+  async function open(label){
+    await page.keyboard.press('Control+k');
+    const search=page.getByPlaceholder('Buscar obra, lead, pedido, funcionário, tela...');
+    await search.fill(label);
+    await search.locator('xpath=../..').getByRole('button').filter({hasText:label}).first().click();
+  }
   await stamp(page).selectOption('a');
-  await expect(scope).toContainText('Consolidado do seu acesso');
+  await open('DRE obras');
+  const main=page.locator('main');
+  const scope=main.locator('#dre-escopo');
+  const topo=page.getByTestId('work-context-stamp');
+  // Consolidado é da empresa: o topo diz isso, sem escolha.
+  await expect(scope).toContainText('Empresa · todas as obras');
+  await expect(topo).toHaveText('EscopoEmpresa · todas as obras');
   const view=main.getByLabel('Visão do DRE',{exact:true});
   if(await view.isVisible())await view.selectOption('obra');
   else await main.getByRole('button',{name:/^Por obra/}).click();
   await main.getByLabel('Obra em análise',{exact:true}).selectOption('b');
   await expect(scope).toContainText(/Obra Residencial Horizonte.*novembro 2026.*mês completo/i);
-  await expect(stamp(page)).toHaveValue('a');
+  // Em "Por obra" o topo mostra só a obra em análise; o carimbo não muda.
+  await expect(topo).toHaveText('ObraResidencial Horizonte');
+  expect(await page.evaluate(()=>sessionStorage.getItem('arcd_obra_contexto'))).toBe('a');
   expect(errors).toEqual([]);
 });
 
@@ -526,6 +548,9 @@ for(const theme of ['marcell','noite','vidro'])test(`Equipes conta situações d
     await expect(active.locator('.mrc-kpi__value')).toHaveText(String(count));
   };
   await team.getByRole('heading',{name:'Equipes',exact:true}).waitFor();
+  // Equipes é tela da empresa: o topo só diz isso, sem seletor.
+  await expect(page.getByTestId('work-context-stamp')).toHaveText(/Empresa · todas as obras/);
+  await expect(page.getByTestId('work-context-stamp').locator('select')).toHaveCount(0);
   await assertActive(3);
   const allocation=team.getByLabel('Filtrar por lotação',{exact:true});
   if(!await allocation.isVisible())await team.getByRole('button',{name:'Filtros',exact:true}).click();
@@ -538,7 +563,8 @@ for(const theme of ['marcell','noite','vidro'])test(`Equipes conta situações d
   expect(errors).toEqual([]);
 });
 
-for(const theme of ['marcell','noite','vidro'])test(`Terceirizados distingue o filtro do cadastro do resumo e das filas · ${theme}`,async({page},info)=>{
+// Decisão do responsável (Etapa B): resumo, filas e cadastro seguem a mesma obra, a do topo.
+for(const theme of ['marcell','noite','vidro'])test(`Terceirizados: resumo, filas e cadastro seguem a Obra em foco · ${theme}`,async({page},info)=>{
   const state=structuredClone(data);
   state.terceirizados=[
     {id:'terc-a',obraId:'a',name:'Equipe Alfa',specialty:'outros',active:true,contractValue:1000,etapas:[]},
@@ -546,13 +572,48 @@ for(const theme of ['marcell','noite','vidro'])test(`Terceirizados distingue o f
   ];
   const errors=await enter(page,'terc',state,theme);
   const main=page.locator('main');
-  await main.locator('.terceiros-registry-filters').getByLabel('Obra',{exact:true}).selectOption('b');
   await expect(main.getByRole('region',{name:'Resumo dos terceirizados'})).toContainText('todas as obras');
   await expect(main.getByRole('region',{name:'Resumo dos terceirizados'})).toContainText('3.000,00');
+  await expect(main.locator('.terceiros-registry-filters').getByLabel('Obra',{exact:true})).toHaveCount(0);
+  await stamp(page).selectOption('b');
+  await expect(main.locator('#terc-escopo')).toHaveText('Escopo: Obra Residencial Horizonte · segue a Obra em foco');
+  await expect(main.getByRole('region',{name:'Resumo dos terceirizados'})).toContainText('nesta obra');
+  await expect(main.getByRole('region',{name:'Resumo dos terceirizados'})).toContainText('2.000,00');
+  await expect(main.getByRole('region',{name:'Resumo dos terceirizados'})).not.toContainText('3.000,00');
   await expect(main.getByText('1 contrato encontrado',{exact:true})).toBeVisible();
   await expect(main.getByText('Equipe Beta',{exact:true}).first()).toBeVisible();
   await expect(main.getByText('Equipe Alfa',{exact:true})).toHaveCount(0);
   await page.screenshot({path:info.outputPath('terceiros-resumo-e-cadastro.png'),animations:'disabled'});
+  expect(errors).toEqual([]);
+});
+
+test('Terceirizados: Pagamentos segue a Obra em foco e, no detalhe da obra, vale a obra fixa',async({page},info)=>{
+  const state=structuredClone(data);
+  const semanal=(id,obraId,name)=>({id,obraId,name,specialty:'outros',active:true,situacao:'andamento',tipoContrato:'semanal',weeklyRate:700,contractValue:0,startDate:'2026-01-01',etapas:[]});
+  state.terceirizados=[semanal('terc-a','a','Equipe Alfa'),semanal('terc-b','b','Equipe Beta')];
+  const mobile=page.viewportSize().width<768;
+  const errors=await enter(page,'terc',state);
+  const main=page.locator('main');
+  const visao=async(id,label)=>{const sel=main.getByRole('combobox',{name:'Selecionar visão',exact:true});if(await sel.isVisible())await sel.selectOption(id);else await main.getByRole('button',{name:new RegExp(`^${label}`)}).first().click();};
+  await visao('pagamentos','Pagamentos');
+  const lista=main.locator('.terceiros-payment-list');
+  await expect(lista).toContainText('Equipe Alfa');await expect(lista).toContainText('Equipe Beta');
+  await stamp(page).selectOption('b');
+  await expect(main.locator('#terc-escopo')).toHaveText('Escopo: Obra Residencial Horizonte · segue a Obra em foco');
+  await expect(lista).toContainText('Equipe Beta');await expect(lista).not.toContainText('Equipe Alfa');
+  await expect(main.getByLabel('Obra',{exact:true})).toHaveCount(0);
+  // Detalhe da obra: a obra é fixa e o topo só mostra o nome dela.
+  await page.evaluate(()=>{location.hash='#/obras';});
+  await main.getByRole('article').filter({hasText:'Residencial Alameda'}).getByRole('button',{name:/^Abrir obra/}).click();
+  if(mobile)await main.getByRole('combobox',{name:'Telas da obra',exact:true}).selectOption('terc');
+  else{await main.getByRole('button',{name:'RH',exact:true}).click();await main.getByRole('button',{name:'Terceiros',exact:true}).click();}
+  await expect(main.locator('#terc-escopo')).toHaveText('Escopo: Obra Residencial Alameda');
+  await expect(page.getByTestId('work-context-stamp')).toContainText('Residencial Alameda');
+  await expect(page.getByTestId('work-context-stamp').locator('select')).toHaveCount(0);
+  await visao('pagamentos','Pagamentos');
+  await expect(main.locator('.terceiros-payment-list')).toContainText('Equipe Alfa');
+  await expect(main.locator('.terceiros-payment-list')).not.toContainText('Equipe Beta');
+  await page.screenshot({path:info.outputPath('terceiros-obra-fixa-pagamentos.png'),animations:'disabled'});
   expect(errors).toEqual([]);
 });
 
@@ -619,9 +680,10 @@ test('Ponto geral e Ponto eletrônico seguem o carimbo; o lançamento diário n�
 test('o topo mostra a obra que a tela usa de fato e some onde não vale',async({page})=>{
   const errors=await enter(page,'home');
   const caixa=page.getByTestId('work-context-stamp');
-  // Dashboard não segue o carimbo: sem topo.
+  // Dashboard não segue o carimbo: o topo só diz que a tela é da empresa, sem escolha.
   await expect(page.locator('.arcd-main')).toBeVisible();
-  await expect(caixa).toHaveCount(0);
+  await expect(caixa).toHaveText('EscopoEmpresa · todas as obras');
+  await expect(stamp(page)).toHaveCount(0);
   async function open(label){
     await page.keyboard.press('Control+k');
     const search=page.getByPlaceholder('Buscar obra, lead, pedido, funcionário, tela...');
@@ -645,13 +707,14 @@ test('o topo mostra a obra que a tela usa de fato e some onde não vale',async({
 });
 
 test('usuário vinculado a uma obra trabalha nela nas telas que seguem o carimbo',async({page})=>{
-  // O topo mostra só o nome da obra (não há escolha); as telas não podem cair em
-  // "Todas as obras" nem herdar a obra deixada por outra pessoa no mesmo navegador.
+  // As telas abrem na obra dele, sem cair em "Todas as obras" nem herdar a obra
+  // deixada por outra pessoa no mesmo navegador.
   await page.addInitScript(()=>{if(!sessionStorage.getItem('arcd_obra_contexto_teste')){sessionStorage.setItem('arcd_obra_contexto','b');sessionStorage.setItem('arcd_obra_contexto_teste','1');}});
   const errors=await enter(page,'cmp',data,'marcell',{...profile,id:'obra-a',role:'compras',obraId:'a'});
-  await expect(page.getByTestId('work-context-stamp')).toContainText('Residencial Alameda');
-  const comprasObra=page.getByRole('group',{name:'Comandos de Compras'}).getByLabel('Obra',{exact:true});
-  await expect(comprasObra).toHaveValue('a');
+  await expect(page.getByRole('group',{name:'Comandos de Compras'}).locator('#cmp-escopo')).toContainText('Obra Residencial Alameda');
+  // Onde a tela aceita "Todas", o topo deixa escolher entre a obra dele e "Todo o seu acesso"; abre na obra dele.
+  await expect(stamp(page)).toHaveValue('a');
+  await expect(stamp(page).locator('option')).toHaveText(['Todo o seu acesso','Residencial Alameda']);
   expect(await page.evaluate(()=>sessionStorage.getItem('arcd_obra_contexto'))).toBe('a');
   expect(errors).toEqual([]);
 });

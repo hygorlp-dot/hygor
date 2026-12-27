@@ -206,10 +206,10 @@ Use perfil administrador ou financeiro e confira a obra e a data de referência.
 ### Como fazer
 
 1. Em Financeiro, abra Mais áreas e escolha Previsões gerenciais. No celular, use Áreas do financeiro.
-2. Escolha Caixa de 13 semanas, Custo final por obra, Previsão de mão de obra, Indicadores da obra, Relatório para diretoria ou Indicadores contábeis. No celular, use Consulta de previsões. O relatório abre no Resumo do CEO; expanda Obra e referência para conferir ou mudar esse contexto.
+2. Escolha Caixa de 13 semanas, Custo final por obra, Previsão de mão de obra, Indicadores da obra, Relatório para diretoria ou Indicadores contábeis. No celular, use Consulta de previsões. O relatório abre no Resumo do CEO; a obra é a da Obra em foco, no topo, e Referência guarda a data.
 3. Confira as fontes, preencha as premissas e consulte a memória antes de interpretar o resultado.
 4. Exporte o CSV para guardar o cenário. Em Relatório para diretoria, abra Exportar relatório e escolha Exportar relatório executivo CSV ou Preparar apresentação / PDF.
-5. Para rentabilidade, liquidez e endividamento da empresa inteira, escolha Indicadores contábeis e Todas as obras e empresa. Importe e confira o balancete em Bases e conferência.
+5. Para rentabilidade, liquidez e endividamento da empresa inteira, escolha Indicadores contábeis e, em Obra em foco, no topo, Todas as obras. Importe e confira o balancete em Bases e conferência.
 
 ### Como conferir se deu certo
 
@@ -231,7 +231,7 @@ Use perfil administrador ou financeiro. Confira orçamento de controle, início 
 
 ### Como fazer
 
-1. Em Previsões gerenciais, escolha Relatório para diretoria. O Relatório executivo por obra abre no Resumo do CEO. Expanda Obra e referência para escolher Obra da previsão e Data de referência da previsão. Todas as obras e empresa compara as obras; só nesse recorte aparece o total de despesas da empresa sem rateio.
+1. Em Previsões gerenciais, escolha Relatório para diretoria. O Relatório executivo por obra abre no Resumo do CEO. A obra é a da Obra em foco, no topo; expanda Referência para escolher Data de referência da previsão. Todas as obras e empresa compara as obras; só nesse recorte aparece o total de despesas da empresa sem rateio.
 2. Abra Ajustar período e saldo e preencha Início do relatório executivo, com até 12 competências mensais. Custos e receitas usam meses inteiros; pagamentos usam as datas exatas. Gastos incorridos acumulados incluem os meses anteriores ao início.
 3. Preencha Saldo inicial do caixa executivo (R$) se tiver o valor confirmado. Sem ele, entradas e saídas aparecem, mas saldo e necessidade de cobertura ficam indisponíveis. Confira o saldo de novo ao trocar obra ou referência.
 4. No Resumo do CEO, leia os três totais, o aviso de cobertura, a necessidade máxima de cobertura e o menor saldo diário das 13 semanas. Em Sinais financeiros da carteira, veja o vencido a receber, as compras a faturar e a variação do custo. Em Sinais de prazo por obra, compare atrasos, falta de levantamento e entregas próximas. Use Conferir pendências para ver obra, data, registro e a Providência indicada; a correção é feita na área de origem.
@@ -262,7 +262,7 @@ Use perfil administrador ou financeiro. Confira orçamento de controle, diários
 
 ### Como fazer
 
-1. Em Previsões gerenciais, escolha Indicadores da obra. Em Obra da previsão, selecione uma obra; Todas as obras e empresa não reúne os indicadores.
+1. Em Previsões gerenciais, escolha Indicadores da obra. Escolha uma obra em Obra em foco, no topo; Todas as obras e empresa não reúne os indicadores.
 2. Confira Data de referência da previsão, que também encerra o período. Em Janela dos indicadores, escolha Últimos 7 dias, Últimos 28 dias ou Últimos 90 dias. Para outro início, preencha Período inicial dos indicadores; o limite é 366 dias.
 3. Leia Avanço ponderado do orçamento, PPC das semanas verificadas e Cobertura dos diários nos dias com presença. Não disponível indica base insuficiente: confira os avisos.
 4. Em Produtividade por serviço e função, abra Amostra para conferir dias, diários, horas, produção e Ponto de origem. Compare a RUP com o período anterior de mesma duração.
@@ -289,7 +289,7 @@ Consultar entradas e saídas previstas em treze intervalos consecutivos de sete 
 
 ### Antes de começar
 
-Confira a obra, a data de referência e a conta prevista. Na carteira financeira, obra e data ficam em Obra, data e outras previsões.
+Confira a obra (Obra em foco, no topo; o Escopo repete a escolha), a data de referência e a conta prevista. Na carteira financeira, a data fica em Data e outras previsões.
 
 ### Como fazer
 
@@ -528,7 +528,7 @@ Identificar o que precisa de atenção e acompanhar as obras.
 
 ### Antes de começar
 
-O painel mostra as informações liberadas para o seu perfil. Obra em foco não filtra o painel.
+O painel mostra o que seu perfil acessa (todas as obras ou só a sua). Obra em foco não o filtra.
 
 ### Como fazer
 
@@ -558,7 +558,7 @@ Acompanhar os indicadores em uma tela de apresentação, como uma TV no escritó
 
 ### Antes de começar
 
-Confirme a hora de Última sincronização, no rodapé. O painel se atualiza sozinho a cada minuto e meio.
+Confirme a hora de Última sincronização, no rodapé, e o Escopo no cabeçalho: obras ativas da empresa ou a sua obra. O painel se atualiza sozinho a cada minuto e meio.
 
 ### Como fazer
 
@@ -995,7 +995,7 @@ Confirme a obra e o material necessário.
 
 ### Como fazer
 
-1. Na Fila de trabalho, abra Filtros e escolha Tabela ou Kanban em Visualização. Na Tabela sem agrupamento, clique em Registro / obra ou Prazo para mudar a ordem. Busca, obra, etapa e prazo valem para as duas. O campo Obra da barra (Muda a Obra em foco) também troca a obra de telas como Financeiro, Estoque, Planejamento e Diário de obra; Dashboard e DRE empresa não seguem essa escolha.
+1. Na Fila de trabalho, abra Filtros e escolha Tabela ou Kanban em Visualização. Na Tabela sem agrupamento, clique em Registro / obra ou Prazo para mudar a ordem. Busca, obra, etapa e prazo valem para as duas. A obra vem do topo (Obra em foco) e vale também para Financeiro, Estoque, Planejamento e Diário de obra; Escopo, acima da fila, diz a obra da tela.
 2. Sem compras na fila, use Começar uma solicitação: é o primeiro passo de toda compra. Antes, confira o estoque e os pedidos em aberto.
 3. Clique no código para abrir a ficha rápida e use a Próxima ação para continuar. Analisar solicitação leva à solicitação em Solicitar; confira o número destacado antes de agir.
 4. Compare as propostas e condições, registre a decisão e acompanhe o pedido. Aprovações pendentes ficam sinalizadas, sem impedir o andamento.
@@ -1325,7 +1325,7 @@ Tenha nome ou documento do fornecedor para evitar duplicidade.
 2. Confira contatos, identificação e informações disponíveis.
 3. Consulte as avaliações e o histórico para apoiar a escolha na compra.
 4. Na lista, Anterior e Próxima mostram até 12 registros por página. A busca, os totais e os relatórios consideram a lista completa.
-5. No celular, use Buscar fornecedor e abra Obra, período e situação para alterar o recorte. No ranking, confira o período e a quantidade de pedidos. Toque no nome do fornecedor para ver a nota, as propostas e os documentos de frete da amostra. Em Pedidos da amostra, expanda um pedido para conferir o valor, a cotação vinculada, o prazo cotado e as remessas recebidas com data prevista. Use Abrir pedido, quando disponível, para consultar os itens e os recebimentos na ficha de Compras. Abra Como a nota é calculada para consultar os critérios. Uma nota com poucos registros tem uma base limitada.
+5. No celular, use Buscar fornecedor e abra Obra, período e situação para alterar o recorte; o Escopo repete o recorte e a Obra em foco não muda. No ranking, confira o período e a quantidade de pedidos. Toque no nome do fornecedor para ver a nota, as propostas e os documentos de frete da amostra. Em Pedidos da amostra, expanda um pedido para conferir o valor, a cotação vinculada, o prazo cotado e as remessas recebidas com data prevista. Use Abrir pedido, quando disponível, para consultar os itens e os recebimentos na ficha de Compras. Abra Como a nota é calculada para consultar os critérios. Uma nota com poucos registros tem uma base limitada.
 6. Sem nenhum cadastro, o ranking mostra Nenhum fornecedor cadastrado; use Cadastrar fornecedor. Se todos estiverem inativos, use Mostrar inativos. Para ver ativos e inativos juntos, use Situação; os inativos aparecem sem posição. Se o CNPJ já estiver cadastrado, use Abrir cadastro existente; o sistema não aceita dois cadastros com o mesmo CNPJ. Se a busca não achar ninguém, use Limpar busca. Obra e Período mudam as notas, não quais fornecedores aparecem.
 
 ### Como conferir se deu certo
@@ -1348,7 +1348,7 @@ Selecione a obra e os materiais que quer analisar.
 
 ### Como fazer
 
-1. Com o filtro Obra, classe ABC, prazos, indicadores e economia são só dessa obra; a quantidade de todas as obras aparece ao lado.
+1. Com o filtro Obra, classe ABC, prazos, indicadores e economia são só dessa obra; a quantidade de todas as obras aparece ao lado. O Escopo, acima dos indicadores, repete o filtro; ele não muda a Obra em foco.
 2. Escolha a consulta de curva, preços ou alertas.
 3. Se a curva estiver vazia por causa de uma só obra, o aviso Nenhum material na curva diz o que falta nela. Com várias obras, abra O que falta em cada obra e confira cada uma. Use Abrir Orçamento ou Abrir Planejamento para consultar a obra, se seu perfil permitir.
 4. Localize o material e confira unidade, período e fornecedor. Compare registros equivalentes e consulte a origem quando houver diferença.
@@ -1454,7 +1454,7 @@ Confira a empresa e a obra em foco. Para remuneração, pagamentos e gestão de 
 
 ### Como fazer
 
-1. Use Pesquisar na equipe. No celular, abra Filtros para combinar Situação da equipe, Filtrar por lotação, Regime da equipe e Pendências da equipe. Recolher os filtros não apaga as escolhas.
+1. Use Pesquisar na equipe. No celular, abra Filtros para combinar Situação da equipe, Filtrar por lotação, Regime da equipe e Pendências da equipe. Recolher os filtros não apaga as escolhas. O Escopo repete a lotação; a Obra em foco não filtra esta tela.
 2. Todas as situações, Ativos, A conferir e Sem lotação resumem a busca, a lotação e o regime. A lista aplica também a situação e as pendências escolhidas; por isso pode conter menos funcionários que o resumo.
 3. Confira função, regime e unidade da remuneração, lotação, admissão, pendências e situação. Não informada indica ausência de valor válido; não significa remuneração zero. CLT mensal e Contrato MEI mostram o valor mensal cadastrado.
 4. O nome abre a ficha para RH e administradores; para outros perfis, abre a consulta, onde fica Ficha em PDF. Selecione Funcionário, Lotação ou Admissão no cabeçalho para ordenar. Consultar abre um painel lateral no computador e uma ficha de tela inteira no celular. Voltar à equipe conserva busca, filtros, página e posição.
@@ -1539,7 +1539,7 @@ Confira a obra, o prestador e o contrato.
 
 ### Como fazer
 
-1. Confira o resumo no topo. Na central, os totais e as filas incluem todas as obras disponíveis no seu acesso. O filtro Obra vale para o Quadro e o Cadastro. Em Obras, o resumo e as filas acompanham a obra aberta.
+1. Confira o Escopo e o resumo. Na central, o resumo, as filas, o Quadro, o Cadastro e os Pagamentos seguem a Obra em foco, no topo; Todas as obras inclui todo o seu acesso. Em Obras, eles acompanham a obra aberta.
 2. Localize ou cadastre o contrato conforme sua permissão.
 3. Confira escopo, valores, itens e documentos.
 4. Acompanhe medições e saldos no contrato correto. Custo semanal só aparece quando há contrato pago por semana. Vincular e conferir exige nota fiscal e medição da mesma obra, inclusive nos rateios.
@@ -1736,7 +1736,7 @@ Selecione a obra e a competência desejada.
 ### Como fazer
 
 1. No celular, escolha Visão do DRE e abra Período de análise para mudar ano, mês ou apuração.
-2. No Resumo por obra, toque no nome da obra; com mais de 8 obras, use também Pesquisar obra no resumo do DRE. A busca e a página da lista não mudam os totais nem o relatório. Confira Recorte deste DRE para ver a obra, o mês e a apuração exibidos.
+2. No Resumo por obra, toque no nome da obra; com mais de 8 obras, use também Pesquisar obra no resumo do DRE. A busca e a página da lista não mudam os totais nem o relatório. Confira Escopo para ver a obra, o mês e a apuração exibidos.
 3. Abra Demonstrativo da obra para ler as linhas detalhadas, ou toque em um indicador para conferir os movimentos de origem. No celular, abra Demonstrativo consolidado completo para ver todas as linhas.
 4. Compare com as medições e demais registros da mesma obra e período. Em Compras, Abrir DRE desta competência e Conferir medição no DRE levam ao detalhe do custo de origem.
 5. DRE PDF e Excel completo ficam no cabeçalho. Para cancelar uma despesa, abra o menu ⋯ e informe o motivo.
@@ -1764,7 +1764,7 @@ Organizar a rotina de documentos, pagamentos, caixa e resultado.
 
 ### Antes de começar
 
-Confira a obra e o período antes de trabalhar.
+Escolha a obra no topo e confira Escopo e o período.
 
 ### Como fazer
 
@@ -1799,7 +1799,7 @@ Confira data e obra. Saldo em aberto não é saldo de caixa.
 5. Use a Próxima ação para revisar a origem ou registrar a operação permitida. Clique no nome para abrir a ficha rápida; Consultar detalhamento mostra a origem e os documentos. Em uma despesa da obra sem baixa, use Informar vencimento e Salvar vencimento para levá-la ao Caixa de 13 semanas. O valor e a competência não mudam.
 6. Em A receber, abra Ver cobrança para consultar o total das locações da obra. Confira cada fatura e seu vencimento antes de cobrar. A previsão de caixa usa as datas das faturas. Cobrar pelo WhatsApp prepara o texto para você conferir e enviar.
 7. Use Criar lembrete, escolha a data e salve. O aviso aparece na fila do seu usuário, neste navegador. Feche a ficha para retomar a fila.
-8. Com a fila vazia, a mensagem diz se o recorte é de uma obra ou de Todas as obras; amplie em Filtros, no campo Obra. Em A pagar sem títulos, Receber documento fiscal abre o cadastro da nota. Para o saldo das contas bancárias, use Caixa por conta.
+8. Com a fila vazia, a mensagem diz se o recorte é de uma obra ou de Todas as obras; amplie em Obra em foco, no topo. Em A pagar sem títulos, Receber documento fiscal abre o cadastro da nota. Para o saldo das contas bancárias, use Caixa por conta.
 9. Em A receber, escolha Novo valor a receber. Informe quem vai pagar, o valor de cada cobrança e o primeiro vencimento. Escolha Rateio da sala para reembolso de despesas compartilhadas, Aporte de sócio para entrada de capital ou Serviço ou projeto para um serviço ainda sem cobrança. Descreva o serviço. Para repetir, escolha Mensal e informe quantos meses. Confira o último vencimento antes de confirmar. Cada mês terá uma cobrança própria.
 
 ### Como conferir se deu certo
@@ -1826,7 +1826,7 @@ Tenha nome, fornecedor, número ou obra do documento.
 2. Use Conferir documentos para acompanhar pedido, recebimento físico, rateio, retenções, aprovação e pagamentos de uma nota. Abra Originais da nota fiscal para verificar o documento que sustenta a operação. Comprovante de pagamento e nota original aparecem separados.
 3. No filtro Despesa bancária sem evidência, confira o nome no cartão e abra a despesa. Nome no Pix identifica quem consta no extrato quando a despesa não tem contraparte no cadastro. Você também pode buscar por esse nome. Use Revisar movimento na Conciliação para conferir o extrato e Vincular evidência à despesa para incluir a referência do arquivo existente, se seu perfil permitir. Informe o nome e o endereço do arquivo, use Adicionar referência, informe o motivo e confirme em Salvar correção da origem. Quando a evidência estiver indisponível, o administrador pode usar Conferir no fechamento para revisar a possibilidade de exceção documental.
 4. Rateio divergente indica diferença entre a soma do rateio e o valor bruto ou linha inválida. Possível duplicidade pede conferência do original e dos dados da outra nota.
-5. Em Consultas salvas neste navegador, salve ou aplique o recorte. As consultas pertencem ao usuário e à empresa.
+5. Em Consultas salvas neste navegador, salve ou aplique busca, situação, obra e mês. Aplicar não muda a Obra em foco, no topo: se a obra salva for outra, a tela avisa e, quando o seu acesso permite, oferece Usar (nome da obra) no topo. As consultas pertencem ao usuário e à empresa.
 6. Em Conferir documentos em sequência, selecione as notas disponíveis e revise a prévia. Abra cada ficha, confirme individualmente e retorne à fila. Use Reabrir ficha fiscal ou Deixar para depois quando precisar continuar nos demais registros.
 7. Confira a situação de cada item: ficha aberta não significa salva, e itens bloqueados mostram o motivo.
 
@@ -1851,7 +1851,7 @@ Tenha a nota e o pedido correspondente, quando houver.
 ### Como fazer
 
 1. Localize ou abra a nota a conferir. Em Financeiro, Documentos, use Itens da compra a conferir para localizar diferenças de quantidade, preço, unidade ou vínculo. Abra Conferir documentos para ver a nota, o pedido e as quantidades.
-2. Compare fornecedor, número, série, tipo, datas, valores, obra e vínculo de origem.
+2. Em Notas fiscais, a lista e os indicadores seguem a Obra em foco, no topo (veja o Escopo). Compare fornecedor, número, série, tipo, datas, valores, obra e vínculo de origem.
 3. Corrija os dados permitidos, confirme e confira o resultado. Datas inexistentes são recusadas.
 
 ### Como conferir se deu certo
@@ -1995,7 +1995,7 @@ Comparar resultado, entradas, saídas e saldos por obra.
 
 ### Antes de começar
 
-Selecione a obra, o ano e o mês.
+Escolha a obra no topo, o ano e o mês. Todas as obras inclui concluídas.
 
 ### Como fazer
 
@@ -2082,7 +2082,7 @@ Defina se precisa analisar resultado, movimentos ou posição em uma data.
 1. Escolha o tipo de relatório e o agrupamento.
 2. Ajuste período, obra, conta e demais filtros disponíveis.
 3. Confira os totais e os detalhes antes de imprimir ou exportar.
-4. Na Central de relatórios financeiros, escolha Relatório e Obra em Consulta financeira. Abra Filtros do relatório para refinar o recorte antes de exportar.
+4. Na Central de relatórios financeiros, escolha Relatório em Consulta financeira; a obra é a da Obra em foco, no topo, e o Escopo diz qual é. Abra Filtros do relatório para refinar o recorte antes de exportar.
 
 ### Como conferir se deu certo
 
@@ -2184,7 +2184,7 @@ Confira banco, conta e período do extrato.
 3. Se a prévia mostrar Importação bloqueada, resolva o motivo indicado e selecione o arquivo novamente. Se avisar de movimentos com a mesma data e valor, ou do mesmo original em outra conta, compare o lote em Extratos. Linhas semelhantes sem identificador bancário pedem um OFX com os identificadores. Se avisar que os valores não acompanham a coluna de saldo, confira a linha indicada. Se o servidor não confirmar a importação, use Tentar de novo na mesma prévia e confira em Revisar.
 4. Para consultar o banco diretamente, use Consultar Banco Inter, escolha a conta ativa e informe as datas. O ERP identifica os movimentos já registrados antes de permitir a importação.
 5. No topo, A revisar soma, sem sinal, o valor dos movimentos que aguardam revisão e diz quantos são e Revisado mostra quantos já foram conciliados ou ignorados.
-6. Use Buscar na conciliação e abra Filtros para escolher Conta da fila, Motivo da revisão, Tipo de movimento e Filtrar categoria.
+6. Em Conta, acima dos indicadores, escolha Todas as contas ou uma conta: indicadores, abas e fila passam a valer para ela, e o Escopo diz qual. Revisar e confirmar em lote continua com todas as contas e diz isso no botão. Use Buscar na conciliação e abra Filtros para escolher Motivo da revisão, Tipo de movimento e Filtrar categoria.
 7. Em Revisar, a ação do movimento (por exemplo, Classificar saída ou Classificar entrada) aparece primeiro na linha. Para conferir os registros existentes, abra outras ações (⋯) e use Comparar e buscar. Compare valor, data, contraparte e documento antes de vincular. O botão de outras ações (⋯) reúne também Dividir entre obras, Transferência, Estorno, Recebimento de locação, Documentos do movimento e Ignorar, conforme o movimento. Em Documentos do movimento, anexe comprovante ou nota, vincule uma nota existente e rubrique a conferência.
 8. Em Classificar entrada bancária, ao escolher Parcela ou medição, confira o Saldo da parcela. Se a parcela já tem baixa sem vínculo, use Comparar e buscar, em outras ações (⋯), em vez de confirmar nova entrada.
 9. No Pix de um Valor a receber cadastrado, abra Classificar entrada e selecione essa opção em Origem da entrada. Confira o pagador, o vencimento e o saldo e use Confirmar entrada. Para serviço ou projeto, a parte recebida vira receita no mês do crédito; rateio da sala e aporte movimentam apenas o caixa. Se o serviço já tiver medição ou contrato com cobrança, vincule o Pix à origem existente.
@@ -2255,7 +2255,7 @@ Confirme a obra, a data e a referência da nota ou comprovante.
 ### Como fazer
 
 1. Se aparecer Nenhuma obra com caixa ativado, use Abrir Obras, edite a obra e marque Esta obra possui caixa de obra. Sem acesso a Obras, peça a quem cadastra as obras.
-2. Escolha Obra do caixa e confira Saldo em caixa, Entradas, Despesas e Devoluções.
+2. Escolha no topo a obra com caixa e confira Saldo em caixa, Entradas, Despesas e Devoluções.
 3. Para recursos que passaram pelo banco, use Transferência na Conciliação e escolha o caixa da obra. Confira o extrato do caixa depois de vincular.
 4. Use Registrar despesa quando o caixa da obra tiver pago diretamente. Informe categoria, data, valor e a referência da nota ou comprovante. Confira Saldo após o lançamento antes de confirmar.
 5. Abra Origem, comprovante e DRE na linha do extrato. Consulte o documento quando disponível, o movimento vinculado na Conciliação e o DRE da competência. Saldos das obras, no início da tela, mostra os outros caixas.
@@ -2280,7 +2280,7 @@ Defina a pergunta e escolha qual relatório responde a ela.
 
 ### Como fazer
 
-1. Em Painel analítico, escolha Mês do relatório (mês e ano juntos) e Escopo da análise. No celular, toque em Período e obra para abrir essas escolhas. Exportar Excel usa a mesma obra e o mesmo período dos indicadores.
+1. Em Painel analítico, escolha Mês do relatório (mês e ano juntos) e a obra no topo (Obra em foco). No celular, toque em Período. Exportar Excel usa a obra e o período dos indicadores.
 2. Em Custo de mão de obra por obra, sem custo lançado no mês, o gráfico vira uma frase. Com mais de uma obra, selecione uma barra para destacar a obra e selecione de novo ou use Limpar destaque para voltar.
 3. Em Relatório executivo e Recebimento por administração, escolha Mês do relatório.
 4. Em Caixa de obra, confira o saldo acumulado das obras com caixa ativo.
@@ -2545,7 +2545,7 @@ Escolha a obra e o intervalo de competências. Competência é o mês em que o v
 ### Como fazer
 
 1. Em Relatórios financeiros, escolha Financeiro completo por obra em Visão dos relatórios.
-2. Selecione Obra do relatório, Competência inicial da obra e Competência final da obra. Use Aplicar período da obra.
+2. Escolha a obra em Obra em foco, no topo; o Escopo repete a escolha. Preencha Competência inicial da obra e Competência final da obra e use Aplicar período da obra.
 3. Clique nos totais ou em Custos por etapa para abrir o memorial e conferir a origem. Feche a consulta para voltar ao relatório.
 4. Use Exportar CSV da obra, Exportar Excel da obra ou Imprimir / salvar PDF da obra para compartilhar o período aplicado.
 
@@ -3861,7 +3861,7 @@ Use administrador ou financeiro ativo com acesso geral, sem restrição a uma ob
 
 ### Como fazer
 
-1. Em Previsões gerenciais, selecione Indicadores contábeis e Todas as obras e empresa em Obra da previsão. Confira Data de referência da previsão; somente bases com término até essa data ficam disponíveis.
+1. Em Previsões gerenciais, selecione Indicadores contábeis e Todas as obras em Obra em foco, no topo. Confira Data de referência da previsão; somente bases com término até essa data ficam disponíveis.
 2. Escolha a Base contábil. Confira entidade, período, documento, revisão, situação e responsável. Se faltar uma base, abra Bases e conferência e siga a ajuda específica dessa seção.
 3. Em Resumo contábil, leia Margem líquida, Liquidez corrente e Capital de terceiros / ativo. As tabelas de Rentabilidade, Liquidez e Endividamento mostram resultado, numerador, denominador, fórmula e motivo de indisponibilidade.
 4. Em Memória contábil, confira Balanço de conferência, DRE contábil do período e Memória das contas contábeis, com código, grupo, movimentação e linha do CSV.
@@ -5088,7 +5088,7 @@ Use Selecionar arquivo, Selecionar imagens e documentos ou Selecionar comprovant
 
 ### Usar a barra de comandos
 
-A barra reúne Obra, busca, Visualização, Filtros e as ações da tela, como Exportar para Excel, que acompanha o recorte da consulta. Em Compras, Visualização fica dentro de Filtros e Exportar fica junto da contagem de registros; os indicadores abaixo dela filtram prioridades; Vence em até 3 dias inclui hoje. Em Financeiro, a barra muda conforme a área: Hoje, Pagamentos, Caixa por conta ou Documentos. Clique no nome de um registro para abrir a ficha; use a próxima ação para operar.
+A barra reúne Escopo (obra do topo), busca, Visualização, Filtros e as ações da tela, como Exportar para Excel, que acompanha o recorte da consulta. Em Compras, Visualização fica dentro de Filtros e Exportar fica junto da contagem de registros; os indicadores abaixo dela filtram prioridades; Vence em até 3 dias inclui hoje. Em Financeiro, a barra muda conforme a área: Hoje, Pagamentos, Caixa por conta ou Documentos. Clique no nome de um registro para abrir a ficha; use a próxima ação para operar.
 
 ### Reconhecer o padrão das telas
 
