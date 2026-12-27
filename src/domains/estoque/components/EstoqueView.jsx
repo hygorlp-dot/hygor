@@ -27,7 +27,7 @@ import { ModalComposicao, ModalMaterial } from "../LegacyEditors.jsx";
 import { fmt, fmtDate, maiusculoOrcamento, proximoCodigoArcd, today, uid } from "../../../legacy/format.js";
 import { historicoPreco } from "../../compras/calculations";
 import { OPERATIONAL_COMMAND } from "../../sync/operational-commands";
-import { TIPOS_MOV, TIPOS_MOV_AVULSO, SINAL_MOV, calcSaldos, custoMedioPonderado, saldoDe, baixarPorComposicao, calcCurvaABC, calcCurvaABCServicos, materiaisAbaixoMinimo, comprasAbertasDaReposicao, transferenciasEmTransito } from "../calculations";
+import { TIPOS_MOV, TIPOS_MOV_AVULSO, SINAL_MOV, calcSaldos, custoMedioPonderado, saldoDe, baixarPorComposicao, calcCurvaABC, calcCurvaABCServicos, materiaisAbaixoMinimo, transferenciasEmTransito } from "../calculations";
 import { STOCK_COMMAND } from "../commands";
 import { PageHeader } from "../../../design-system/patterns/PageHeader.jsx";
 import { ScopeNote } from "../../../design-system/patterns/ScopeNote.jsx";
@@ -278,10 +278,11 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
   // ── Reposicao automatica por estoque minimo ─────────────────────
   // O minimo deixou de ser cosmetico: tudo que esta abaixo dele em qualquer
   // obra vira solicitacao de compra pre-preenchida com um toque.
-  const abaixoMin = useMemo(() => materiaisAbaixoMinimo(data),
-    [data.movEstoque, data.materiais, data.obras]);
-  const comprasAbertas = useMemo(() => comprasAbertasDaReposicao(data, abaixoMin), [data.solicitacoesCompra, data.pedidos, abaixoMin]);
-  const avisoAbertas = comprasAbertas.length ? `Já em compra para estes materiais: ${comprasAbertas.join(", ")}.` : "";
+  // A lista de reposição já desconta solicitação e pedido abertos (L13); quem está coberto sai dela.
+  const abaixoMin = useMemo(() => materiaisAbaixoMinimo(data).filter(l => l.repor > 0),
+    [data.movEstoque, data.materiais, data.obras, data.solicitacoesCompra, data.pedidos]);
+  const semConversao = [...new Set(abaixoMin.flatMap(l => l.semConversao))];
+  const avisoAbertas = semConversao.length ? `Não descontado (unidade sem conversão): ${semConversao.join(", ")}.` : "";
   // Onda 5 do raio-X (item 3/3, 26/08/2026): gerava as solicitações direto
   // via update(), fora do padrão de comando que o resto de Compras já usa
   // (PURCHASE_REQUEST_COMMAND.PURCHASE_REQUEST_SAVED). Agora despacha um
@@ -294,7 +295,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
     abaixoMin.forEach(l => { (porObra[l.obraId] = porObra[l.obraId] || []).push(l); });
     const nObras = Object.keys(porObra).length;
     if (!await confirmar({ title:`Gerar ${contar(nObras,"solicitação","solicitações")} de reposição?`, confirmLabel:"Gerar solicitações",
-      description:`${contar(abaixoMin.length,"material abaixo","materiais abaixo")} do mínimo em ${contar(nObras,"obra","obras")}. As quantidades já vêm com o que falta para o mínimo, e Compras recebe o aviso na hora.${avisoAbertas ? ` ${avisoAbertas} Uma nova solicitação pede tudo outra vez.` : ""}` })) return;
+      description:`${contar(abaixoMin.length,"material","materiais")} a repor em ${contar(nObras,"obra","obras")}, já sem o que está em solicitação ou pedido aberto. Compras recebe o aviso na hora. ${avisoAbertas}` })) return;
     const hoje = today();
     let geradas = 0;
     const falhas = [];
@@ -308,7 +309,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
         itens: linhas.map(l => ({
           id: uid(), materialId: l.materialId, referenciaId: "", fonteRef: "PRÓPRIO", codigoRef: "",
           descricaoRef: maiusculoOrcamento(l.descricao), unidadeRef: maiusculoOrcamento(l.unidade),
-          quantidade: l.deficit, precoRef: 0, dataBaseRef: "", ufRef: "",
+          quantidade: l.repor, precoRef: 0, dataBaseRef: "", ufRef: "",
           observacao: `Saldo ${l.saldo} / mínimo ${l.minimo}`,
         })),
       } }; }
@@ -325,7 +326,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
     }
     if (geradas) {
       await update(atual => ({ ...atual, changeLog: [...(atual.changeLog || []), { id: uid(), date: today(), type: "reposicao_estoque",
-        message: `Reposição automática: ${contar(geradas,"solicitação gerada","solicitações geradas")} com ${contar(abaixoMin.length,"material","materiais")} abaixo do mínimo` }] }));
+        message: `Reposição automática: ${contar(geradas,"solicitação gerada","solicitações geradas")} com ${contar(abaixoMin.length,"material","materiais")} a repor` }] }));
       showToast(`${contar(geradas,"solicitação de reposição enviada","solicitações de reposição enviadas")} ao setor de Compras.`);
     }
     if (falhas.length) showToast(falhas.join(" "), "error");
@@ -603,7 +604,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
   // O aviso mostra a obra escolhida; as demais ficam recolhidas, mas entram na mesma geração.
   const reporFora = abaixoMin.filter(l=>l.obraId!==obraAtual);
   const listaRepor = linhas => <div style={{maxHeight:96,overflow:"auto"}}>{linhas.map(l=><p key={`${l.obraId}-${l.materialId}`} style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
-    <b style={{color:"var(--arcd-text-primary)"}}>{l.obraNome}</b> · {l.descricao} — saldo {num(l.saldo)} de {num(l.minimo)} {l.unidade}<b> · repor {num(l.deficit)}</b>
+    <b style={{color:"var(--arcd-text-primary)"}}>{l.obraNome}</b> · {l.descricao} — mínimo {num(l.minimo)} · saldo {num(l.saldo)} · já pedido {num(l.jaPedido)}<b> · repor {num(l.repor)}</b> {l.unidade}
   </p>)}</div>;
   const semFiltro = () => { setBusca(""); setSoCriticos(false); };
   const acoesSecundarias = <>
@@ -627,7 +628,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
         <div className="stock-summary mrc-kpi-strip mrc-kpi-strip--summary" role="group" aria-label="Resumo do estoque">
           <div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Materiais em estoque</span><strong className="mrc-kpi__value">{linhasObra.filter(l=>l.saldo>0).length}</strong><small className="mrc-kpi__detail">Com saldo na obra</small></div>
           {/* Cor só para desvio: zero fica neutro; acima de zero, vermelho com a palavra "repor". */}
-          <div className="mrc-kpi-strip__item" data-tone={criticos?"danger":undefined}><Button variant="quiet" className="mrc-kpi__action" aria-pressed={soCriticos} onClick={()=>{setBusca("");setSoCriticos(!soCriticos);setAba("saldo");}}><span className="mrc-kpi__label">Abaixo do mínimo</span><strong className="mrc-kpi__value">{criticos}</strong><small className="mrc-kpi__detail">{criticos?contar(criticos,"item a repor","itens a repor"):"Nada a repor"}</small></Button></div>
+          <div className="mrc-kpi-strip__item" data-tone={criticos?"danger":undefined}><Button variant="quiet" className="mrc-kpi__action" aria-pressed={soCriticos} onClick={()=>{setBusca("");setSoCriticos(!soCriticos);setAba("saldo");}}><span className="mrc-kpi__label">Abaixo do mínimo</span><strong className="mrc-kpi__value">{criticos}</strong><small className="mrc-kpi__detail">{criticos?"Conta os já pedidos":"Nada a repor"}</small></Button></div>
           <div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Valor na obra</span><strong className="mrc-kpi__value">{fmt(valorEmObra)}</strong><small className="mrc-kpi__detail">A preço médio</small></div>
         </div>
 
@@ -635,7 +636,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
       {abaixoMin.length>0&&(
         <Alert variant="warning" role="status">
           <p style={{fontSize:"var(--arcd-type-label)",fontWeight:600}}>
-            {contar(abaixoMin.length,"material abaixo do mínimo","materiais abaixo do mínimo")} {obraIdFixo?"nesta obra":"em todas as obras"}
+            {contar(abaixoMin.length,"material a repor","materiais a repor")} {obraIdFixo?"nesta obra":"em todas as obras"}
           </p>
           {listaRepor(abaixoMin.filter(l=>l.obraId===obraAtual))}
           {reporFora.length>0&&<TaskDisclosure summary={`Ver ${contar(reporFora.length,"item","itens")} de outras obras`}>{listaRepor(reporFora)}</TaskDisclosure>}

@@ -12,6 +12,7 @@ import {purchaseWorkflow} from '../compras/workflow-advisories.js';
 import {recordCompletedPurchase} from '../compras/completed-purchase.js';
 import {applyClosingCorrection,CLOSING_CORRECTION_COMMAND} from '../financeiro/closing-correction.js';
 import {
+  manterPercentualAnterior,
   normalizeTechnicalMeasurement,
   rebuildTechnicalMeasurementProjection,
   technicalMeasurementAuditEvent,
@@ -691,7 +692,7 @@ export const applyOperationalCommand=(data,command)=>{
     if(!measurement?.id)return fail("Medição técnica sem identificação.");
     if((data?.medicoesObra||[]).some(item=>item.id===measurement.id))return fail("Já existe uma medição técnica com esta identificação.");
     const nextNumber=Math.max(0,...(data?.medicoesObra||[]).filter(item=>item.obraId===measurement.obraId).map(item=>Number(item.numero||0)))+1;
-    const created={...normalizeTechnicalMeasurement({...measurement,numero:nextNumber},{now,nextNumber}),version:1};
+    const created={...normalizeTechnicalMeasurement({...measurement,itens:manterPercentualAnterior(measurement.itens,data?.medicoesObra,measurement.obraId),numero:nextNumber},{now,nextNumber}),version:1};
     const validation=validateTechnicalMeasurement(created,{requireApprovedItems:true});
     if(!validation.ok)return fail(validation.errors.join(" "));
     const qualityError=validateMeasurementQuality(data,created);

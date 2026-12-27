@@ -154,3 +154,58 @@ it('o Painel analítico segue o topo, sem "Escopo da análise", e a aba Caixa de
     expect(container.textContent).toContain('A Obra em foco não filtra esta tela');
   } finally { act(() => setWorkContextObra('')); }
 });
+
+const indicadorDe = rotulo => [...container.querySelectorAll('.mrc-kpi-strip__item')].find(k => k.querySelector('.mrc-kpi__label')?.textContent === rotulo)?.querySelector('.mrc-kpi__value').textContent;
+const emReais = texto => Number(texto.replace(/[^\d,-]/g, '').replace(',', '.'));
+
+// L9 (27/12/2026): pedido pago em parte entra no "Total pago" pelo que foi pago e no saldo só pelo restante.
+it('Relatório de compras soma o que já foi pago de cada pedido e o saldo mostra só o restante', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 10, 25, 12));
+  try {
+    const pedido = (id, valor, pago) => ({ id, numero: id, data: '2026-11-10', obraId: 'o1', status: 'enviado', itens: [{ id: `${id}-a`, qtd: 1, precoUnit: valor * .6 }, { id: `${id}-b`, qtd: 1, precoUnit: valor * .4 }],
+      pagamentos: pago ? [{ id: `${id}-pg`, valor: pago, data: '2026-11-12' }] : [] });
+    const dados = { ...data, pedidos: [pedido('PC-1', 1000, 1000), pedido('PC-2', 1000, 400), pedido('PC-3', 500, 0)] };
+    await act(async () => root.render(<RelatoriosView data={dados} showToast={vi.fn()} currentUser={{ id: 'e', role: 'engenheiro' }}/>));
+    await act(async () => botao('Relatório de compras').click());
+    const [comprado, pago, saldo] = ['Total comprado', 'Total pago', 'Saldo a pagar'].map(r => emReais(indicadorDe(r)));
+    expect([comprado, pago, saldo]).toEqual([2500, 1400, 1100]);
+    expect(pago + saldo).toBe(comprado);
+  } finally { vi.useRealTimers(); }
+});
+
+it('o Excel do Painel analítico leva, por obra e no total, as colunas somadas na ordem do cabeçalho', async () => {
+  const folhas = [];
+  xlsx.carregar.mockResolvedValue({ utils: { book_new: () => ({}), aoa_to_sheet: linhas => { folhas.push(linhas); return {}; }, book_append_sheet: vi.fn() }, writeFile: vi.fn() });
+  vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 10, 25, 12));
+  try {
+    const { laborByEmployeeScenario } = await import('../../fixtures/labor-by-employee.js');
+    await act(async () => root.render(<RelatoriosView data={laborByEmployeeScenario()} showToast={vi.fn()} currentUser={{ id: 'a', role: 'admin' }}/>));
+    await act(async () => { botao('Exportar Excel').click(); });
+    const [, , , cabecalho, ...linhas] = folhas[0], total = linhas.at(-1), obras = linhas.slice(0, -1);
+    expect(cabecalho.slice(0, 11)).toEqual(['Obra', 'Área (m²)', 'Trabalhadores ativos', 'Presenças', 'Meio dia', 'Faltas', 'Sem registro', 'Mão de obra', 'Feriados pagos', 'VT/VR', 'Total com benefícios']);
+    expect(total[0]).toBe('TOTAL');
+    expect(total).toHaveLength(cabecalho.length);
+    // Cada coluna somada do total é a soma das obras, e o custo é o do indicador (R$ 3.846,18).
+    for (let c = 1; c <= 10; c++) expect(total[c]).toBeCloseTo(obras.reduce((s, l) => s + l[c], 0), 6);
+    expect(total[7]).toBeCloseTo(3846.18, 2);
+    expect(total[8]).toBe(200);
+  } finally { vi.useRealTimers(); }
+});
+
+// L10 (27/12/2026): "Dias sem ponto" conta só até hoje.
+it('Dias sem ponto conta até hoje no mês atual, o mês inteiro no passado e zero no futuro', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 9, 9, 12));
+  try {
+    const dados = { ...data, employees: [{ id: 'e1', name: 'Ana', active: true, startDate: '2026-01-01', obra: 'o1', dailyRate: 100 }], attendance: {} };
+    await act(async () => root.render(<WorkflowContext.Provider value={{ navigate: vi.fn(), scopes: {}, intent: null, views: new Map() }}>
+      <RelatoriosView data={dados} showToast={vi.fn()} currentUser={{ id: 'e', role: 'engenheiro' }}/></WorkflowContext.Provider>));
+    const semPonto = () => Number(indicadorDe('Dias sem ponto'));
+    const noMesAtual = semPonto();
+    await act(async () => botao('Próximo mês').click());
+    expect(semPonto()).toBe(0);
+    await act(async () => botao('Mês anterior').click()); await act(async () => botao('Mês anterior').click());
+    const noMesPassado = semPonto();
+    // Outubro até o dia 9: 9 dias. Setembro inteiro: 30 dias menos 2 feriados.
+    expect([noMesAtual, noMesPassado]).toEqual([9, 28]);
+  } finally { vi.useRealTimers(); }
+});

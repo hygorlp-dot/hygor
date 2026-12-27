@@ -16,6 +16,7 @@ import { useRecordPage } from "../../design-system/data/useRecordPage.js";
 import { TaskDisclosure } from "../../design-system/patterns/TaskDisclosure.jsx";
 import { WorkScopeNote, companyScope } from "../../design-system/patterns/WorkScopeNote.jsx";
 import { ModalCotacaoWhatsApp } from "../../domains/compras/LegacySupport.jsx";
+import { erroDataCotacao } from "../../domains/compras/quote-date.js";
 import { getPlanningBudget } from "../../domains/orcamentos/calculations.js";
 import { orcamentoDaObra, somaDias } from "../../domains/planejamento/legacy-engine.js";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
@@ -242,7 +243,7 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
   // Salvar uma cotação de fornecedor.
   const salvarCotacao = async f => {
     const erros = { fornecedor:!f.fornecedorId && !f.fornecedorNome.trim() && "Escolha ou digite o fornecedor.", preco:!(Number(f.preco)>0) && "Informe um preço maior que zero." };
-    if(erros.fornecedor||erros.preco){ setCotModal({...f,erros}); requestAnimationFrame(()=>document.querySelector('[role="dialog"] [aria-invalid="true"]')?.focus()); return; }
+    if(erros.fornecedor||erros.preco||erroDataCotacao(f.data)){ setCotModal({...f,erros}); requestAnimationFrame(()=>document.querySelector('[role="dialog"] [aria-invalid="true"]')?.focus()); return; }
     const nova = {
       id: f.id, codigo: f.codigo, descricao: f.descricao, unidade: f.unidade||"UN",
       fornecedorId: f.fornecedorId||"", fornecedorNome: f.fornecedorId ? fornName(f.fornecedorId) : (f.fornecedorNome||""),
@@ -393,7 +394,7 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
             )}
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"var(--arcd-space-2)" }}>
               <Inp label="Preço unitário (R$) *" error={!(Number(cotModal.preco)>0)&&cotModal.erros?.preco||""} type="number" description={referenciaPreco(cotModal)} value={cotModal.preco} onChange={v=>setCotModal(f=>({...f,preco:v}))}/>
-              <Inp label="Data" type="date" value={cotModal.data} onChange={v=>setCotModal(f=>({...f,data:v}))}/>
+              <Inp label="Data" type="date" error={cotModal.erros&&erroDataCotacao(cotModal.data)} value={cotModal.data} onChange={v=>setCotModal(f=>({...f,data:v}))}/>
             </div>
             <Inp label="Observação" value={cotModal.obs} onChange={v=>setCotModal(f=>({...f,obs:v}))} placeholder="Prazo de entrega, condição..."/>
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"var(--arcd-space-2)" }}>

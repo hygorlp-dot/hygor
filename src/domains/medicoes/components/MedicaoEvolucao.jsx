@@ -7,7 +7,7 @@ import { OPERATIONAL_COMMAND } from '../../sync/operational-commands';
 import { uid, fmt, pct1, obraContextoSalvo, today, fmtDateFull } from '../../../legacy/format.js';
 import { C } from '../../../legacy/palette.js';
 import { contar, UI_TEXT } from '../../../design-system/copy.js';
-import { confirmar, pedirMotivo } from '../../../design-system/confirmacao.js';
+import { pedirMotivo } from '../../../design-system/confirmacao.js';
 import { formatProgress } from '../progress-presentation.js';
 import { RecordMore } from '../../../design-system/primitives/RecordMore.jsx';
 import { EmptyState } from '../../../design-system/patterns/FeedbackState.jsx';
@@ -16,6 +16,7 @@ import { Btn, Ic, LoadingState, Inp, Badge, Modal } from '../../../legacy/ui.jsx
 import { useSyncedWorkObra } from '../../../features/workflow/work-context.js';
 import { orcamentoDaObra, aplicarRollup, montarTarefas, fundirEvolucao } from '../../planejamento/legacy-engine.js';
 import { resumoMedicao } from '../evolution-summary.js';
+import { manterPercentualAnterior } from '../calculations.js';
 import { useWorkspaceScroll, useWorkspaceState } from '../../../navigation/workspace-session.jsx';
 import { useWorkflow } from '../../../features/workflow/WorkflowNavigation.jsx';
 import { podeAcessarAba } from '../../administracao/abas-acesso.js';
@@ -286,9 +287,6 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
     if (confirmandoRef.current) return;
     confirmandoRef.current = true;
     try {
-      const nomes = emBranco.map(t => t.nome);
-      if (nomes.length && !await confirmar({title:`Gravar ${contar(nomes.length,"serviço em branco","serviços em branco")} com 0%?`,confirmLabel:"Gravar com 0%",tone:"danger",
-        description:`${nomes.slice(0,8).join(", ")}${nomes.length>8?` e mais ${nomes.length-8}`:""}. No boletim oficial, em branco vale 0% de avanço. Volte e preencha o que já foi executado.`})) return;
       setConfirmando(true);
       await enviarConfirmacao();
     }
@@ -297,12 +295,13 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
   };
 
   const enviarConfirmacao = async () => {
+    // Em branco segue vazio: o comando mantém o percentual do boletim anterior (mesma função da tela).
     const itens = tarefas.map(t => {
       const terceiro = avancoTerceiros.get(t.id);
       return {
         tarefaId: t.id, nome: t.nome,
         pctDiario: t.progresso || 0,
-        pctConfirmado: Math.max(0, Math.min(100, Number(confPct[t.id]) || 0)),
+        pctConfirmado: vazio(t) ? null : Math.max(0, Math.min(100, Number(confPct[t.id]) || 0)),
         custo: t.custo || 0,
         ...(terceiro ? {
           pctTerceiros: terceiro.pct,
@@ -312,7 +311,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
     });
     const custoTotal = itens.reduce((s, i) => s + i.custo, 0);
     const avancoFisico = custoTotal
-      ? itens.reduce((s, i) => s + i.custo * i.pctConfirmado, 0) / custoTotal : 0;
+      ? itens.reduce((s, i) => s + i.custo * (i.pctConfirmado ?? anterior(i.tarefaId)), 0) / custoTotal : 0;
     const medicao = {
       id: confModal, obraId, data: confData, dataMedicao: confData,
       numero: medicoesObra.length + 1,
@@ -398,7 +397,11 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
   // O plano é uma projeção do boletim aprovado. Não há sobrescrita manual do
   // fato técnico: uma correção cria novo boletim e mantém a trilha auditável.
   const nivel = obraIdFixo ? 3 : 2;
-  const emBranco = tarefas.filter(t => String(confPct[t.id] ?? "").trim() === "");
+  /** @param {{id: string}} t */
+  const vazio = t => String(confPct[t.id] ?? "").trim() === "";
+  const emBranco = tarefas.filter(vazio);
+  /** @param {string} tarefaId */
+  const anterior = tarefaId => manterPercentualAnterior([{tarefaId}], data.medicoesObra, obraId)[0].pctConfirmado;
   const ultimoBoletimAtivo = medicoesObra.filter(ativo).at(-1);
   /** @type {[string, string | number, string][]} */
   const indicadores = [
@@ -569,7 +572,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
             <Inp label="Data efetiva da medição" type="date" value={confData} onChange={setConfData}/>
             <div style={{ border: "var(--arcd-border-width) solid var(--arcd-border-default)", borderRadius: "var(--arcd-box-radius)", overflow: "hidden" }}>
               {tarefas.map(t => {
-                const conf = Number(confPct[t.id]) || 0, vazio = String(confPct[t.id] ?? "").trim() === "";
+                const semValor = vazio(t), conf = semValor ? anterior(t.id) : Number(confPct[t.id]) || 0;
                 const terc = avancoTerceiros.get(t.id);
                 const div = Math.round((conf - propostaBoletim(t)) * 100) / 100;
                 return (
@@ -584,8 +587,8 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
                     <ProgressPercentageField label={`Percentual de ${t.nome}`} value={confPct[t.id] ?? ""} previous={propostaBoletim(t)}
                       onChange={(/** @type {string} */ value)=>setConfPct(p=>({...p,[t.id]:value}))} />
                     <span style={{ fontSize:"var(--arcd-type-label)", textAlign: "right", fontWeight:"var(--arcd-font-weight-semibold)",
-                                   color: vazio ? "var(--arcd-warning-text)" : div < 0 ? "var(--arcd-danger-text)" : "var(--arcd-text-secondary)" }}>
-                      {vazio ? "Em branco: grava 0%" : div === 0 ? "confere" : `${div > 0 ? "+" : ""}${formatProgress(div)}%`}
+                                   color: !semValor && div < 0 ? "var(--arcd-danger-text)" : "var(--arcd-text-secondary)" }}>
+                      {semValor ? `Em branco: mantém ${formatProgress(conf)}%` : div === 0 ? "confere" : `${div > 0 ? "+" : ""}${formatProgress(div)}%`}
                     </span>
                   </div>
                 );
@@ -595,7 +598,7 @@ export function MedicaoEvolucao({ data, update, showToast, obraIdFixo="", curren
                  placeholder="Engenheiro / fiscal" />
             <Inp label="Observação" value={confObs} onChange={setConfObs} multiline
                  placeholder="Ex.: alvenaria do 2º pavimento medida a 60%, pendente verga" />
-            {emBranco.length > 0 && <p role="status" style={{ color: "var(--arcd-warning-text)" }}>{contar(emBranco.length,"serviço em branco será gravado","serviços em branco serão gravados")} com 0%.</p>}
+            {emBranco.length > 0 && <p role="status">{contar(emBranco.length,"serviço em branco mantém","serviços em branco mantêm")} o percentual do boletim anterior. Para zerar, digite 0.</p>}
           </div>
         </Modal>
       )}

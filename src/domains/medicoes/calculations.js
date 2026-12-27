@@ -29,6 +29,17 @@ export const projectTechnicalMeasurementProgress=(measurements=[],obraId="")=>{
   return [...latestByTask.values()];
 };
 
+/**
+ * Decisão do responsável (27/12/2026): serviço em branco no boletim mantém o
+ * percentual do último boletim aprovado da obra; sem anterior, 0. Para zerar,
+ * informe 0. A tela e o comando usam esta mesma função.
+ */
+export const manterPercentualAnterior=(itens=[],medicoes=[],obraId="")=>{
+  const anterior=projectTechnicalMeasurementProgress(medicoes,obraId);
+  return itens.map(item=>String(item?.pctConfirmado??"").trim()?item
+    :{...item,pctConfirmado:anterior.find(p=>p.tarefaId===String(item?.tarefaId))?.progresso??0});
+};
+
 export const calculateMeasurementProgress=(items=[])=>{
   const normalized=(items||[]).map(item=>({
     ...item,

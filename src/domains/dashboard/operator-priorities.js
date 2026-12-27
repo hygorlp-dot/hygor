@@ -8,7 +8,7 @@ import { todayQueues } from "../financeiro/workspace.js";
 import { attStatus } from "../ponto/attendance-engine.js";
 import { isValidAttendanceStatus } from "../ponto/attendance-status.js";
 import { resolveEmployeeAttendanceObraId } from "../ponto/permissions.js";
-import { dashboardActiveWorks } from "./gestao-a-vista.js";
+import { dashboardActiveWorks, emOperacao } from "./gestao-a-vista.js";
 import { priorityContext } from "./priority-context.js";
 
 /** @typedef {string|number} RecordId */
@@ -86,7 +86,8 @@ export const construirFilaOperador=(data,currentUser,C,hoje)=>{
 
   if(role==="admin"||["engenheiro","engenheiro_auditor"].includes(role)||acessos.has("rdo")){
     const diariosConcluidos=new Set((data.rdos||[]).filter(r=>r.data===hoje&&r.status==="concluido").map(r=>String(r.obraId)));
-    const semRdo=escopoEngenharia.filter(o=>!diariosConcluidos.has(String(o.id)));
+    // Obra pausada não conta como diário pendente, como no Modo TV (decisão de 26/12/2026, L12).
+    const semRdo=escopoEngenharia.filter(o=>emOperacao(o)&&!diariosConcluidos.has(String(o.id)));
     incluir("rdo-hoje","Engenharia","Diário de obra do dia",`${contar(semRdo.length,"obra","obras")} sem diário concluído`,semRdo.length,2,"rdo","clipboard",C.blue,
       priorityContext(semRdo.map(o=>({obraId:o.id})),workNames,()=>hoje,"Referência"),
       semRdo.map(o=>({id:`rdo-${o.id}`,rotulo:o.name||"Obra",detalhe:"Sem diário concluído hoje",data:hoje,obraId:o.id})));

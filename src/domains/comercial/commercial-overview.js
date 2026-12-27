@@ -88,8 +88,19 @@ export function dataNoPeriodo(data, periodo) {
 }
 
 /**
+ * Conversão (%), uma regra só para todas as telas: dos `leads` do recorte,
+ * quantos têm venda entre as `vendas` do recorte. Conta o lead, não a venda:
+ * nunca passa de 100%. Venda de lead de fora do recorte não entra.
+ */
+export function conversaoComercial(leads, vendas) {
+  const vendidos = new Set(vendas.map(venda => venda.leadId));
+  return leads.length ? leads.filter(lead => vendidos.has(lead.id)).length / leads.length * 100 : 0;
+}
+
+/**
  * Relatório comercial do período: leads pela data de cadastro, vendas pela data
- * de fechamento. Leads sem data de cadastro entram só em "Todo o histórico" e
+ * de fechamento. `vendasAnteriores` conta as vendas do período cujo lead foi
+ * cadastrado fora dele: aparecem à parte, sem entrar na conversão. Leads sem data de cadastro entram só em "Todo o histórico" e
  * são contados em `leadsSemData`, para a tela avisar. `todosLeads` (inclusive
  * excluídos) serve só para achar a origem das vendas.
  */
@@ -102,7 +113,7 @@ export function relatorioComercial({ leads = [], todosLeads = leads, vendas = []
   const vendedores = usuarios.map(usuario => {
     const ls = leadsPeriodo.filter(lead => lead.responsavelId === usuario.id);
     const vs = vendasPeriodo.filter(venda => venda.responsavelId === usuario.id);
-    return { id: usuario.id, nome: usuario.nome, leads: ls.length, vendas: vs.length, receita: vs.reduce((s, v) => s + (Number(v.valor) || 0), 0), conversao: ls.length ? vs.length / ls.length * 100 : 0 };
+    return { id: usuario.id, nome: usuario.nome, leads: ls.length, vendas: vs.length, receita: vs.reduce((s, v) => s + (Number(v.valor) || 0), 0), conversao: conversaoComercial(ls, vs) };
   }).filter(linha => linha.leads || linha.vendas);
   const porOrigem = {};
   const origem = chave => (porOrigem[chave] ??= { origem: chave, leads: 0, vendas: 0, receita: 0 });
@@ -110,8 +121,9 @@ export function relatorioComercial({ leads = [], todosLeads = leads, vendas = []
   vendasPeriodo.forEach(venda => { const linha = origem(origemDoLead(leadPorId.get(venda.leadId))); linha.vendas++; linha.receita += Number(venda.valor) || 0; });
   const fases = gruposDoPipeline(leadsPeriodo, { incluirEncerradas: true }).map(({ id, label, qtd, valor }) => ({ id, label, qtd, valor }));
   return {
-    periodo, rotulo: rotuloPeriodo(periodo), vendedores, origens: Object.values(porOrigem), fases,
+    rotulo: rotuloPeriodo(periodo), vendedores, origens: Object.values(porOrigem), fases,
     leadsSemData: periodo === "tudo" ? 0 : leads.filter(lead => !lead.createdAt).length,
+    vendasAnteriores: vendasPeriodo.filter(venda => { const data = leadPorId.get(venda.leadId)?.createdAt; return data && !dataNoPeriodo(data, periodo); }).length,
   };
 }
 
@@ -159,7 +171,7 @@ export const DEFINICOES = Object.freeze({
   vgv: "VGV (valor geral de vendas): soma do preço de tabela das unidades. Disponível conta as livres; vendido, as vendidas; reservado, as reservadas.",
   receita: "Receita: soma dos valores das vendas fechadas no período. Não é o valor recebido nem a receita reconhecida no DRE.",
   ticket: "Ticket médio: valor das vendas dividido pela quantidade de vendas do período.",
-  conversao: "Conversão: quantidade de vendas dividida pela quantidade de leads do mesmo período, em percentual.",
+  conversao: "Conversão: percentual dos leads do período que viraram venda nele.",
 });
 
 // ---------------------------------------------------------------- gráficos
