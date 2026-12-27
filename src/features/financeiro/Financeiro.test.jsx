@@ -124,11 +124,11 @@ it('Notas fiscais, Relatórios e Documentos não mudam a Obra em foco: sem selet
   expect(container.querySelector('.page-hero__stats').getAttribute('aria-describedby')).toBe('fin-escopo');
   expect(recebidas()).toBe('3');
   await topo('p');
-  expect(container.querySelector('#fin-escopo').textContent).toBe('Escopo: Obra Obra B · segue a Obra em foco');
+  expect(container.querySelector('#fin-escopo').textContent).toBe('Escopo: Obra B · segue a Obra em foco');
   expect(recebidas()).toBe('2');
   await area('Relatórios financeiros');
   semSeletorDeObra();
-  expect(container.querySelector('#fin-relat-escopo').textContent).toBe('Escopo: Obra Obra B · segue a Obra em foco');
+  expect(container.querySelector('#fin-relat-escopo').textContent).toBe('Escopo: Obra B · segue a Obra em foco');
   await topo('');
   expect(container.querySelector('#fin-relat-escopo').textContent).toBe('Escopo: Todas as obras e empresa · segue a Obra em foco');
   await act(async()=>{const s=container.querySelector('select[aria-label="Visão dos relatórios"]');s.value='work';s.dispatchEvent(new Event('change',{bubbles:true}));});
@@ -136,10 +136,25 @@ it('Notas fiscais, Relatórios e Documentos não mudam a Obra em foco: sem selet
   semSeletorDeObra();
   expect(container.querySelector('#fin-obra-escopo').textContent).toBe('Escopo: Nenhuma obra escolhida · segue a Obra em foco');
   await topo('o');
-  expect(container.querySelector('#fin-obra-escopo').textContent).toBe('Escopo: Obra Obra A · segue a Obra em foco');
+  expect(container.querySelector('#fin-obra-escopo').textContent).toBe('Escopo: Obra A · segue a Obra em foco');
   await area('Documentos');
   semSeletorDeObra();
-  expect(container.querySelector('#fin-escopo').textContent).toBe('Escopo: Obra Obra A · segue a Obra em foco');
+  expect(container.querySelector('#fin-escopo').textContent).toBe('Escopo: Obra A · segue a Obra em foco');
   expect(workContextObraId()).toBe('o');
+  act(()=>setWorkContextObra(''));
+});
+
+it('Financeiro completo por obra: a faixa de totais aponta para a nota de escopo',async()=>{
+  const obras=[{id:'o',name:'Obra A',status:'active'}];
+  const data={obras,employees:[],funcionarios:[],notasFiscais:[],pedidos:[],medicoes:[],payments:[],outrasDesp:[],despesasEmpresa:[],fechamentosFinanceiros:[],config:{}};
+  const {setWorkContextObra}=await import('../workflow/work-context.js');
+  act(()=>setWorkContextObra('o'));
+  await act(async()=>root.render(<Financeiro data={data} update={vi.fn()} showToast={vi.fn()} currentUser={{id:'a',nome:'Admin',role:'admin'}} onOpenWork={vi.fn()} dispatchCommand={vi.fn(async()=>({ok:true}))}/>));
+  const item=[...container.querySelectorAll('button,option')].find(el=>el.textContent==='Relatórios financeiros');
+  await act(async()=>{if(item.tagName==='OPTION'){const s=item.closest('select');s.value=item.value;s.dispatchEvent(new Event('change',{bubbles:true}));}else item.click();});
+  await act(async()=>{const s=container.querySelector('select[aria-label="Visão dos relatórios"]');s.value='work';s.dispatchEvent(new Event('change',{bubbles:true}));});
+  await vi.waitFor(()=>expect(container.querySelector('.work-financial-report .mrc-kpi-strip')).not.toBeNull(),{timeout:5000});
+  expect(container.querySelector('.work-financial-report .mrc-kpi-strip').getAttribute('aria-describedby')).toBe('fin-obra-escopo');
+  expect(container.querySelector('#fin-obra-escopo')).not.toBeNull();
   act(()=>setWorkContextObra(''));
 });

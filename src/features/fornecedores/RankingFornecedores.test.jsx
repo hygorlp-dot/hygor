@@ -200,7 +200,12 @@ it('a nota acima dos indicadores diz o recorte local; o topo diz que a tela é d
   expect(container.querySelector('.supplier-kpis').getAttribute('aria-describedby')).toBe('fornecedores-escopo');
   const obra=[...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='o1'));
   await act(async()=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(obra,'o1');obra.dispatchEvent(new Event('change',{bubbles:true}));});
-  expect(nota.textContent).toBe('Escopo: Obra Obra Alfa · Últimos 12 meses · filtro desta tela; a Obra em foco não muda');
+  expect(nota.textContent).toBe('Escopo: Obra Alfa · Últimos 12 meses · filtro desta tela; a Obra em foco não muda');
   expect(workContextObraId()).toBe('');
   await act(async()=>raizTopo.unmount());topo.remove();
+});
+
+it('para o usuário vinculado a uma obra, a nota diz o acesso dele, sem "filtro desta tela"',async()=>{
+  await act(async()=>root.render(<RankingFornecedores data={data} showToast={()=>{}} currentUser={{id:'u2',role:'engenheiro',obraId:'o1'}} dispatchCommand={async()=>({ok:true})}/>));
+  expect(container.querySelector('#fornecedores-escopo').textContent).toBe('Escopo: Seu acesso · obra Obra Alfa · Últimos 12 meses');
 });

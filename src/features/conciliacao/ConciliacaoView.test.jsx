@@ -12,7 +12,7 @@ vi.mock("../../domains/conciliacao/index.js", async importOriginal => {
   const actual = await importOriginal();
   return { ...actual, criarIndicesFinanceiros: mocks.index, gerarCandidatosConciliacao: mocks.candidates,
     analisarMovimentoConciliacao: (tr, data, { indices }) => ({
-      classificacaoOperacional: "revisar", elegivelLote: false,
+      classificacaoOperacional: "revisar", elegivelLote: tr.elegivelLote === true,
       melhorCandidata: mocks.candidates(tr, data, indices)[0] || null,
       alternativas: mocks.candidates(tr, data, indices).slice(1),
     }),
@@ -633,4 +633,29 @@ it("o topo diz que a conciliação é da empresa, sem escolha de obra",async()=>
   expect(topo.textContent).toBe("EscopoEmpresa · todas as obras");
   expect(topo.querySelector("select")).toBeNull();
   act(()=>raiz.unmount());topo.remove();
+});
+
+it("o lote continua com todas as contas e, com uma conta escolhida, o botão e o diálogo dizem isso",()=>{
+  const data={...base(),contasBancarias:[{id:"inter",nome:"Inter",ativa:true},{id:"caixa",nome:"Caixa",ativa:true}],
+    transacoes:[transaction({id:"i1",contaBancariaId:"inter",descricao:"PIX INTER",elegivelLote:true}),transaction({id:"c1",contaBancariaId:"caixa",descricao:"PIX CAIXA",elegivelLote:true})]};
+  mount(data);
+  expect(button("Revisar e confirmar em lote · 2")).toBeTruthy();
+  change(field("Conta"),"inter");
+  const lote=button("Revisar e confirmar em lote de todas as contas · 2");
+  expect(lote).toBeTruthy();
+  act(()=>lote.click());
+  const dialogo=container.querySelector('[role="dialog"]');
+  expect(dialogo.getAttribute("aria-label")).toBe("Revisar e confirmar em lote de todas as contas · 2 transações");
+  expect(dialogo.textContent).toContain("O lote reúne as transações prontas de todas as contas");
+  expect(dialogo.textContent).toContain("PIX CAIXA");
+  expect(update).not.toHaveBeenCalled();expect(mocks.command).not.toHaveBeenCalled();
+});
+
+it("conta salva que não existe mais volta a Todas as contas",()=>{
+  const data={...base(),contasBancarias:[{id:"inter",nome:"Inter",ativa:true}],transacoes:[transaction({id:"i1",contaBancariaId:"inter"})]};
+  const views=new Map([[JSON.stringify(["conc","","accountFilter"]),"conta-apagada"]]);
+  mount(data,"admin",{views});
+  expect(container.querySelector("#conc-escopo").textContent).toBe("Escopo: Todas as contas · A Obra em foco não filtra esta tela");
+  expect(field("Conta").value).toBe("");
+  expect(container.querySelectorAll(".reconciliation-table tbody tr")).toHaveLength(1);
 });

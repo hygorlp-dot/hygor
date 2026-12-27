@@ -188,7 +188,7 @@ export const HELP_GUIDES = [
   before:'Use perfil administrador ou financeiro e confira a obra e a data de referência.',
   steps:[
    'Em Financeiro, abra Mais áreas e escolha Previsões gerenciais. No celular, use Áreas do financeiro.',
-   'Escolha Caixa de 13 semanas, Custo final por obra, Previsão de mão de obra, Indicadores da obra, Relatório para diretoria ou Indicadores contábeis. No celular, use Consulta de previsões. O relatório abre no Resumo do CEO; expanda Obra e referência para conferir ou mudar esse contexto.',
+   'Escolha Caixa de 13 semanas, Custo final por obra, Previsão de mão de obra, Indicadores da obra, Relatório para diretoria ou Indicadores contábeis. No celular, use Consulta de previsões. O relatório abre no Resumo do CEO; a obra é a da Obra em foco, no topo, e Referência guarda a data.',
    'Confira as fontes, preencha as premissas e consulte a memória antes de interpretar o resultado.',
    'Exporte o CSV para guardar o cenário. Em Relatório para diretoria, abra Exportar relatório e escolha Exportar relatório executivo CSV ou Preparar apresentação / PDF.',
    'Para rentabilidade, liquidez e endividamento da empresa inteira, escolha Indicadores contábeis e, em Obra em foco, no topo, Todas as obras. Importe e confira o balancete em Bases e conferência.',
@@ -202,7 +202,7 @@ export const HELP_GUIDES = [
   purpose:'Reunir os gastos registrados, previsões e indicadores das obras em um relatório conferível para a diretoria.',
   before:'Use perfil administrador ou financeiro. Confira orçamento de controle, início da obra, custos por etapa, documentos, ponto, diários revisados e planejamento. Tenha o saldo inicial confirmado se quiser ver saldos futuros.',
   steps:[
-   'Em Previsões gerenciais, escolha Relatório para diretoria. O Relatório executivo por obra abre no Resumo do CEO. A obra é a da Obra em foco, no topo; expanda Obra e referência para escolher Data de referência da previsão. Todas as obras e empresa compara as obras; só nesse recorte aparece o total de despesas da empresa sem rateio.',
+   'Em Previsões gerenciais, escolha Relatório para diretoria. O Relatório executivo por obra abre no Resumo do CEO. A obra é a da Obra em foco, no topo; expanda Referência para escolher Data de referência da previsão. Todas as obras e empresa compara as obras; só nesse recorte aparece o total de despesas da empresa sem rateio.',
    'Abra Ajustar período e saldo e preencha Início do relatório executivo, com até 12 competências mensais. Custos e receitas usam meses inteiros; pagamentos usam as datas exatas. Gastos incorridos acumulados incluem os meses anteriores ao início.',
    'Preencha Saldo inicial do caixa executivo (R$) se tiver o valor confirmado. Sem ele, entradas e saídas aparecem, mas saldo e necessidade de cobertura ficam indisponíveis. Confira o saldo de novo ao trocar obra ou referência.',
    'No Resumo do CEO, leia os três totais, o aviso de cobertura, a necessidade máxima de cobertura e o menor saldo diário das 13 semanas. Em Sinais financeiros da carteira, veja o vencido a receber, as compras a faturar e a variação do custo. Em Sinais de prazo por obra, compare atrasos, falta de levantamento e entregas próximas. Use Conferir pendências para ver obra, data, registro e a Providência indicada; a correção é feita na área de origem.',
@@ -240,7 +240,7 @@ export const HELP_GUIDES = [
   id:'fin_previsoes_cash',
   title:'Previsões · Caixa de 13 semanas',
   purpose:'Consultar entradas e saídas previstas em treze intervalos consecutivos de sete dias.',
-  before:'Confira a obra (Obra em foco, no topo; o Escopo repete a escolha), a data de referência e a conta prevista. Na carteira financeira, a data fica em Obra, data e outras previsões.',
+  before:'Confira a obra (Obra em foco, no topo; o Escopo repete a escolha), a data de referência e a conta prevista. Na carteira financeira, a data fica em Data e outras previsões.',
   steps:[
    'Informe o Saldo inicial do cenário (R$) para este recorte. Se quiser testar sem dinheiro inicial, use Simular saldo inicial zero.',
    'Escolha o Atraso simulado de recebimentos e o Tratamento dos títulos vencidos. Vencidos ficam separados até você escolher simulá-los na referência.',
@@ -1243,7 +1243,7 @@ export const HELP_GUIDES = [
    'Se a prévia mostrar Importação bloqueada, resolva o motivo indicado e selecione o arquivo novamente. Se avisar de movimentos com a mesma data e valor, ou do mesmo original em outra conta, compare o lote em Extratos. Linhas semelhantes sem identificador bancário pedem um OFX com os identificadores. Se avisar que os valores não acompanham a coluna de saldo, confira a linha indicada. Se o servidor não confirmar a importação, use Tentar de novo na mesma prévia e confira em Revisar.',
    'Para consultar o banco diretamente, use Consultar Banco Inter, escolha a conta ativa e informe as datas. O ERP identifica os movimentos já registrados antes de permitir a importação.',
    'No topo, A revisar soma, sem sinal, o valor dos movimentos que aguardam revisão e diz quantos são e Revisado mostra quantos já foram conciliados ou ignorados.',
-   'Em Conta, acima dos indicadores, escolha Todas as contas ou uma conta: indicadores, abas e fila passam a valer para ela, e o Escopo diz qual. Use Buscar na conciliação e abra Filtros para escolher Motivo da revisão, Tipo de movimento e Filtrar categoria.',
+   'Em Conta, acima dos indicadores, escolha Todas as contas ou uma conta: indicadores, abas e fila passam a valer para ela, e o Escopo diz qual. Revisar e confirmar em lote continua com todas as contas e diz isso no botão. Use Buscar na conciliação e abra Filtros para escolher Motivo da revisão, Tipo de movimento e Filtrar categoria.',
    'Em Revisar, a ação do movimento (por exemplo, Classificar saída ou Classificar entrada) aparece primeiro na linha. Para conferir os registros existentes, abra outras ações (⋯) e use Comparar e buscar. Compare valor, data, contraparte e documento antes de vincular. O botão de outras ações (⋯) reúne também Dividir entre obras, Transferência, Estorno, Recebimento de locação, Documentos do movimento e Ignorar, conforme o movimento. Em Documentos do movimento, anexe comprovante ou nota, vincule uma nota existente e rubrique a conferência.',
    'Em Classificar entrada bancária, ao escolher Parcela ou medição, confira o Saldo da parcela. Se a parcela já tem baixa sem vínculo, use Comparar e buscar, em outras ações (⋯), em vez de confirmar nova entrada.',
    'No Pix de um Valor a receber cadastrado, abra Classificar entrada e selecione essa opção em Origem da entrada. Confira o pagador, o vencimento e o saldo e use Confirmar entrada. Para serviço ou projeto, a parte recebida vira receita no mês do crédito; rateio da sala e aporte movimentam apenas o caixa. Se o serviço já tiver medição ou contrato com cobrança, vincule o Pix à origem existente.',

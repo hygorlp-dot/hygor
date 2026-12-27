@@ -284,6 +284,11 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
   // para os indicadores, as contagens das abas e a fila (só apresentação).
   useWorkContextScreen({mode:'company'});
   const naConta=tr=>!accountFilter||String(tr.contaBancariaId||"unassigned")===accountFilter;
+  // O lote continua com todas as contas (o que ele grava não muda); o rótulo diz isso.
+  const loteTodas=accountFilter?" de todas as contas":"";
+  // Conta salva que não existe mais: volta a Todas as contas.
+  const contaSumiu=Boolean(accountFilter)&&((data.contasBancarias||[]).length>0||(data.transacoes||[]).length>0)&&!accountsReview.some(account=>account.id===accountFilter);
+  useEffect(()=>{if(contaSumiu)setAccountFilter("");},[contaSumiu]); // eslint-disable-line react-hooks/exhaustive-deps
   const daConta=useMemo(()=>(data.transacoes||[]).filter(naConta),[data.transacoes,accountFilter]);
   const calc = useMemo(() => calcConciliacao({...data,transacoes:daConta}), [daConta]);
   // Mesma conta do resumo, só com as entradas, para não somar entrada e saída num número sem direção.
@@ -1341,7 +1346,7 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
           {!modoConciliacaoRh&&accountsReview.length>0&&<p className="mrc-scope-note reconciliation-import-note">Última importação: {(()=>{const dates=accountsReview.filter(account=>!accountFilter||account.id===accountFilter).map(account=>account.lastImport).filter(Boolean).sort();return dates.length?new Date(dates.at(-1)).toLocaleString("pt-BR"):"Sem importação registrada";})()}</p>}
         </WorkspaceFilters>
         {(isMobile||reviewTransaction)&&!modoConciliacaoRh&&["pendentes","ignoradas"].includes(aba)&&selecionaveis.length>0&&<Button type="button" variant="secondary" className="reconciliation-toolbar__select-all" onClick={alternarTodas}>{todosSelecionados?"Desmarcar todas":"Selecionar todas"}</Button>}
-        {!modoConciliacaoRh&&aba==="pendentes"&&transacoesElegiveisLote.length>0&&<Btn size="sm" onClick={()=>setLoteProntoModal({excluidas:new Set()})}><Ic n="check"/> Revisar e confirmar em lote · {transacoesElegiveisLote.length}</Btn>}
+        {!modoConciliacaoRh&&aba==="pendentes"&&transacoesElegiveisLote.length>0&&<Btn size="sm" onClick={()=>setLoteProntoModal({excluidas:new Set()})}><Ic n="check"/> Revisar e confirmar em lote{loteTodas} · {transacoesElegiveisLote.length}</Btn>}
         {!modoConciliacaoRh&&aba==="pendentes"&&selecionadas.length>0&&<Btn size="sm" v="secondary" onClick={()=>abrirIgnorar(selecionadas,"Ignorar selecionadas")}>Ignorar selecionadas · {selecionadas.length}</Btn>}
         {!modoConciliacaoRh&&aba==="pendentes"&&transacoes.length>0&&<RecordMore label="Mais ações da fila" className="record-more--end reconciliation-queue-more" onToggle={event=>{if(event.currentTarget.open)event.currentTarget.querySelector(":scope > div")?.scrollIntoView?.({block:"nearest"});}}><Btn size="sm" v="destructive" onClick={event=>{const menu=event.currentTarget.closest("details");if(menu)menu.open=false;abrirIgnorar(transacoes,"Ignorar fila de revisão",menu?.querySelector("summary")||null);}}>Ignorar fila de revisão · {transacoes.length}</Btn></RecordMore>}
         {!modoConciliacaoRh&&aba==="ignoradas"&&selecionadas.length>0&&<Btn size="sm" v="primary" onClick={()=>reabrir(selecionadas)}>Reabrir selecionadas · {selecionadas.length}</Btn>}
@@ -1693,9 +1698,10 @@ export default function Conciliacao({ data, update, showToast, currentUser, disp
           proximo.has(id)?proximo.delete(id):proximo.add(id);
           return {...m,excluidas:proximo};
         });
-        return <Modal title={`Revisar e confirmar em lote · ${contar(transacoesElegiveisLote.length,"transação","transações")}`} onClose={()=>!confirmandoLote&&setLoteProntoModal(null)} wide>
+        return <Modal title={`Revisar e confirmar em lote${loteTodas} · ${contar(transacoesElegiveisLote.length,"transação","transações")}`} onClose={()=>!confirmandoLote&&setLoteProntoModal(null)} wide>
           <div className="flex flex-col gap-2">
             <div className="reconciliation-dre-effect"><strong>Sem bloqueio e sem outra sugestão parecida</strong>
+              {loteTodas&&<p>O lote reúne as transações prontas de todas as contas, não só da conta escolhida.</p>}
               <p>Cada linha mostra a correspondência que o sistema sugeriu (PIX, CPF/CNPJ, nome ou valor exato). Desmarque o que não parecer certo: só as marcadas são confirmadas.</p>
             </div>
             <div style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-1)",maxHeight:420,overflowY:"auto"}}>

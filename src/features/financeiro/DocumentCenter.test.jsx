@@ -42,21 +42,45 @@ it('a conferência distingue link indisponível de arquivo protegido com o mesmo
  }finally{act(()=>root.unmount());el.remove();}
 });
 
-it('aplicar uma consulta salva não muda a Obra em foco: busca, situação e mês voltam, a obra segue o topo',()=>{
- const user={id:'u1',role:'admin'},config={companyId:'local-teste'};
- const key=queryStorageKey(user,config);
- localStorage.setItem(key,JSON.stringify([{id:'q1',name:'Notas da Obra B',value:{query:'V1',filter:'all',competence:'2026-10',obraId:'b'}}]));
+const consultaSalva=({user={id:'u1',role:'admin'},obraSalva='b',obraAtual='a'}={})=>{
+ const config={companyId:'local-teste'},key=queryStorageKey(user,config);
+ localStorage.setItem(key,JSON.stringify([{id:'q1',name:'Notas da Obra B',value:{query:'V1',filter:'all',competence:'2026-10',obraId:obraSalva}}]));
  const data={config,obras:[{id:'a',name:'Obra Alfa'},{id:'b',name:'Obra Beta'}],notasFiscais:[{id:'n1',numero:'V1',obraId:'a',emissao:'2026-10-01',status:'recebida',valorBruto:1}]};
- const onObra=vi.fn(),onCompetence=vi.fn();let view={query:'',filter:'all',selected:null};
+ const onObra=vi.fn(),onUseWork=vi.fn(),onCompetence=vi.fn(),state={view:{query:'',filter:'all',selected:null}};
  const el=document.createElement('div');document.body.append(el);const r=createRoot(el);
- act(()=>r.render(<DocumentCenter data={data} obraId="a" competence="2026-10" currentUser={user} onObra={onObra} onCompetence={onCompetence} view={view} onViewChange={next=>{view=typeof next==='function'?next(view):next;}} onOpen={()=>{}}/>));
+ act(()=>r.render(<DocumentCenter data={data} obraId={obraAtual} competence="2026-10" currentUser={user} onObra={onObra} onUseWork={onUseWork} onCompetence={onCompetence} view={state.view} onViewChange={next=>{state.view=typeof next==='function'?next(state.view):next;}} onOpen={()=>{}}/>));
  const sel=el.querySelector('select[aria-label="Consulta salva"]');
  act(()=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(sel,'q1');sel.dispatchEvent(new Event('change',{bubbles:true}));});
  act(()=>[...el.querySelectorAll('button')].find(b=>b.textContent==='Aplicar consulta').click());
- expect(onObra).not.toHaveBeenCalled();
- expect(onCompetence).toHaveBeenCalledWith('2026-10');
- expect(view.query).toBe('V1');
- expect(el.querySelector('.saved-document-queries').textContent).toContain('Consulta aplicada. Nenhum registro foi alterado.');
- expect(el.querySelector('.saved-document-queries').textContent).toContain('a obra segue a Obra em foco');
- act(()=>r.unmount());el.remove();localStorage.removeItem(key);
+ const box=el.querySelector('.saved-document-queries'),usar=()=>[...box.querySelectorAll('button')].find(b=>b.textContent.startsWith('Usar '));
+ return {box,usar,onObra,onUseWork,onCompetence,state,end:()=>{act(()=>r.unmount());el.remove();localStorage.removeItem(key);}};
+};
+
+it('consulta salva com outra obra: busca, situação e mês voltam, a obra não muda sozinha e a tela oferece usá-la no topo',()=>{
+ const t=consultaSalva();
+ expect(t.onObra).not.toHaveBeenCalled();expect(t.onCompetence).toHaveBeenCalledWith('2026-10');expect(t.state.view.query).toBe('V1');
+ expect(t.box.textContent).toContain('A obra salva (Obra Beta) não foi aplicada; a tela segue a Obra em foco (Obra Alfa).');
+ expect(t.box.textContent).toContain('a obra segue a Obra em foco');
+ expect(t.onUseWork).not.toHaveBeenCalled();
+ act(()=>t.usar().click());
+ expect(t.onUseWork).toHaveBeenCalledWith('b');expect(t.usar()).toBeUndefined();
+ expect(t.box.textContent).toContain('Obra da consulta aplicada no topo.');
+ t.end();
+});
+
+it('consulta salva com obra fora do acesso do usuário vinculado não oferece trocar a obra',()=>{
+ const t=consultaSalva({user:{id:'u2',role:'engenheiro',obraId:'a'}});
+ expect(t.usar()).toBeUndefined();
+ expect(t.box.textContent).not.toContain('não foi aplicada');
+ expect(t.onUseWork).not.toHaveBeenCalled();expect(t.onObra).not.toHaveBeenCalled();
+ t.end();
+});
+
+it('consulta salva em Todas as obras ou na mesma obra aplica sem aviso de obra',()=>{
+ for(const obraSalva of ['all','a']){
+  const t=consultaSalva({obraSalva});
+  expect(t.box.textContent).toContain('Consulta aplicada. Nenhum registro foi alterado.');
+  expect(t.usar()).toBeUndefined();
+  t.end();
+ }
 });

@@ -50,3 +50,16 @@ it('a previsão segue a Obra em foco: sem seletor próprio, a nota diz o escopo 
  change(field('Obra em foco'),'all');
  expect(note.textContent).toBe('Escopo: Todas as obras e empresa · segue a Obra em foco');
 });
+
+it('usuário vinculado a uma obra não escolhe outra obra: trocar o topo não muda a previsão',()=>{
+ mount({user:{...profile,obraId:'a'}});
+ const region=el.querySelector('section[aria-label="Previsões gerenciais"]');
+ expect(region.getAttribute('aria-describedby')).toBe('fin-prev-escopo');
+ expect([...region.querySelectorAll('select')].some(item=>(item.labels?.[0]?.textContent||'').startsWith('Obra'))).toBe(false);
+ const note=region.querySelector('#fin-prev-escopo');
+ expect(note.textContent).toBe('Escopo: Obra Residencial Alameda');
+ change(field('Obra em foco'),'b');
+ expect(note.textContent).toBe('Escopo: Obra Residencial Alameda');
+ change(field('Obra em foco'),'all');
+ expect(note.textContent).toBe('Escopo: Obra Residencial Alameda');
+});

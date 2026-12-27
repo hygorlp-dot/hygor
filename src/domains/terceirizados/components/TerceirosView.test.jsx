@@ -251,11 +251,36 @@ it('sem seletor de obra próprio: indicadores e lista seguem a Obra em foco do t
   expect(resumo().textContent).toContain('De 2 contratos, todas as obras');
   expect(resumo().textContent).toMatch(/Contratado.*1\.500,00/);
   await act(async()=>setWorkContextObra('o2'));
-  expect(nota().textContent).toBe('Escopo: Obra Obra Brisa · segue a Obra em foco');
+  expect(nota().textContent).toBe('Escopo: Obra Brisa · segue a Obra em foco');
   expect(resumo().textContent).toContain('De 1 contrato nesta obra');
   expect(resumo().textContent).toMatch(/Contratado.*500,00/);
   expect(resumo().textContent).not.toMatch(/1\.500,00/);
   expect(container.textContent).toContain('Hidráulica Lima');
   expect(container.textContent).not.toContain('Elétrica Silva');
+  await act(async()=>setWorkContextObra(''));
+});
+
+it('no detalhe da obra (obra fixa) sem contratos, o vazio diz que não há cadastro, mesmo com contratos em outra obra',async()=>{
+  const dados={...data([{id:'t2',name:'Hidráulica Lima',obraId:'o2',situacao:'andamento',active:true,contractValue:500,startDate:'2026-10-01',endDate:''}]),obras:[{id:'o1',name:'Obra Aurora',status:'andamento'},{id:'o2',name:'Obra Brisa',status:'andamento'}]};
+  await montar({data:dados,obraIdFixo:'o1'});
+  expect(container.querySelector('#terc-escopo').textContent).toBe('Escopo: Obra Aurora');
+  expect([...container.querySelectorAll('label')].some(label=>label.textContent.trim().startsWith('Obra'))).toBe(false);
+  expect(container.textContent).toContain('Nenhum contrato de terceiro cadastrado');
+  expect(container.textContent).not.toContain('Nenhum contrato com estes filtros');
+  expect(container.textContent).not.toContain('Hidráulica Lima');
+});
+
+it('Pagamentos segue a Obra em foco do topo, como o resumo',async()=>{
+  const {setWorkContextObra}=await import('../../../features/workflow/work-context.js');
+  setWorkContextObra('');
+  const semanal=(id,name,obraId)=>({id,name,obraId,situacao:'andamento',active:true,tipoContrato:'semanal',weeklyRate:700,contractValue:0,startDate:'2026-01-01',endDate:''});
+  const dados={...data([semanal('t1','Elétrica Silva','o1'),semanal('t2','Hidráulica Lima','o2')]),obras:[{id:'o1',name:'Obra Aurora',status:'andamento'},{id:'o2',name:'Obra Brisa',status:'andamento'}]};
+  await montar({data:dados});
+  await act(async()=>[...container.querySelectorAll('button')].find(b=>b.textContent.startsWith('Pagamentos')).click());
+  const lista=()=>container.querySelector('.terceiros-payment-list').textContent;
+  expect(lista()).toContain('Elétrica Silva');expect(lista()).toContain('Hidráulica Lima');
+  await act(async()=>setWorkContextObra('o2'));
+  expect(lista()).toContain('Hidráulica Lima');expect(lista()).not.toContain('Elétrica Silva');
+  expect(container.querySelector('#terc-escopo').textContent).toBe('Escopo: Obra Brisa · segue a Obra em foco');
   await act(async()=>setWorkContextObra(''));
 });

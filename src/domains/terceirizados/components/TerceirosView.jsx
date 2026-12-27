@@ -1144,7 +1144,7 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
           <Sel label="Especialidade" value={filterSpec} onChange={setFilterSpec} options={[{v:"all",l:"Todas as especialidades"},...SPECIALTIES.map(s=>({v:s.v,l:s.l}))]}/>
           </div>
         </section>
-        {!filteredTerc.length&&((obraEscopo?allTerc.filter(isVisibleThirdPartyContract):kanbanTerc).length
+        {!filteredTerc.length&&((obraIdFixo?kanbanTerc:allTerc.filter(isVisibleThirdPartyContract)).length
           ? <EmptyState title="Nenhum contrato com estes filtros" description="Confira a obra, a especialidade e a busca." action={limparFiltros}/>
           : <EmptyState title="Nenhum contrato de terceiro cadastrado" description="Cadastre o prestador e o contrato para acompanhar etapas, medições e pagamentos."
               action={podeGerenciarContratos&&<Btn v="secondary" onClick={abrirNovoContrato}>Novo contrato</Btn>}/>)}

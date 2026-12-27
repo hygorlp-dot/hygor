@@ -111,3 +111,10 @@ it('tela da empresa para usuário vinculado diz "Seu acesso", não a empresa tod
   expect(select()).toBeNull();
   expect(topo().textContent).toBe('EscopoSeu acesso · obra Alameda');
 });
+
+it('o marcador de tela da empresa (Equipes, montada pelo LegacyApp) deixa o topo só leitura',async()=>{
+  const {CompanyWorkScreen}=await import('./work-context.js');
+  act(()=>root.render(<><WorkContextStamp obras={obras}/><CompanyWorkScreen/></>));
+  expect(select()).toBeNull();
+  expect(topo().textContent).toBe('EscopoEmpresa · todas as obras');
+});

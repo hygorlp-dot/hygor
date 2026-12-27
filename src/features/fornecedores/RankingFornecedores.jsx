@@ -178,7 +178,7 @@ export function RankingFornecedores({data,showToast,currentUser,dispatchCommand}
       <Inp label="Buscar fornecedor" value={busca} onChange={setBusca} placeholder="Nome, CNPJ ou ramo..."/>
       {isMobile?<TaskDisclosure summary="Obra, período e situação"><FilterBar label="Recorte do ranking" layout="grid">{filtrosRanking}</FilterBar></TaskDisclosure>:filtrosRanking}
     </FilterBar>
-    <WorkScopeNote id="fornecedores-escopo" kind={currentUser?.obraId?"acesso":obraId?"obra":"todas"} name={nomeObra(obraId)} period={periodoLabel} source="local"/>
+    <WorkScopeNote id="fornecedores-escopo" kind={currentUser?.obraId?"acesso":obraId?"obra":"todas"} name={nomeObra(obraId)} period={periodoLabel} source={currentUser?.obraId?"fixa":"local"}/>
     <TaskDisclosure summary="Indicadores de fornecedores" defaultOpen={isDesktop}><section className="supplier-kpis mrc-kpi-strip mrc-kpi-strip--summary" aria-describedby="fornecedores-escopo">
       <div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Fornecedores avaliados</span><strong className="mrc-kpi__value">{avaliados.length}<small> de {ranking.length}</small></strong></div>
       <div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Propostas analisadas</span><strong className="mrc-kpi__value">{ranking.reduce((s,r)=>s+r.propostas.length,0)}</strong></div>

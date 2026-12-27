@@ -194,7 +194,8 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
   const totalPorCodigo = new Map(curvaTodas.linhas.map(l => [l.codigo, l]));
   // Filtro salvo pelo nome vira o id; o de uma obra que saiu da curva é limpo da sessão
   // (com a curva carregada). Uma segunda leitura não muda mais nada.
-  const obraGuardar = curvaTodas.linhas.length ? obraFiltro : obraId;
+  // Sem obras carregadas não há como conferir: o filtro salvo fica como está.
+  const obraGuardar = !obras.length ? obraSalva : curvaTodas.linhas.length ? obraFiltro : obraId;
   useEffect(() => { if (obraSalva !== obraGuardar) setObraId(obraGuardar); }, [obraSalva, obraGuardar, setObraId]);
   const curva = useMemo(() => obraFiltro
     ? calcCurvaMateriais({ ...data, obras:obras.filter(obra => obra.id === obraFiltro) }, today())

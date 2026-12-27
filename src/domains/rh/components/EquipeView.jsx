@@ -9,7 +9,6 @@ import {useWorkflow} from '../../../features/workflow/WorkflowNavigation.jsx';
 import {podeAcessarAba} from '../../administracao/abas-acesso.js';
 import { PageHeader } from "../../../design-system/patterns/PageHeader";
 import { WorkScopeNote, companyScope } from "../../../design-system/patterns/WorkScopeNote.jsx";
-import { useWorkContextScreen } from "../../../features/workflow/work-context.js";
 import { Input } from "../../../design-system/primitives/Input.jsx";
 import { laborArea } from "../labor-area.js";
 import WorkScheduleFields from "./WorkScheduleFields.jsx";
@@ -114,8 +113,6 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
   const [form, setForm] = useState(emptyEmp);
   const [search, setSearch] = useWorkspaceState('equipe','search','',obraIdFixo);
   const [filterObra, setFilterObra] = useWorkspaceState('equipe','work',obraIdFixo||'all',obraIdFixo);
-  // A Obra em foco não filtra a equipe: "Filtrar por lotação" é desta tela.
-  useWorkContextScreen(obraIdFixo?{mode:'locked',obraId:obraIdFixo,allowAll:false}:{mode:'company'});
   const [statusFilter, setStatusFilter] = useWorkspaceState('equipe','status','ativo',obraIdFixo);
   const [pendingFilter,setPendingFilter]=useWorkspaceState('equipe','pending','all',obraIdFixo);
   const [modeFilter,setModeFilter]=useWorkspaceState('equipe','mode','all',obraIdFixo);

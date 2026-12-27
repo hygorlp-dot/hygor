@@ -44,12 +44,12 @@ export default function ForecastWorkspace({data,currentUser,calcPeriod,today,vie
     <Input label="Data de referência da previsão" type="date" max={today} value={asOf} onChange={event=>update({asOf:event.target.value})} description="Usa o cadastro atual para consultar a posição." />
   </FilterBar>;
   if(!allowed)return <EmptyState title="Consulta não disponível para este perfil" description="As previsões financeiras exigem um perfil administrador ou financeiro autorizado." />;
-  return <section className="financial-reports" aria-label="Previsões gerenciais">
+  return <section className="financial-reports" aria-label="Previsões gerenciais" aria-describedby="fin-prev-escopo">
     {area!=='executive'&&!compactCash&&<PageHeader headingLevel={2} title="Previsões gerenciais" description="Previsões e indicadores da obra e da empresa com fontes, premissas e memória de cálculo." />}
     {compactCash?<details className="financial-reports__options" open={!validDate||!validWork}>
-      <summary>Obra, data e outras previsões</summary>{reference}{navigation}
+      <summary>Data e outras previsões</summary>{reference}{navigation}
     </details>:<>{navigation}{area==='executive'?<details className="financial-reports__options" open={!validDate||!validWork}>
-      <summary>Obra e referência · {works.find(item=>item.id===work)?.name||'Todas as obras e empresa'} · {asOf.split('-').reverse().join('/')}</summary>{reference}
+      <summary>Referência · {works.find(item=>item.id===work)?.name||'Todas as obras e empresa'} · {asOf.split('-').reverse().join('/')}</summary>{reference}
     </details>:reference}</>}
     <WorkScopeNote id="fin-prev-escopo" source={currentUser?.obraId?'fixa':'foco'} kind={work==='all'?'recorte':'obra'} name={work==='all'?UI_TEXT.workScope.allWithCompany:works.find(item=>item.id===work)?.name}/>
     {exportError&&<Alert variant="destructive"><AlertDescription>{exportError}</AlertDescription></Alert>}

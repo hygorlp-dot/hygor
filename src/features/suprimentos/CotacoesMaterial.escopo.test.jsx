@@ -36,7 +36,7 @@ it('sem filtro, o escopo lista só as obras que entraram na curva e os indicador
 it('com o filtro Obra, aviso, contagem, indicadores e classe ABC valem só para a obra escolhida',async()=>{
   await abrir(duasObras);
   await escolherObra('o2');
-  expect(escopo().textContent).toBe('Escopo: Obra Obra Beta · filtro desta tela; a Obra em foco não muda');
+  expect(escopo().textContent).toBe('Escopo: Obra Beta · filtro desta tela; a Obra em foco não muda');
   expect(container.textContent).toContain('1 material do orçamento');
   // O cimento atrasado é da Obra Alfa: com a Beta filtrada, nada atrasado.
   expect(kpi('Compra atrasada')).toBe('0');
@@ -73,7 +73,7 @@ it('abrir a lista por um indicador mantém o filtro de obra',async()=>{
   await abrir(duasObras);
   await escolherObra('o2');
   await act(async()=>[...container.querySelectorAll('.mrc-kpi__action')].find(b=>b.textContent.includes('Comprar em até 7 dias')).click());
-  expect(escopo().textContent).toBe('Escopo: Obra Obra Beta · filtro desta tela; a Obra em foco não muda');
+  expect(escopo().textContent).toBe('Escopo: Obra Beta · filtro desta tela; a Obra em foco não muda');
   expect([...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.textContent==='Todas as obras')).value).toBe('o2');
 });
 
@@ -93,7 +93,7 @@ it('filtro salvo antigo pelo nome vira o id quando o nome é único; nome repeti
   const views=new Map([[chave,'Obra Beta']]);
   await montar(views,duasObras);
   expect(views.get(chave)).toBe('o2');
-  expect(escopo().textContent).toBe('Escopo: Obra Obra Beta · filtro desta tela; a Obra em foco não muda');
+  expect(escopo().textContent).toBe('Escopo: Obra Beta · filtro desta tela; a Obra em foco não muda');
   expect(kpi('Compra atrasada')).toBe('0');
   // Segunda leitura: nada mais muda.
   await montar(views,duasObras);
@@ -132,4 +132,11 @@ it('o topo diz que a curva é da empresa, e o filtro Obra não muda a Obra em fo
   await escolherObra('o2');
   expect(workContextObraId()).toBe('');
   await act(async()=>raiz.unmount());topo.remove();
+});
+
+it('sem obras carregadas, o filtro salvo não é migrado nem limpo',async()=>{
+  const chave=JSON.stringify(['supr','','obra']);
+  const views=new Map([[chave,'Obra Beta']]);
+  await act(async()=>root.render(<WorkflowContext.Provider value={{views}}><CotacoesMaterial data={{obras:[],planos:[],orcamentos:[],fornecedores:[],pedidos:[],cotacoesMaterial:[]}} update={()=>{}} showToast={()=>{}} onTab={()=>{}} currentUser={{id:'u1',role:'admin'}}/></WorkflowContext.Provider>));
+  expect(views.get(chave)).toBe('Obra Beta');
 });

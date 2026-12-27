@@ -170,20 +170,15 @@ it("desligar, arquivar e desvincular gravam pelo comando versionado, sobre os da
   expect(update).not.toHaveBeenCalled();
 });
 
-it("a nota acima dos indicadores repete a lotação filtrada; o topo diz que a tela é da empresa", async () => {
-  const { WorkContextStamp } = await import("../../../features/workflow/WorkContextStamp.jsx");
-  const topo = document.createElement("div"); document.body.append(topo); const raizTopo = createRoot(topo);
+it("a nota acima dos indicadores repete a lotação filtrada e diz que a Obra em foco não muda", async () => {
   await montar("admin");
-  await act(async () => raizTopo.render(<WorkContextStamp obras={data.obras} />));
-  expect(topo.textContent).toBe("EscopoEmpresa · todas as obras");
   const nota = () => container.querySelector("#equipe-escopo");
   expect(nota().textContent).toBe("Escopo: Todas as lotações · filtro desta tela; a Obra em foco não muda");
   expect(container.querySelector('[aria-label="Visão geral da equipe"]').getAttribute("aria-describedby")).toBe("equipe-escopo");
   const lotacao = [...container.querySelectorAll("select")].find(s => [...s.options].some(o => o.value === "__sem_obra__"));
   const escolher = valor => act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(lotacao, valor); lotacao.dispatchEvent(new Event("change", { bubbles: true })); });
   await escolher("a");
-  expect(nota().textContent).toBe("Escopo: Obra Obra A · filtro desta tela; a Obra em foco não muda");
+  expect(nota().textContent).toBe("Escopo: Obra A · filtro desta tela; a Obra em foco não muda");
   await escolher("__sem_obra__");
   expect(nota().textContent).toBe("Escopo: Sem lotação · filtro desta tela; a Obra em foco não muda");
-  await act(async () => raizTopo.unmount()); topo.remove();
 });

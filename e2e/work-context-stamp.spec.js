@@ -548,6 +548,9 @@ for(const theme of ['marcell','noite','vidro'])test(`Equipes conta situações d
     await expect(active.locator('.mrc-kpi__value')).toHaveText(String(count));
   };
   await team.getByRole('heading',{name:'Equipes',exact:true}).waitFor();
+  // Equipes é tela da empresa: o topo só diz isso, sem seletor.
+  await expect(page.getByTestId('work-context-stamp')).toHaveText(/Empresa · todas as obras/);
+  await expect(page.getByTestId('work-context-stamp').locator('select')).toHaveCount(0);
   await assertActive(3);
   const allocation=team.getByLabel('Filtrar por lotação',{exact:true});
   if(!await allocation.isVisible())await team.getByRole('button',{name:'Filtros',exact:true}).click();
@@ -581,6 +584,36 @@ for(const theme of ['marcell','noite','vidro'])test(`Terceirizados: resumo, fila
   await expect(main.getByText('Equipe Beta',{exact:true}).first()).toBeVisible();
   await expect(main.getByText('Equipe Alfa',{exact:true})).toHaveCount(0);
   await page.screenshot({path:info.outputPath('terceiros-resumo-e-cadastro.png'),animations:'disabled'});
+  expect(errors).toEqual([]);
+});
+
+test('Terceirizados: Pagamentos segue a Obra em foco e, no detalhe da obra, vale a obra fixa',async({page},info)=>{
+  const state=structuredClone(data);
+  const semanal=(id,obraId,name)=>({id,obraId,name,specialty:'outros',active:true,situacao:'andamento',tipoContrato:'semanal',weeklyRate:700,contractValue:0,startDate:'2026-01-01',etapas:[]});
+  state.terceirizados=[semanal('terc-a','a','Equipe Alfa'),semanal('terc-b','b','Equipe Beta')];
+  const mobile=page.viewportSize().width<768;
+  const errors=await enter(page,'terc',state);
+  const main=page.locator('main');
+  const visao=async(id,label)=>{const sel=main.getByRole('combobox',{name:'Selecionar visão',exact:true});if(await sel.isVisible())await sel.selectOption(id);else await main.getByRole('button',{name:new RegExp(`^${label}`)}).first().click();};
+  await visao('pagamentos','Pagamentos');
+  const lista=main.locator('.terceiros-payment-list');
+  await expect(lista).toContainText('Equipe Alfa');await expect(lista).toContainText('Equipe Beta');
+  await stamp(page).selectOption('b');
+  await expect(main.locator('#terc-escopo')).toHaveText('Escopo: Obra Residencial Horizonte · segue a Obra em foco');
+  await expect(lista).toContainText('Equipe Beta');await expect(lista).not.toContainText('Equipe Alfa');
+  await expect(main.getByLabel('Obra',{exact:true})).toHaveCount(0);
+  // Detalhe da obra: a obra é fixa e o topo só mostra o nome dela.
+  await page.evaluate(()=>{location.hash='#/obras';});
+  await main.getByRole('article').filter({hasText:'Residencial Alameda'}).getByRole('button',{name:/^Abrir obra/}).click();
+  if(mobile)await main.getByRole('combobox',{name:'Telas da obra',exact:true}).selectOption('terc');
+  else{await main.getByRole('button',{name:'RH',exact:true}).click();await main.getByRole('button',{name:'Terceiros',exact:true}).click();}
+  await expect(main.locator('#terc-escopo')).toHaveText('Escopo: Obra Residencial Alameda');
+  await expect(page.getByTestId('work-context-stamp')).toContainText('Residencial Alameda');
+  await expect(page.getByTestId('work-context-stamp').locator('select')).toHaveCount(0);
+  await visao('pagamentos','Pagamentos');
+  await expect(main.locator('.terceiros-payment-list')).toContainText('Equipe Alfa');
+  await expect(main.locator('.terceiros-payment-list')).not.toContainText('Equipe Beta');
+  await page.screenshot({path:info.outputPath('terceiros-obra-fixa-pagamentos.png'),animations:'disabled'});
   expect(errors).toEqual([]);
 });
 
