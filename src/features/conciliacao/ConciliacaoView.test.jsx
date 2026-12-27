@@ -12,6 +12,7 @@ vi.mock("../../domains/conciliacao/index.js", async importOriginal => {
   const actual = await importOriginal();
   return { ...actual, criarIndicesFinanceiros: mocks.index, gerarCandidatosConciliacao: mocks.candidates,
     analisarMovimentoConciliacao: (tr, data, { indices }) => ({
+      transacaoId: tr.id, acaoRecomendada: tr.acaoRecomendada,
       classificacaoOperacional: "revisar", elegivelLote: tr.elegivelLote === true,
       melhorCandidata: mocks.candidates(tr, data, indices)[0] || null,
       alternativas: mocks.candidates(tr, data, indices).slice(1),
@@ -635,20 +636,39 @@ it("o topo diz que a conciliação é da empresa, sem escolha de obra",async()=>
   act(()=>raiz.unmount());topo.remove();
 });
 
-it("o lote continua com todas as contas e, com uma conta escolhida, o botão e o diálogo dizem isso",()=>{
-  const data={...base(),contasBancarias:[{id:"inter",nome:"Inter",ativa:true},{id:"caixa",nome:"Caixa",ativa:true}],
-    transacoes:[transaction({id:"i1",contaBancariaId:"inter",descricao:"PIX INTER",elegivelLote:true}),transaction({id:"c1",contaBancariaId:"caixa",descricao:"PIX CAIXA",elegivelLote:true})]};
-  mount(data);
-  expect(button("Revisar e confirmar em lote · 2")).toBeTruthy();
-  change(field("Conta"),"inter");
-  const lote=button("Revisar e confirmar em lote de todas as contas · 2");
-  expect(lote).toBeTruthy();
-  act(()=>lote.click());
+const dadosLote=()=>({...base(),contasBancarias:[{id:"inter",nome:"Inter",ativa:true},{id:"caixa",nome:"Caixa",ativa:true}],
+  transacoes:["i1","c1"].map(id=>transaction({id,contaBancariaId:id==="i1"?"inter":"caixa",descricao:id==="i1"?"PIX INTER":"PIX CAIXA",elegivelLote:true,
+    acaoRecomendada:"VINCULAR_PAGAMENTO_EXISTENTE",candidates:[candidate({entidadeId:`exp-${id}`})]}))});
+const confirmarLote=async rotulo=>{
+  act(()=>button(rotulo).click());
   const dialogo=container.querySelector('[role="dialog"]');
-  expect(dialogo.getAttribute("aria-label")).toBe("Revisar e confirmar em lote de todas as contas · 2 transações");
-  expect(dialogo.textContent).toContain("O lote reúne as transações prontas de todas as contas");
+  await act(async()=>[...dialogo.querySelectorAll("button")].find(item=>item.textContent.startsWith("Confirmar ")).click());
+  return dialogo;
+};
+const idsConfirmados=()=>mocks.command.mock.calls.map(([comando])=>comando.payload.transactionId);
+
+it("com uma conta escolhida, o lote mostra, conta e confirma só as transações dela",async()=>{
+  mount(dadosLote());
+  change(field("Conta"),"inter");
+  expect(button("Revisar e confirmar em lote · 1")).toBeTruthy();
+  expect([...container.querySelectorAll("button")].some(item=>item.textContent.includes("todas as contas"))).toBe(false);
+  act(()=>button("Revisar e confirmar em lote · 1").click());
+  const dialogo=container.querySelector('[role="dialog"]');
+  expect(dialogo.getAttribute("aria-label")).toBe("Revisar e confirmar em lote · 1 transação");
+  expect(dialogo.textContent).toContain("Só da conta Inter.");
+  expect(dialogo.textContent).toContain("PIX INTER");
+  expect(dialogo.textContent).not.toContain("PIX CAIXA");
+  await act(async()=>button("Confirmar 1 selecionada",dialogo).click());
+  expect(idsConfirmados()).toEqual(["i1"]);
+});
+
+it("com Todas as contas, o lote reúne e confirma as transações de todas as contas",async()=>{
+  mount(dadosLote());
+  const dialogo=await confirmarLote("Revisar e confirmar em lote · 2");
+  expect(dialogo.textContent).toContain("PIX INTER");
   expect(dialogo.textContent).toContain("PIX CAIXA");
-  expect(update).not.toHaveBeenCalled();expect(mocks.command).not.toHaveBeenCalled();
+  expect(dialogo.textContent).not.toContain("Só da conta");
+  expect(idsConfirmados().sort()).toEqual(["c1","i1"]);
 });
 
 it("conta salva que não existe mais volta a Todas as contas",()=>{
