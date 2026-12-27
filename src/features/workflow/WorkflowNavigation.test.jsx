@@ -53,3 +53,16 @@ it("mostra falha de consulta sem apresentar valor financeiro confirmado",async()
   consultarDreCanonico.mockRejectedValue(new Error("offline"));render(<DreIntegration kind="purchases" currentUser={admin} year={2026} month={8}/>);
   await act(async()=>button("Consultar valores no DRE").click());expect(container.querySelector('[role="alert"]').textContent).toContain("Não foi possível");expect(container.textContent).not.toMatch(/R\$/);
 });
+// L41 (26/12/2026): mês fechado devolve a origem do fechamento; o valor aparece identificado.
+it("mês fechado mostra o valor do fechamento em vez de erro de consulta",async()=>{
+  consultarDreEmpresaCanonico.mockResolvedValue({status:200,source:"closed_snapshot",closed:{competence:"2026-09"},current:{comprasCost:321}});
+  render(<DreIntegration kind="purchases" currentUser={{role:"compras",id:"custom",accessTabs:["dre_emp"]}} year={2026} month={8}/>);
+  await act(async()=>button("Consultar valores no DRE").click());
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(container.textContent).toMatch(/R\$\s*321,00/);
+  expect(container.textContent).toContain("Mês fechado: valores do fechamento.");
+  consultarDreEmpresaCanonico.mockResolvedValue(projection(10));
+  render(<DreIntegration kind="purchases" currentUser={{role:"compras",id:"custom",accessTabs:["dre_emp"]}} year={2026} month={9}/>);
+  await act(async()=>{});
+  expect(container.textContent).not.toContain("Mês fechado");
+});

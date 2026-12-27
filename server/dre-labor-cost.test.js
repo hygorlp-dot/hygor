@@ -5,6 +5,7 @@ import { archivedCltScenario } from "../src/fixtures/archived-clt.js";
 import { payrollDelayWaiverScenario, waivedDelayPayrollTitle } from "../src/fixtures/payroll-delay-waiver.js";
 import { unlinkedPayrollScenario } from "../src/fixtures/payroll-unlinked-work.js";
 import { cltPayrollExpected,cltPayrollTitleArgs,cltPayrollTitleScenario } from "../src/fixtures/clt-payroll-title.js";
+import { laborByEmployeeScenario } from "../src/fixtures/labor-by-employee.js";
 import { applyOperationalCommand,OPERATIONAL_COMMAND } from "../src/domains/sync/operational-commands.js";
 import { applyReconciliationCommand } from "./reconciliation-command.js";
 import { buildFinancialLedger,selectAccountsPayable,selectCashFlow } from "../src/domains/financeiro/ledger.js";
@@ -142,4 +143,13 @@ describe("DRE do servidor — feriado pago pela obra do último dia trabalhado",
     expect(linha("adm")).toBe(200);                                 // 09/10 + feriado de 12/10
     expect(linha("fixa")).toBe(0);
   });
+});
+
+// L2 (26/12/2026): mesmo cenário e mesmos valores da lista por profissional de Relatórios.
+it("DRE do servidor reconhece os mesmos R$ 3.846,18 que a lista por profissional soma",()=>{
+  const rows=buildRequestedDreProjectionRows(laborByEmployeeScenario(),["o1","o2","empresa"]
+    .map(scope=>({year:2026,month:10,period:"mes",scope})));
+  expect(rows[0].payload.moData.laborCost).toBe(240);
+  expect(rows[1].payload.moData.laborCost).toBe(3606.18);
+  expect(rows[2].payload.laborCost).toBe(3846.18);
 });

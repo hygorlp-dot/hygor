@@ -185,6 +185,22 @@ describe("API de DRE fechado com arquivo histórico ausente",()=>{
     else expect(result.body).not.toHaveProperty("bankTraces");
   });
 
+  it("DRE por obra avisa que o mês tem fechamento na empresa, sem trocar o valor recalculado",async()=>{
+    await seed([closing(0)],{quinzenasArquivadas:{},obras:[{id:"o1",name:"Obra mensal"}],
+      medicoes:[{id:"m1",obraId:"o1",competencia:"2026-01",dataEmissao:"2026-01-12",valorPrevisto:100},
+        {id:"m2",obraId:"o1",competencia:"2026-02",dataEmissao:"2026-02-12",valorPrevisto:150}]});
+    const fechado=await call({action:"financial-dre-report",year:2026,month:0,period:"mes",obraId:"o1"});
+    expect(fechado).toMatchObject({status:200,body:{source:"canonical_ledger",closed:null,companyClosed:true,current:{faturamento:100}}});
+    expect(fechado.body.current.lucroLiquido).not.toBe(100);
+    const consolidado=await call({action:"financial-dre-report",year:2026,month:0,period:"mes"});
+    expect(consolidado.body.companyClosed).toBe(true);
+    const aberto=await call({action:"financial-dre-report",year:2026,month:1,period:"mes",obraId:"o1"});
+    expect(aberto).toMatchObject({status:200,body:{current:{faturamento:150}}});
+    expect(aberto.body).not.toHaveProperty("companyClosed");
+    const empresa=await call({action:"financial-company-dre-report",year:2026,month:0,period:"mes"});
+    expect(empresa.body).not.toHaveProperty("companyClosed");
+  });
+
   it("não entrega snapshot empresarial a usuário restrito a obra",async()=>{
     await seed([closing(6)],{usuarios:[{...operator,obraId:"o1"}]});
     const result=await call({action:"financial-company-dre-report",year:2026,month:6,period:"mes"});

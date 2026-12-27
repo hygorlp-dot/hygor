@@ -59,20 +59,36 @@ export const buildAdvanceInstallments=({
   return rows;
 };
 
-const advanceInstallmentsForPeriod=(advance,startDate,endDate)=>{
-  if(!active(advance)||!startDate||!endDate)return [];
-  if(Array.isArray(advance?.installments)&&advance.installments.length){
-    return advance.installments.filter(item=>
-      active(item)&&validDate(item.dueDate)&&item.dueDate>=startDate&&item.dueDate<=endDate);
-  }
-  return validDate(advance?.date)&&advance.date>=startDate&&advance.date<=endDate
-    ?[{id:`${advance.id}:legado`,number:1,dueDate:advance.date,amount:Number(advance.amount||0),status:"programada"}]
-    :[];
-};
+// Parcelas vigentes de um adiantamento; o legado sem parcelas vence inteiro na própria data.
+const activeInstallments=advance=>Array.isArray(advance?.installments)&&advance.installments.length
+  ?advance.installments.filter(active)
+  :[{id:`${advance?.id}:legado`,number:1,dueDate:advance?.date,amount:Number(advance?.amount||0),status:"programada"}];
+
+const advanceInstallmentsForPeriod=(advance,startDate,endDate)=>
+  !active(advance)||!startDate||!endDate?[]:activeInstallments(advance).filter(item=>
+    validDate(item.dueDate)&&item.dueDate>=startDate&&item.dueDate<=endDate);
 
 export const advanceDeductionForPeriod=(advance,startDate,endDate)=>
   advanceInstallmentsForPeriod(advance,startDate,endDate)
     .reduce((sum,item)=>sum+Number(item.amount||0),0);
+
+// Saldo dos adiantamentos ativos de uma pessoa: valor original menos as
+// parcelas cujo vencimento caiu em folha FECHADA dela (título ativo em
+// titulosFolha, a mesma prova usada por lockedAdvanceReason). No holerite CLT
+// o adiantamento é escolhido um a um, então só conta o que está em
+// adiantamentoIds. Folha calculada e não fechada não é desconto feito.
+export const advanceBalance=(data,employeeId)=>{
+  const titles=(data.titulosFolha||[]).filter(title=>financialActive(title)&&String(title.employeeId)===String(employeeId));
+  let original=0,descontado=0;
+  (data.advances||[]).filter(item=>active(item)&&String(item.empId)===String(employeeId)).forEach(advance=>{
+    original+=toCents(advance.amount);
+    activeInstallments(advance).forEach(parcela=>{
+      if(titles.some(title=>parcela.dueDate>=title.periodoInicio&&parcela.dueDate<=title.periodoFim&&
+        (title.origem!=="holerite_clt"||(title.adiantamentoIds||[]).includes(advance.id))))descontado+=toCents(parcela.amount);
+    });
+  });
+  return {original:original/100,descontado:descontado/100,saldo:Math.max(0,original-descontado)/100};
+};
 
 export function eligiblePayrollAdvancesForDebit(data,employeeId,transaction){
   if(!employeeId||!(Number(transaction?.valor)<0)||!validDate(transaction.data))return [];
@@ -83,8 +99,7 @@ export function eligiblePayrollAdvancesForDebit(data,employeeId,transaction){
 // A dedução é parte da fotografia fechada. Criar ou cancelar o adiantamento
 // não pode reescrever essa fotografia por uma via diferente da folha.
 const lockedAdvanceReason=(data,advance)=>{
-  const installments=Array.isArray(advance.installments)&&advance.installments.length
-    ?advance.installments.filter(active):[{dueDate:advance.date,amount:advance.amount}];
+  const installments=activeInstallments(advance);
   const dates=[advance.date,...installments.map(item=>item.dueDate)].filter(validDate);
   if(dates.some(date=>isDateInClosedPeriod(data,date))){
     return "O adiantamento ou uma de suas parcelas pertence a período financeiro fechado. Reabra o fechamento antes de alterar.";

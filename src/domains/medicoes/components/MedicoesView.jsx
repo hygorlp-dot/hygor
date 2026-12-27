@@ -285,20 +285,19 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
   };
 
-  const gerarParcelasFixas = async() => {
-    if(!dispatchCommand||measurementCommandPending)return;
-    if (!obra?.contractStart) {
-      showToast("Configure a data de início do contrato na obra.","error"); return;
-    }
+  // Fonte única da prévia e da geração: o que será criado e quantas já existem.
+  const parcelasAGerar = () => {
     const tipo = obra.contractType || "fixed_labor";
     const freq = obra.billingFrequency || "mensal";
     const total = obra.totalParcelas || 12;
     const novas = [];
+    let mantidas = 0;
 
     //  Entrada (somente para MO fixo e Misto)
     if (tipo !== "admin_only" && Number(obra.entrada||0) > 0 && obra.entradaDate) {
       const existeEntrada = (data.medicoes||[]).some(x=>x.obraId===selObra && x.numeroParcela==="E" && active(x));
-      if (!existeEntrada || gerarOpts.sobreescrever) {
+      if (existeEntrada && !gerarOpts.sobreescrever) mantidas++;
+      else {
         novas.push({
           obraId: selObra,
           competencia: obra.contractStart.slice(0,7),
@@ -335,7 +334,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
 
       // Verifica duplicata por dataVencimento
       const existe = (data.medicoes||[]).some(x=>x.obraId===selObra && x.dataVencimento===dataVenc);
-      if (existe && !gerarOpts.sobreescrever) continue;
+      if (existe && !gerarOpts.sobreescrever) { mantidas++; continue; }
 
       novas.push({
         obraId: selObra, competencia: comp,
@@ -351,7 +350,13 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
       });
     }
 
-    if (novas.length === 0) { showToast("Todas as parcelas já estão lançadas.","warn"); return; }
+    return { novas, mantidas, tipo };
+  };
+  const previaParcelas = gerarModal && obra?.contractStart ? parcelasAGerar() : null;
+
+  const gerarParcelasFixas = async() => {
+    if(!dispatchCommand||measurementCommandPending||!previaParcelas?.novas.length)return;
+    const { novas, tipo } = previaParcelas;
 
     if (gerarOpts.sobreescrever) {
       // Mesmo recorte que o servidor cancela ao substituir (saveGeneratedClientMeasurements).
@@ -949,7 +954,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
         </form>
       </Dialog>}
 
-      {gerarModal && obra && (
+      {previaParcelas && (
         <Modal title="Gerar parcelas automaticamente" onClose={()=>setGerarModal(false)}>
           <div className="flex flex-col gap-3">
             <div style={{background:"var(--arcd-surface-card)",border:`1.5px solid var(--arcd-border-default)`,borderRadius:"var(--arcd-radius-control)",padding:"var(--arcd-space-3) var(--arcd-space-3)"}}>
@@ -969,20 +974,19 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
               </div>
               <div style={{marginTop:"var(--arcd-space-2)",padding:"var(--arcd-space-2) 0",borderTop:`var(--arcd-border-width) solid var(--arcd-border-subtle)`}}>
                 <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-primary)",fontWeight:600}}>
-                  Total gerado: {fmt(Number(obra.parcelaMensal)*(obra.totalParcelas||12))}
+                  Total a gerar: {fmt(previaParcelas.novas.reduce((t,n)=>t+n.valorPrevisto,0))}
                 </p>
                 <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
-                  {obra.totalParcelas||12} parcelas de {fmt(obra.parcelaMensal)}
+                  {contar(previaParcelas.novas.length,"parcela nova","parcelas novas")}{previaParcelas.mantidas>0&&` · ${contar(previaParcelas.mantidas,"já existe e será mantida","já existem e serão mantidas")}`}
                 </p>
               </div>
             </div>
 
             <Checkbox label="Substituir medições existentes" checked={gerarOpts.sobreescrever} onChange={event=>setGerarOpts({sobreescrever:event.target.checked})}/>
-            <p style={{fontSize:"var(--arcd-type-label)",color:"var(--arcd-text-secondary)"}}>Se desmarcado, pula os meses que já têm medição.</p>
 
             <div className="flex gap-2">
               <Btn v="secondary" disabled={measurementCommandPending} onClick={()=>setGerarModal(false)} full>Cancelar</Btn>
-              <Btn v="primary" loading={measurementCommandPending&&"Gerando…"} onClick={gerarParcelasFixas} full>Gerar {contar(obra.totalParcelas||12,"parcela","parcelas")}</Btn>
+              <Btn v="primary" loading={measurementCommandPending&&"Gerando…"} disabled={!previaParcelas.novas.length} onClick={gerarParcelasFixas} full>Gerar {contar(previaParcelas.novas.length,"parcela","parcelas")}</Btn>
             </div>
           </div>
         </Modal>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateRescission } from "./rescission-calculations.js";
+import { calculateRescission, rescissionBase } from "./rescission-calculations.js";
 
 const form = overrides => ({
   admissao:"2024-01-10", demissao:"2024-07-15", valorMensal:3000,
@@ -92,5 +92,65 @@ describe("calculateRescission - verbas que dependem do motivo", () => {
     const comMotivo = calculateRescission(form({ tipo:"pedido_demissao" }));
     expect(comMotivo.dec13).toBeGreaterThan(0);
     expect(comMotivo.feriasTotal).toBeGreaterThan(0);
+  });
+});
+
+// Decisão do responsável em 26/12/2026: CLT usa o salário do cadastro e o aviso
+// prévio soma 3 dias por ano completo (Lei 12.506/2011), até 90.
+describe("rescissionBase - base mensal sugerida", () => {
+  const clt = { startDate:"2025-01-10", dailyRate:100, remunerationMode:"clt", monthlySalary:3100 };
+  it("CLT com salário no cadastro usa o salário, não a diária × 26", () => {
+    expect(rescissionBase(clt, "2026-12-26")).toEqual({ valor:3100, origem:"Salário CLT do cadastro" });
+  });
+  it("CLT sem salário mantém a diária × 26 e diz de onde veio", () => {
+    expect(rescissionBase({ ...clt, monthlySalary:0 }, "2026-12-26")).toEqual({ valor:2600, origem:"CLT sem salário no cadastro: diária × 26" });
+  });
+  it("diarista usa a diária × 26, mesmo com um salário mensal preenchido", () => {
+    expect(rescissionBase({ ...clt, remunerationMode:"daily" }, "2026-12-26")).toEqual({ valor:2600, origem:"Diária × 26" });
+  });
+  it("segue a modalidade vigente na data da rescisão, como a folha", () => {
+    const depois = { ...clt, remunerationEffectiveFrom:"2026-06-01" };
+    expect(rescissionBase(depois, "2026-05-31").valor).toBe(2600);
+    expect(rescissionBase(depois, "2026-06-01").valor).toBe(3100);
+  });
+});
+
+describe("calculateRescission - aviso prévio proporcional", () => {
+  const aviso = (admissao, demissao, extra) => calculateRescission(form({ admissao, demissao, incluirAviso:true, ...extra }));
+  it.each([
+    ["2026-01-10", "2026-12-26", 0, 30, 3000],
+    ["2025-12-26", "2026-12-26", 1, 33, 3300],
+    ["2023-06-01", "2026-12-26", 3, 39, 3900],
+    ["2007-12-26", "2026-12-26", 19, 87, 8700],
+    ["2006-12-26", "2026-12-26", 20, 90, 9000],
+    ["2001-03-01", "2026-12-26", 25, 90, 9000],
+  ])("admitido em %s e desligado em %s: %i anos completos, %i dias", (admissao, demissao, anos, dias, valor) => {
+    const result = aviso(admissao, demissao);
+    expect(result.anos).toBe(anos);
+    expect(result.avisoSugerido).toBe(dias);
+    expect(result.avisoDias).toBe(dias);
+    expect(result.avisoPrevio).toBeCloseTo(valor, 6);
+  });
+  it("o ano só conta no aniversário de admissão", () => {
+    expect(aviso("2023-03-10", "2026-03-09").avisoDias).toBe(36);
+    expect(aviso("2023-03-10", "2026-03-10").avisoDias).toBe(39);
+  });
+  it("no acordo mútuo o aviso é metade dos mesmos dias", () => {
+    const result = aviso("2023-06-01", "2026-12-26", { tipo:"acordo_mutuo" });
+    expect(result.avisoDias).toBe(39);
+    expect(result.avisoPrevio).toBeCloseTo(1950, 6);
+  });
+  it("dias informados à mão prevalecem sobre a sugestão", () => {
+    const result = aviso("2023-06-01", "2026-12-26", { avisoDias:"45" });
+    expect(result.avisoSugerido).toBe(39);
+    expect(result.avisoDias).toBe(45);
+    expect(result.avisoPrevio).toBeCloseTo(4500, 6);
+  });
+  it("não cria aviso para motivo que não o libera nem com a caixa desmarcada", () => {
+    expect(aviso("2023-06-01", "2026-12-26", { tipo:"pedido_demissao" }).avisoPrevio).toBe(0);
+    expect(aviso("2023-06-01", "2026-12-26", { incluirAviso:false }).avisoPrevio).toBe(0);
+  });
+  it("com menos de um ano o aviso continua exatamente um valor mensal", () => {
+    expect(aviso("2026-01-10", "2026-12-26", { valorMensal:2600 }).avisoPrevio).toBe(2600);
   });
 });
