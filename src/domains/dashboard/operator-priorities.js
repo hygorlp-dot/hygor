@@ -139,7 +139,7 @@ export const construirFilaOperador=(data,currentUser,C,hoje)=>{
     const conciliacoes=(data.transacoes||[]).filter(t=>t.status==="pendente");
     incluir("conciliacao","Financeiro","Movimentos sem conciliação",`${contar(conciliacoes.length,"lançamento","lançamentos")} ainda sem obra/categoria confirmada`,conciliacoes.length,conciliacoes.length>10?3:2,"conc","receipt",C.purple);
     if(acessos.has("fin")){
-      // Mesma fila da tela Financeiro › Hoje (razão canônico), sem folha provisória.
+      // Mesma fila da tela Financeiro › A pagar e receber (razão canônico), sem folha provisória.
       const filas=/** @type {{id: string, items: {direction: string, dueDate?: string, obraId?: RecordId, amountCents: number}[]}[]} */ (todayQueues(/** @type {any} */ (data),buildFinancialLedger(/** @type {any} */ (data)),currentUser?.obraId||"all",hoje,{}));
       /** @param {string} id */
       const aPagar=id=>(filas.find(q=>q.id===id)?.items||[]).filter(item=>item.direction==="A pagar");
