@@ -7,6 +7,7 @@ import { rebuildArchivedLaborCosts } from "../../../server/financial-archived-co
 import { getQ,getPayrollHolidays,getHolidayPayRule,getAtt,isEmployeeEmployedOnDate,prIsWeekdayIso } from "../ponto/attendance-engine.js";
 import { cltPayrollExpected,cltPayrollTitleScenario } from "../../fixtures/clt-payroll-title.js";
 import { laborByEmployeeScenario } from "../../fixtures/labor-by-employee.js";
+import { yearTurnFortnightExpected,yearTurnFortnightScenario } from "../../fixtures/year-turn-fortnight.js";
 import { previousRuleHolidayCases,weeklyHolidayCases,WEEKLY_HOLIDAY_PERIOD } from "../../fixtures/holiday-weekly-rule.js";
 import { HOLIDAY_WEEKLY_RULE } from "../ponto/holiday-rule-config.js";
 import { getDays } from "../ponto/attendance-engine.js";
@@ -275,5 +276,25 @@ describe("regra semanal do feriado no custo de mão de obra",()=>{
       HOLIDAY_WEEKLY_RULE.active=false;
       expect(total(weeklyHolidayCases[0].data(),mes)).toBe(400);
     }finally{HOLIDAY_WEEKLY_RULE.active=true;}
+  });
+});
+
+// Mesmo cenário e valores da Folha, do DRE do servidor e da Conciliação.
+describe("2ª quinzena de dezembro: o feriado de 01/01 do ano seguinte entra no custo",()=>{
+  const engine=()=>createLaborCostEngine({getPayrollHolidays,getHolidayPayRule,getAttendance:getAtt,isEmployeeEmployedOnDate,isWeekdayIso:prIsWeekdayIso});
+  const custo=days=>engine().calculateWorkLaborCost(yearTurnFortnightScenario(),"o1",days).laborCost;
+  it("a quinzena de 21/12/2026 a 05/01/2027 custa R$ 500, como a Folha paga",()=>{
+    expect(custo(getQ(2026,11).q2)).toBe(yearTurnFortnightExpected.fortnight);
+    expect(engine().calculateLaborCostByEmployee(yearTurnFortnightScenario(),getQ(2026,11).q2).get("e1")).toBe(yearTurnFortnightExpected.fortnight);
+  });
+  it("por mês nada muda: dezembro R$ 300 e janeiro R$ 200",()=>{
+    expect(custo(getDays(2026,11))).toBe(yearTurnFortnightExpected.december);
+    expect(custo(getDays(2027,0))).toBe(yearTurnFortnightExpected.january);
+  });
+  it("ponto lançado em 01/01 não vira dia comum na quinzena: continua só a diária do feriado",()=>{
+    const data=yearTurnFortnightScenario();
+    data.employees[0].vtDaily=10;
+    data.attendance.e1["2027-01-01"]={status:"P",obraId:"o1"};
+    expect(engine().calculateWorkLaborCost(data,"o1",getQ(2026,11).q2)).toMatchObject({laborCost:500,benefitCost:30});
   });
 });

@@ -327,3 +327,21 @@ it('reposição desconta o já pedido, mostra a conta por material e ignora canc
   const kpi=[...container.querySelectorAll('.mrc-kpi-strip__item')].find(el=>el.textContent.includes('Abaixo do mínimo'));
   expect(kpi.querySelector('.mrc-kpi__value').textContent).toBe('1');
 });
+// L21 (27/12/2026): "Novo insumo" que perdeu a resposta reenvia o mesmo comando e cadastra uma vez só.
+it('insumo novo que perdeu a resposta é reenviado com o mesmo id e nasce uma vez só',async()=>{
+  const s=servidor(vazio);
+  await abrir(s.dados,s.dispatch,'Insumos');
+  await act(async()=>botoes().find(b=>b.textContent.includes('Novo insumo')).click());
+  const descricao=janela().querySelector('input:not([disabled])');
+  await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(descricao,'Brita 1');descricao.dispatchEvent(new Event('input',{bubbles:true}));});
+  const salvar=()=>act(async()=>naPagina(janela(),'Salvar').click());
+  s.perder=true;await salvar();
+  expect(janela()).toBeTruthy();
+  await salvar();
+  expect(s.comandos).toHaveLength(2);
+  expect(s.comandos[1].idempotencyKey).toBe(s.comandos[0].idempotencyKey);
+  expect(s.comandos[1].payload).toEqual(s.comandos[0].payload);
+  expect(s.dados.materiais).toHaveLength(1);
+  expect(s.dados.materiais[0]).toMatchObject({descricao:'Brita 1'});
+  expect(janela()).toBeNull();
+});

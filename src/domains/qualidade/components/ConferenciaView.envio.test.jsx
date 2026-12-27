@@ -4,6 +4,10 @@ import {createRoot} from 'react-dom/client';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import Conferencia from './ConferenciaView.jsx';
 
+const api=vi.hoisted(()=>({enviar:vi.fn()}));
+vi.mock('../../../api',async original=>({...await original(),enviarArquivoOneDrive:api.enviar}));
+vi.mock('../../../legacy/files.js',async original=>({...await original(),comprimirImagem:async()=>'data:image/jpeg;base64,ORIGINAL'}));
+
 let host,root;
 beforeEach(()=>{
   globalThis.IS_REACT_ACT_ENVIRONMENT=true;
@@ -101,4 +105,31 @@ it('o ranking mostra quatro medidas e guarda o resto em Ver detalhes',async()=>{
   expect(colunas()).toBe(6);
   await clicar('Ver detalhes');
   expect(colunas()).toBe(10);
+});
+
+// L48 (27/12/2026): a foto já está no OneDrive; se só a gravação falha, repetir não sobe o arquivo de novo.
+it('foto da correção enviada que não foi gravada é reaproveitada na nova tentativa, com a mesma evidência e a mesma chave',async()=>{
+  vi.stubGlobal('Image',class{set src(_){queueMicrotask(()=>this.onload?.());}get naturalWidth(){return 100;}get naturalHeight(){return 100;}});
+  HTMLCanvasElement.prototype.getContext=()=>new Proxy({},{get:()=>()=>{}});
+  HTMLCanvasElement.prototype.toDataURL=()=>'data:image/jpeg;base64,EDITADA';
+  api.enviar.mockReset();api.enviar.mockResolvedValue({url:'https://example.org/foto.jpg',item:{id:'od1'},path:'conferencia/foto.jpg'});
+  const dispatchCommand=vi.fn(async()=>({ok:true})).mockResolvedValueOnce({ok:false,reason:'Sem conexão'});
+  const comPendencia={...conferencia,pendencias:[{id:'p1',descricao:'Trinca no reboco',categoria:'acabamento',status:'aberta',responsavelAjusteId:'e1',fotos:[]}]};
+  await act(async()=>root.render(<Conferencia data={{obras,usuarios,conferencias:[comPendencia]}} obraIdFixo="o1" showToast={vi.fn()} currentUser={{id:'e1',nome:'Eng. Bia',role:'engenheiro'}} dispatchCommand={dispatchCommand}/>));
+  await act(async()=>host.querySelector('.conference-list-item').click());
+  const camera=host.querySelector('.conference-correction-camera input[type="file"]')||host.querySelector('input[type="file"]');
+  Object.defineProperty(camera,'files',{configurable:true,value:[new File(['x'],'foto.jpg',{type:'image/jpeg'})]});
+  await act(async()=>{camera.dispatchEvent(new Event('change',{bubbles:true}));});
+  await act(async()=>{await Promise.resolve();});
+  await clicar('Enviar evidência');
+  expect(api.enviar).toHaveBeenCalledTimes(1);
+  expect(dispatchCommand).toHaveBeenCalledTimes(1);
+  await clicar('Enviar evidência');
+  expect(api.enviar).toHaveBeenCalledTimes(1);
+  expect(dispatchCommand).toHaveBeenCalledTimes(2);
+  const [primeiro,segundo]=[0,1].map(i=>comando(dispatchCommand,i,{conferencias:[comPendencia]}));
+  expect(segundo).toEqual(primeiro);
+  expect(primeiro.payload.fotos).toMatchObject([{id:'od1',url:'https://example.org/foto.jpg'}]);
+  expect(botao('Enviar evidência')).toBeUndefined();
+  vi.unstubAllGlobals();
 });

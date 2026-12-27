@@ -6,6 +6,7 @@ import { payrollDelayWaiverScenario, waivedDelayPayrollTitle } from "../src/fixt
 import { unlinkedPayrollScenario } from "../src/fixtures/payroll-unlinked-work.js";
 import { cltPayrollExpected,cltPayrollTitleArgs,cltPayrollTitleScenario } from "../src/fixtures/clt-payroll-title.js";
 import { laborByEmployeeScenario } from "../src/fixtures/labor-by-employee.js";
+import { yearTurnFortnightExpected,yearTurnFortnightScenario } from "../src/fixtures/year-turn-fortnight.js";
 import { previousRuleHolidayCases,weeklyHolidayCases,WEEKLY_HOLIDAY_PERIOD } from "../src/fixtures/holiday-weekly-rule.js";
 import { HOLIDAY_WEEKLY_RULE } from "../src/domains/ponto/holiday-rule-config.js";
 
@@ -190,5 +191,21 @@ describe("regra semanal do feriado no DRE do servidor",()=>{
       HOLIDAY_WEEKLY_RULE.active=false;
       expect(custo(weeklyHolidayCases[0].data(),2027,9,"mes")[2]).toBe(400);
     }finally{HOLIDAY_WEEKLY_RULE.active=true;}
+  });
+});
+
+// Mesmo cenário e valores da Folha, do motor e da Conciliação.
+describe("DRE do servidor — 2ª quinzena de dezembro com o feriado de 01/01",()=>{
+  const projetar=requests=>buildRequestedDreProjectionRows(yearTurnFortnightScenario(),requests);
+  it("a quinzena de 21/12/2026 a 05/01/2027 reconhece os R$ 500 que a Folha paga",()=>{
+    const [obra,empresa]=projetar(["o1","empresa"].map(scope=>({year:2026,month:11,period:"q2",scope})));
+    expect(obra.payload.moData.laborCost).toBe(yearTurnFortnightExpected.fortnight);
+    expect(empresa.payload.laborCost).toBe(yearTurnFortnightExpected.fortnight);
+  });
+  it("o DRE mensal não muda: dezembro R$ 300 e janeiro R$ 200",()=>{
+    const rows=projetar([[2026,11],[2027,0]].flatMap(([year,month])=>["o1","empresa","company_dre"].map(scope=>({year,month,period:"mes",scope}))));
+    const valores=rows.map(row=>row.payload.moData?.laborCost??row.payload.laborCost??row.payload.laborTotal);
+    const {december,january}=yearTurnFortnightExpected;
+    expect(valores).toEqual([december,december,december,january,january,january]);
   });
 });

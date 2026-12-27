@@ -666,10 +666,9 @@ export const silenciarUsuarioChat = targetUserId => chamarRotaAutenticada("/api/
 export const dessilenciarUsuarioChat = targetUserId => chamarRotaAutenticada("/api/presence", { action: "chat-unmute", targetUserId });
 
 export const listarAjustesRanking = () => chamarRotaAutenticada("/api/presence", { action: "ranking-list" });
-export const adicionarAjusteRanking = (targetUserId, pontos, motivo) =>
-  chamarRotaAutenticada("/api/presence", {
-    action:"ranking-add",targetUserId,pontos,motivo,operationId:novaOperacaoId(),
-  });
+// operationId vem da tela: repetir o mesmo ajuste depois de uma resposta perdida não soma os pontos de novo.
+export const adicionarAjusteRanking = (targetUserId, pontos, motivo, operationId) =>
+  chamarRotaAutenticada("/api/presence", { action:"ranking-add",targetUserId,pontos,motivo,operationId });
 export const removerAjusteRanking = adjustmentId => chamarRotaAutenticada("/api/presence", { action: "ranking-remove", adjustmentId });
 
 // ── Quinzenas arquivadas ──────────────────────────────────────────

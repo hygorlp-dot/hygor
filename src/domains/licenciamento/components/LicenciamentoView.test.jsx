@@ -259,3 +259,45 @@ it('no filtro Sem responsável, o lote confirma e oferece Desfazer só do que tr
   expect(host.textContent).toContain('Responsável definido em');
   expect(botaoPor('Desfazer')).toBeTruthy();
 });
+
+// L19 (27/12/2026): salvar de novo depois de uma resposta perdida reenvia o mesmo comando.
+it('condomínio novo que perdeu a resposta é reenviado com o mesmo id e a mesma chave',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:false,reason:'Sem conexão.'}));
+  await montar(dispatchCommand);
+  const botao=nome=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===nome);
+  await act(async()=>botao('Cadastrar ou editar condomínios').click());
+  const nome=document.querySelector('[role="dialog"] input');
+  await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(nome,'Terras Altas');nome.dispatchEvent(new Event('input',{bubbles:true}));});
+  await act(async()=>botao('Salvar condomínio').click());
+  dispatchCommand.mockResolvedValue({ok:true});
+  await act(async()=>botao('Salvar condomínio').click());
+  const comandos=dispatchCommand.mock.calls.map(([montarComando])=>montarComando(data));
+  expect(comandos).toHaveLength(2);
+  expect(comandos[1].idempotencyKey).toBe(comandos[0].idempotencyKey);
+  expect(comandos[1].payload.condominium).toEqual(comandos[0].payload.condominium);
+  expect(comandos[0].payload.condominium).toMatchObject({nome:'Terras Altas'});
+  // Depois da confirmação, o próximo condomínio é outro registro.
+  await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(document.querySelector('[role="dialog"] input'),'Terras Altas');document.querySelector('[role="dialog"] input').dispatchEvent(new Event('input',{bubbles:true}));});
+  await act(async()=>botao('Salvar condomínio').click());
+  expect(dispatchCommand.mock.calls[2][0](data).payload.condominium.id).not.toBe(comandos[0].payload.condominium.id);
+});
+
+// Revisão da Etapa 2: o condomínio A gravou e já aparece em Cadastrados; trocar os campos para B cria outro, não sobrescreve A.
+it('com o condomínio da tentativa anterior já cadastrado, trocar os campos e salvar cria outro registro',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:false,reason:'Sem conexão.'}));
+  await montar(dispatchCommand);
+  const botao=nome=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===nome);
+  const nomear=valor=>act(async()=>{const campo=document.querySelector('[role="dialog"] input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo,valor);campo.dispatchEvent(new Event('input',{bubbles:true}));});
+  await act(async()=>botao('Cadastrar ou editar condomínios').click());
+  await nomear('Terras Altas');
+  await act(async()=>botao('Salvar condomínio').click());
+  const gravado={...dispatchCommand.mock.calls[0][0](data).payload.condominium,version:1};
+  const comA={...data,condominios:[gravado]};
+  await montar(dispatchCommand,comA);
+  await nomear('Jardim do Vale');
+  await act(async()=>botao('Salvar condomínio').click());
+  const segundo=dispatchCommand.mock.calls[1][0](comA);
+  expect(segundo.payload.condominium).toMatchObject({nome:'Jardim do Vale'});
+  expect(segundo.payload.condominium.id).not.toBe(gravado.id);
+  expect(segundo.expectedVersion).toBe(0);
+});

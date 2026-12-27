@@ -55,7 +55,7 @@ try {
     await expect(page.getByRole('complementary',{name:'Documento e dados para conferência'}).getByRole('link')).toHaveAttribute('href','https://example.com/nota.pdf');
     passed.push(`${width}: ficha fiscal retorna com mês, busca, situação, obra e seleção`);
 
-    await area('Hoje');
+    await area('A pagar e receber');
     const queueSelect=page.getByRole('combobox',{name:'Fila de vencimentos',exact:true});
     if(await queueSelect.isVisible())await expect(queueSelect).toHaveValue('receiveToday');
     else await expect(page.getByRole('button',{name:/Receber hoje ·/})).toHaveAttribute('aria-pressed','true');
@@ -91,7 +91,7 @@ try {
     await expect(page.getByLabel('Horizonte',{exact:true})).toHaveValue('7');
     await expect(page.getByLabel('Saldo inicial da simulação (R$)',{exact:true})).toHaveValue('1500');
     passed.push(`${width}: cenário preservado entre áreas; gráficos recolhidos`);
-    await area('Hoje');
+    await area('A pagar e receber');
     await page.getByRole('heading',{name:'Hoje',exact:true}).scrollIntoViewIfNeeded();
     await page.screenshot({path:`artifacts/financeiro/operacional-${width}.png`});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth > innerWidth + 1)).toBe(false);

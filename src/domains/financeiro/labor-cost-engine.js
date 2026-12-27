@@ -84,8 +84,9 @@ export const createLaborCostEngine = ({
     const cached = byPeriod.get(key);
     if (cached) return cached;
 
-    const year = days[0] ? Number(days[0].slice(0, 4)) : new Date().getFullYear();
-    const holidays = holidaysForYear(data, year);
+    // Feriados de todos os anos que o período toca: a 2ª quinzena de dezembro
+    // (21/12 a 05/01) inclui o feriado de 01/01 do ano seguinte.
+    const holidays = [...new Set(days.map(date => date.slice(0, 4)))].flatMap(year => holidaysForYear(data, Number(year)));
     const holidaysInPeriod = days.filter(date =>
       holidays.includes(date) && weekday(date));
     const holidaySet = new Set(holidaysInPeriod);

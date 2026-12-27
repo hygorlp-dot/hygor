@@ -175,5 +175,12 @@
 
 .mrc-command-fields{display:grid;gap:var(--arcd-space-2);min-width:0;border:0;padding:0;margin:0}
 
+/* Afixo curto dentro do campo (ex.: "R$"): só visual, não recebe clique nem foco. */
+.arcd-affix{position:relative;min-width:0}
+.arcd-affix__text{position:absolute;inset-block:0;inset-inline-start:var(--arcd-space-3);display:flex;align-items:center;color:var(--arcd-text-secondary);font-size:var(--arcd-type-control);pointer-events:none}
+.arcd-affix>input[data-mrc-control]{padding-inline-start:calc(var(--arcd-space-3) + var(--arcd-space-2) + 2ch)}
+.arcd-affix:has(:disabled)>.arcd-affix__text{color:var(--arcd-text-muted)}
+@media(max-width:767px){.arcd-affix__text{font-size:var(--arcd-type-control-touch)}}
+
 .arcd-lookup-field__row{display:flex;align-items:flex-end;gap:var(--arcd-space-2);min-width:0}
 .arcd-lookup-field__row>[data-mrc-field]{flex:1;min-width:0}

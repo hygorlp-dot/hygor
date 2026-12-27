@@ -79,7 +79,7 @@ try{for(const width of [1440,390]){
  await report.getByRole('combobox',{name:'Situação',exact:true}).selectOption('all');
  await report.getByRole('checkbox',{name:'Incluir títulos sem vencimento',exact:true}).check();
  await expect(report.locator('.financial-reports__totals')).toContainText('R$ 85,00');
- await selectFinanceArea(page,'Hoje');await selectFinanceArea(page,'Relatórios financeiros');
+ await selectFinanceArea(page,'A pagar e receber');await selectFinanceArea(page,'Relatórios financeiros');
  await expect(report.getByRole('combobox',{name:'Relatório',exact:true})).toHaveValue('due');await expect(report.getByRole('combobox',{name:'Obra',exact:true})).toHaveValue('a');
  await report.locator('.financial-reports__options').evaluate(element=>{element.open=true;});
  await report.getByLabel('Data final',{exact:true}).fill('2026-09-30');

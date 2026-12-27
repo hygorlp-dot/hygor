@@ -117,3 +117,17 @@ it('arquivo acima do limite oferece adicionar o link ali mesmo',()=>{
  act(()=>find('Adicionar link').click());
  expect(el.querySelector('form').textContent).toContain('Endereço do link');
 });
+
+// Revisão da Etapa 2: a chave do lote considera a composição; retirar um arquivo depois de uma resposta perdida é outro comando.
+it('retirar um arquivo do lote depois de uma resposta perdida troca a chave do comando',async()=>{
+ mount();drop([new File(['a'],'a.pdf'),new File(['b'],'b.pdf'),new File(['c'],'c.pdf')]);
+ enviarArquivoOneDrive.mockResolvedValue({ok:true,url:'https://example.org/file.pdf',item:{id:'stored'}});
+ dispatch.mockResolvedValue({ok:false,reason:'Resposta perdida'});
+ await act(async()=>{find('Enviar arquivos').click();await vi.waitFor(()=>expect(dispatch).toHaveBeenCalledTimes(1));});
+ await act(async()=>el.querySelector('button[aria-label="Retirar b.pdf"]').click());
+ await act(async()=>{find('Enviar arquivos').click();await vi.waitFor(()=>expect(dispatch).toHaveBeenCalledTimes(2));});
+ const [primeiro,segundo]=dispatch.mock.calls.map(([comando])=>comando);
+ expect(segundo.payload.documents.map(d=>d.name)).toEqual(['a.pdf','c.pdf']);
+ expect(segundo.idempotencyKey).toMatch(/^[a-zA-Z0-9_-]{16,200}$/);
+ expect(segundo.idempotencyKey).not.toBe(primeiro.idempotencyKey);
+});
