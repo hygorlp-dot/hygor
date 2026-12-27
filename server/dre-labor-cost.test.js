@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildRequestedDreProjectionRows } from "./dre-projection.js";
 import { rebuildArchivedLaborCosts } from "./financial-archived-costs-source.js";
 import { archivedCltScenario } from "../src/fixtures/archived-clt.js";
@@ -6,6 +6,13 @@ import { payrollDelayWaiverScenario, waivedDelayPayrollTitle } from "../src/fixt
 import { unlinkedPayrollScenario } from "../src/fixtures/payroll-unlinked-work.js";
 import { cltPayrollExpected,cltPayrollTitleArgs,cltPayrollTitleScenario } from "../src/fixtures/clt-payroll-title.js";
 import { laborByEmployeeScenario } from "../src/fixtures/labor-by-employee.js";
+import { previousRuleHolidayCases,weeklyHolidayCases,WEEKLY_HOLIDAY_PERIOD } from "../src/fixtures/holiday-weekly-rule.js";
+import { HOLIDAY_WEEKLY_RULE } from "../src/domains/ponto/holiday-rule-config.js";
+
+// A regra semanal fica travada em produção (holiday-rule-config.js). Aqui ela é
+// ligada com a mesma data de corte para provar a regra já codificada.
+vi.mock("../src/domains/ponto/holiday-rule-config.js",()=>({HOLIDAY_WEEKLY_RULE:{lastHolidayOnPreviousRule:"2027-01-01",active:true}}));
+
 import { applyOperationalCommand,OPERATIONAL_COMMAND } from "../src/domains/sync/operational-commands.js";
 import { applyReconciliationCommand } from "./reconciliation-command.js";
 import { buildFinancialLedger,selectAccountsPayable,selectCashFlow } from "../src/domains/financeiro/ledger.js";
@@ -152,4 +159,36 @@ it("DRE do servidor reconhece os mesmos R$ 3.846,18 que a lista por profissional
   expect(rows[0].payload.moData.laborCost).toBe(240);
   expect(rows[1].payload.moData.laborCost).toBe(3606.18);
   expect(rows[2].payload.laborCost).toBe(3846.18);
+});
+
+// Regra semanal do feriado (27/12/2026): mesmos cenários e valores da Folha e do motor.
+describe("regra semanal do feriado no DRE do servidor",()=>{
+  const custo=(data,year,month,period)=>buildRequestedDreProjectionRows(data,["o1","o2","empresa"]
+    .map(scope=>({year,month,period,scope}))).map((row,index)=>index<2?row.payload.moData.laborCost:row.payload.laborCost);
+
+  it.each(weeklyHolidayCases)("item $item: $name (R$ $total)",({data,total,byWork})=>{
+    const {year,month}=WEEKLY_HOLIDAY_PERIOD;
+    for(const period of ["q1","mes"]){
+      const [o1,o2,empresa]=custo(data(),year,month,period);
+      expect(empresa).toBe(total);
+      expect(o1+o2).toBe(total);
+      if(byWork)expect({o1,o2}).toEqual(byWork);
+    }
+  });
+
+  it.each(previousRuleHolidayCases)("$name dá o mesmo valor de antes, com a regra semanal ligada ou travada",({data,month})=>{
+    try{
+      for(const active of [true,false]){
+        HOLIDAY_WEEKLY_RULE.active=active;
+        expect(custo(data(),month.year,month.month,"mes")[2]).toBe(month.total);
+      }
+    }finally{HOLIDAY_WEEKLY_RULE.active=true;}
+  });
+
+  it("com a trava desligada, o feriado posterior à data de corte continua pago pela regra anterior",()=>{
+    try{
+      HOLIDAY_WEEKLY_RULE.active=false;
+      expect(custo(weeklyHolidayCases[0].data(),2027,9,"mes")[2]).toBe(400);
+    }finally{HOLIDAY_WEEKLY_RULE.active=true;}
+  });
 });

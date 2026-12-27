@@ -1,6 +1,11 @@
-import { describe,expect,it } from "vitest";
+import { afterEach,describe,expect,it,vi } from "vitest";
+import { HOLIDAY_WEEKLY_RULE } from "./holiday-rule-config.js";
+import { previousRuleHolidayCases,weeklyHolidayCases,WEEKLY_HOLIDAY } from "../../fixtures/holiday-weekly-rule.js";
 import {
   attStatus,
+  describeHolidayPayRule,
+  getPayrollHolidays,
+  holidayPayRuleSummary,
   buildPermissionEmail,
   canEditAttendance,
   employeeRelevantInPeriod,
@@ -15,6 +20,10 @@ import {
   hasApprovedUnlock,
   toLocalISODate,
 } from "./attendance-engine.js";
+
+// A regra semanal fica travada em produção (holiday-rule-config.js). Aqui ela é
+// ligada com a mesma data de corte para provar a regra já codificada.
+vi.mock("./holiday-rule-config.js",()=>({HOLIDAY_WEEKLY_RULE:{lastHolidayOnPreviousRule:"2027-01-01",active:true}}));
 
 describe("motor operacional do ponto",()=>{
   it("gera o calendário local e as quinzenas reais sem perder a virada do ano",()=>{
@@ -133,5 +142,81 @@ describe("motor operacional do ponto",()=>{
     expect(decodeURIComponent(link)).toContain("Data do ponto: 28/07/2026");
     expect(decodeURIComponent(link)).toContain("Trabalhador: Maria");
     expect(decodeURIComponent(link)).toContain("Correção de lançamento");
+  });
+});
+
+describe("regra semanal do feriado (feriados depois de 01/01/2027)",()=>{
+  afterEach(()=>{HOLIDAY_WEEKLY_RULE.active=true;});
+  const rule=(data,holiday)=>getHolidayPayRule(data,data.employees[0],holiday,
+    getPayrollHolidays(data,Number(holiday.slice(0,4))));
+
+  it.each(weeklyHolidayCases)("item $item: $name",({data,holiday,reason,absenceDates})=>{
+    const result=rule(data(),holiday);
+    expect(result).toMatchObject({weeklyRule:true,lostReason:reason,losesHoliday:Boolean(reason),amount:reason?0:100});
+    if(absenceDates)expect(result.absenceDates).toEqual(absenceDates);
+  });
+
+  it("a semana vai de segunda a sábado e o dia sem registro fica como pendência, sem virar falta",()=>{
+    const data=weeklyHolidayCases[0].data();
+    data.attendance.e1={"2027-10-11":{status:"P"}};
+    expect(rule(data,WEEKLY_HOLIDAY)).toMatchObject({
+      weekStart:"2027-10-11",weekEnd:"2027-10-16",losesHoliday:false,
+      pendingDates:["2027-10-13","2027-10-14","2027-10-15"],
+    });
+    data.attendance.e1["2027-10-16"]={status:"F"};
+    expect(rule(data,WEEKLY_HOLIDAY)).toMatchObject({lostReason:"absence",absenceDates:["2027-10-16"]});
+  });
+
+  it("a semana que cruza a virada do ano usa o calendário dos dois anos",()=>{
+    // Feriado extra em 30/12/2027 (quinta); 31/12 é ponto facultativo da empresa
+    // e 01/01/2028 cai no sábado. O dia útil posterior é 03/01/2028.
+    const data=weeklyHolidayCases[0].data();
+    data.config.paymentHolidays=["2027-12-30","2027-12-31"];
+    data.attendance.e1={"2027-12-27":{status:"P"},"2028-01-03":{status:"F"}};
+    const result=getHolidayPayRule(data,data.employees[0],"2027-12-30",getPayrollHolidays(data,2027));
+    expect(result).toMatchObject({after:"2028-01-03",weekEnd:"2028-01-01",lostReason:"absence",absenceDates:["2028-01-03"]});
+  });
+
+  it("só vale para diarista: CLT continua na regra anterior",()=>{
+    const data=weeklyHolidayCases[0].data();
+    const clt={...data.employees[0],remunerationMode:"clt",remunerationEffectiveFrom:"2027-01-01"};
+    const result=getHolidayPayRule(data,clt,WEEKLY_HOLIDAY,getPayrollHolidays(data,2027));
+    expect(result).toEqual({holidayIso:WEEKLY_HOLIDAY,before:"2027-10-11",after:"2027-10-13",
+      missedBefore:false,missedAfter:false,losesHoliday:false,amount:100});
+  });
+
+  it.each(previousRuleHolidayCases)("$name segue a regra anterior, com a regra semanal ligada ou travada",({data,holiday})=>{
+    const expected=expect.objectContaining({losesHoliday:false,amount:100});
+    for(const active of [true,false]){
+      HOLIDAY_WEEKLY_RULE.active=active;
+      const result=rule(data(),holiday);
+      expect(result).toEqual(expected);
+      expect(result).not.toHaveProperty("weeklyRule");
+    }
+  });
+
+  it("na regra anterior, a falta justificada no dia vizinho continua tirando o feriado",()=>{
+    const data={attendance:{e1:{"2026-06-23":{status:"F",faltaJustificada:true,faltaMotivo:"Consulta"}}}};
+    expect(getHolidayPayRule(data,{id:"e1",dailyRate:150},"2026-06-24",getOfficialHolidaysCaruaruPE(2026)))
+      .toMatchObject({missedBefore:true,losesHoliday:true,amount:0});
+  });
+
+  it("com a trava desligada, o feriado posterior à data de corte segue a regra anterior",()=>{
+    HOLIDAY_WEEKLY_RULE.active=false;
+    const {data,holiday}=weeklyHolidayCases[0];
+    expect(rule(data(),holiday)).toEqual({holidayIso:holiday,before:"2027-10-11",after:"2027-10-13",
+      missedBefore:false,missedAfter:false,losesHoliday:false,amount:100});
+    expect(holidayPayRuleSummary(holiday)).toBe("O diarista perde o feriado se tiver falta no dia útil anterior ou no posterior.");
+  });
+
+  it("explica por que o feriado foi pago ou perdido",()=>{
+    const texto=index=>describeHolidayPayRule(rule(weeklyHolidayCases[index].data(),weeklyHolidayCases[index].holiday));
+    expect(texto(0)).toBe("Perdido por falta sem justificativa em 15/10. Semana do feriado: 11/10 a 16/10.");
+    expect(texto(5)).toBe("Perdido: sem dia trabalhado na semana de 11/10 a 16/10.");
+    expect(texto(9)).toBe("Sem falta sem justificativa na semana de 11/10 a 16/10. Há 2 dias sem registro (14/10 e 15/10): confira o ponto.");
+    const anterior={attendance:{e1:{"2026-06-23":{status:"F"}}}};
+    expect(describeHolidayPayRule(getHolidayPayRule(anterior,{id:"e1",dailyRate:150},"2026-06-24",getOfficialHolidaysCaruaruPE(2026))))
+      .toBe("Perdido por falta em 23/06 (dia útil anterior).");
+    expect(holidayPayRuleSummary(WEEKLY_HOLIDAY)).toContain("falta sem justificativa na semana dele (segunda a sábado)");
   });
 });

@@ -107,10 +107,26 @@ const normalizeSubmittedRecord=({input,current,obraId})=>{
   for(const field of ["entrada","intervaloSaida","intervaloRetorno","saida"]){
     if(input[field]&&!CLOCK.test(String(input[field])))return fail("Horário do ponto inválido.");
   }
-  const previous=normalizeAttendanceRecord(current)||{};
+  const {faltaJustificada:previousJustified,faltaMotivo:previousReason,...previous}=normalizeAttendanceRecord(current)||{};
   const keepsWorkedTime=["P","M"].includes(status);
+  // Falta justificada: marcação do próprio registro "F", com motivo. Quem não
+  // envia o campo (app, lote, telas antigas) mantém a marcação já gravada,
+  // desde que o dia já fosse falta; qualquer outra situação apaga a marcação.
+  const justification={};
+  if(status==="F"){
+    const submitted=input.faltaJustificada;
+    if(submitted!==undefined&&typeof submitted!=="boolean")return fail("Marcação de falta justificada inválida.");
+    const justified=submitted===undefined?previous.status==="F"&&previousJustified===true:submitted;
+    if(justified){
+      const reason=String((submitted===undefined?previousReason:input.faltaMotivo)??"").trim().slice(0,500);
+      if(!reason)return fail("Informe o motivo para justificar a falta.");
+      justification.faltaJustificada=true;
+      justification.faltaMotivo=reason;
+    }
+  }
   const record={
     ...previous,
+    ...justification,
     status,
     ot:keepsWorkedTime?ot:0,
     note:String(input.note??previous.note??"").trim().slice(0,2000),
@@ -124,6 +140,14 @@ const normalizeSubmittedRecord=({input,current,obraId})=>{
     obraId:String(obraId||""),
   };
   return {ok:true,record:status?record:null};
+};
+
+// Conferência e sincronização de batidas remontam o registro a partir do
+// anterior: a justificativa só pode sobrar em registro de falta.
+const withoutStaleJustification=record=>{
+  if(!record||record.status==="F")return record;
+  const {faltaJustificada,faltaMotivo,...rest}=record;
+  return rest;
 };
 
 const validatePatch=({data,user,patch,now})=>{
@@ -344,7 +368,7 @@ export const applyAttendanceCommand=(data={},user={},command={},now=new Date().t
         reviewedAt:now,reason:command.automatic?'Integração automática de jornada completa':'Prioridade biométrica confirmada pelo RH',adjusted:false,revision:Number(item.previous?.pontoReview?.revision||0)+1}};
       const validated=validatePatch({data:next,user,now,patch:{employeeId:item.employeeId,date:item.date,selectedObraId:item.obraId,record,reviewedByServer:true}});
       if(!validated.ok)return validated;
-      validated.record={...validated.record,...record};next=applyValidatedPatch(next,validated);changed.push(validated);
+      validated.record=withoutStaleJustification({...validated.record,...record});next=applyValidatedPatch(next,validated);changed.push(validated);
     }
     const result={attendance:changed.map(attendanceResult)};
     return {ok:true,data:appendReceipt(next,{operationId:command.operationId,action:command.action,result,user,now}),result,
@@ -357,7 +381,7 @@ export const applyAttendanceCommand=(data={},user={},command={},now=new Date().t
     if(!validated.ok)return validated;
     // A conferência atribui a obra explicitamente, sem herdar a lotação atual.
     if(validated.obraId!==prepared.record.obraId)return fail("O lançamento existente pertence a outra obra. Resolva a lotação do ponto antes de integrar.",409);
-    validated.record={...validated.record,...prepared.record};
+    validated.record=withoutStaleJustification({...validated.record,...prepared.record});
     const next=applyValidatedPatch(data,validated);
     const result={attendance:[attendanceResult(validated)]};
     return {ok:true,data:appendReceipt(next,{operationId:command.operationId,action:command.action,result,user,now}),result,

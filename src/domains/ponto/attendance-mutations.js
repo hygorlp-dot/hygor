@@ -10,7 +10,9 @@ const EMPTY_RECORD = {
 const statusKeepsWorkedTime = status => ["P", "M"].includes(status);
 
 const buildRecord = ({ previous, status, obraId }) => {
-  const record=normalizeAttendanceRecord(previous) || EMPTY_RECORD;
+  const {faltaJustificada,faltaMotivo,...kept}=normalizeAttendanceRecord(previous) || EMPTY_RECORD;
+  // A justificativa pertence à falta: outra situação apaga a marcação.
+  const record=status==="F"&&kept.status==="F"&&faltaJustificada===true?{...kept,faltaJustificada,faltaMotivo}:kept;
   const keepsWorkedTime=statusKeepsWorkedTime(status);
 
   return {

@@ -1,4 +1,6 @@
-import { ATTENDANCE_STATUSES } from "./attendance-status.js";
+import { ATTENDANCE_STATUSES, isJustifiedAbsence } from "./attendance-status.js";
+import { HOLIDAY_WEEKLY_RULE } from "./holiday-rule-config.js";
+import { remunerationModeOnDate } from "../rh/remuneration-mode.js";
 import { normalizeAttendanceRecord } from "./records.js";
 
 export const toLocalISODate = value => {
@@ -213,20 +215,105 @@ const nextWorkdayIso=(value,holidays)=>{
   return iso(date);
 };
 
+// Segunda a sábado da semana do feriado.
+const holidayWeekIso=holidayIso=>{
+  const date=prParseIso(holidayIso);
+  const monday=addDays(date,-((date.getDay()+6)%7));
+  return [0,1,2,3,4,5].map(offset=>iso(addDays(monday,offset)));
+};
+
+// Regra de pagamento do feriado do diarista. Fonte única: folha, motor de
+// custo, DRE do servidor, relatórios e portal chamam esta função.
+//
+// Regra anterior (feriados até HOLIDAY_WEEKLY_RULE.lastHolidayOnPreviousRule,
+// e todos enquanto a trava estiver desligada): perde o feriado quem tem falta
+// no dia útil imediatamente anterior ou posterior.
+//
+// Regra semanal (feriados depois da data de corte, só diarista): além da regra
+// anterior, perde quem tem falta sem justificativa de segunda a sábado na
+// semana do feriado, e quem não tem nenhum dia trabalhado (P ou M) nem
+// férias, atestado ou folga lançados nessa semana. Dia sem registro não é
+// falta (fica como pendência). Contam só os dias de vínculo.
 export const getHolidayPayRule=(data,employee,holidayIso,holidays)=>{
-  const before=previousWorkdayIso(holidayIso,holidays);
-  const after=nextWorkdayIso(holidayIso,holidays);
-  const missedBefore=getAtt(data,employee.id,before)?.status==="F";
-  const missedAfter=getAtt(data,employee.id,after)?.status==="F";
+  const weekly=HOLIDAY_WEEKLY_RULE.active
+    &&holidayIso>HOLIDAY_WEEKLY_RULE.lastHolidayOnPreviousRule
+    &&remunerationModeOnDate(employee,holidayIso)==="daily";
+  const week=weekly?holidayWeekIso(holidayIso):[];
+  // A semana pode cruzar a virada do ano: o calendário cobre os dois anos.
+  const calendar=weekly
+    ?prUniqueDates([...holidays,...[week[0],week[5]].flatMap(date=>getPayrollHolidays(data,Number(date.slice(0,4))))])
+    :holidays;
+  const before=previousWorkdayIso(holidayIso,calendar);
+  const after=nextWorkdayIso(holidayIso,calendar);
+  const unexcused=date=>{
+    const record=getAtt(data,employee.id,date);
+    return record?.status==="F"&&!(weekly&&isJustifiedAbsence(record));
+  };
+  const missedBefore=unexcused(before);
+  const missedAfter=unexcused(after);
+  if(!weekly){
+    return {
+      holidayIso,
+      before,
+      after,
+      missedBefore,
+      missedAfter,
+      losesHoliday:missedBefore||missedAfter,
+      amount:missedBefore||missedAfter?0:Number(employee.dailyRate||0),
+    };
+  }
+  const employed=week.filter(date=>isEmployeeEmployedOnDate(employee,date));
+  const statusOn=date=>getAtt(data,employee.id,date)?.status||null;
+  // O ponto lançado em feriado não conta como falta.
+  const workdays=employed.filter(date=>!calendar.includes(date));
+  const weekdays=workdays.filter(prIsWeekdayIso);
+  const absenceDates=prUniqueDates([
+    ...workdays.filter(unexcused),
+    ...(missedBefore?[before]:[]),
+    ...(missedAfter?[after]:[]),
+  ]);
+  const guaranteed=employed.some(date=>["P","M","FE","AT","FG"].includes(statusOn(date)));
+  const lostReason=absenceDates.length?"absence":(!guaranteed&&weekdays.length?"no-worked-day":null);
   return {
     holidayIso,
     before,
     after,
     missedBefore,
     missedAfter,
-    losesHoliday:missedBefore||missedAfter,
-    amount:missedBefore||missedAfter?0:Number(employee.dailyRate||0),
+    weeklyRule:true,
+    weekStart:week[0],
+    weekEnd:week[5],
+    absenceDates,
+    pendingDates:weekdays.filter(date=>!statusOn(date)),
+    decisiveDates:prUniqueDates([...weekdays,before,after]),
+    lostReason,
+    losesHoliday:Boolean(lostReason),
+    amount:lostReason?0:Number(employee.dailyRate||0),
   };
+};
+
+// Resumo da regra que vale para um feriado (aviso do Ponto).
+export const holidayPayRuleSummary=holidayIso=>
+  HOLIDAY_WEEKLY_RULE.active&&holidayIso>HOLIDAY_WEEKLY_RULE.lastHolidayOnPreviousRule
+    ?"O diarista perde o feriado se tiver falta sem justificativa na semana dele (segunda a sábado) ou no dia útil anterior ou posterior, ou se não tiver nenhum dia trabalhado na semana."
+    :"O diarista perde o feriado se tiver falta no dia útil anterior ou no posterior.";
+
+const shortDate=value=>`${value.slice(8,10)}/${value.slice(5,7)}`;
+const listDates=dates=>dates.map(shortDate).join(dates.length>2?", ":" e ");
+
+// Texto único de por que o feriado foi pago ou perdido (Folha e relatórios).
+export const describeHolidayPayRule=rule=>{
+  if(!rule)return "";
+  if(!rule.weeklyRule){
+    if(!rule.losesHoliday)return `Sem falta no dia útil anterior (${shortDate(rule.before)}) nem no posterior (${shortDate(rule.after)}).`;
+    const dates=[rule.missedBefore&&`${shortDate(rule.before)} (dia útil anterior)`,rule.missedAfter&&`${shortDate(rule.after)} (dia útil posterior)`].filter(Boolean);
+    return `Perdido por falta em ${dates.join(" e ")}.`;
+  }
+  const week=`semana de ${shortDate(rule.weekStart)} a ${shortDate(rule.weekEnd)}`;
+  if(rule.lostReason==="absence")return `Perdido por falta sem justificativa em ${listDates(rule.absenceDates)}. Semana do feriado: ${shortDate(rule.weekStart)} a ${shortDate(rule.weekEnd)}.`;
+  if(rule.lostReason==="no-worked-day")return `Perdido: sem dia trabalhado na ${week}.`;
+  const pending=rule.pendingDates.length?` Há ${rule.pendingDates.length===1?"1 dia sem registro":`${rule.pendingDates.length} dias sem registro`} (${listDates(rule.pendingDates)}): confira o ponto.`:"";
+  return `Sem falta sem justificativa na ${week}.${pending}`;
 };
 
 const attendanceLockKey=(obraId,date)=>`${date}__${obraId}`;

@@ -7,6 +7,14 @@ import { rebuildArchivedLaborCosts } from "../../../server/financial-archived-co
 import { getQ,getPayrollHolidays,getHolidayPayRule,getAtt,isEmployeeEmployedOnDate,prIsWeekdayIso } from "../ponto/attendance-engine.js";
 import { cltPayrollExpected,cltPayrollTitleScenario } from "../../fixtures/clt-payroll-title.js";
 import { laborByEmployeeScenario } from "../../fixtures/labor-by-employee.js";
+import { previousRuleHolidayCases,weeklyHolidayCases,WEEKLY_HOLIDAY_PERIOD } from "../../fixtures/holiday-weekly-rule.js";
+import { HOLIDAY_WEEKLY_RULE } from "../ponto/holiday-rule-config.js";
+import { getDays } from "../ponto/attendance-engine.js";
+
+// A regra semanal fica travada em produção (holiday-rule-config.js). Aqui ela é
+// ligada com a mesma data de corte para provar a regra já codificada.
+vi.mock("../ponto/holiday-rule-config.js",()=>({HOLIDAY_WEEKLY_RULE:{lastHolidayOnPreviousRule:"2027-01-01",active:true}}));
+
 
 const dependencies = overrides => ({
   getPayrollHolidays:() => [],
@@ -238,3 +246,34 @@ describe("motor financeiro de mão de obra", () => {
   });
 });
 
+
+// Regra semanal do feriado: mesmos cenários e valores da Folha e do DRE do servidor.
+describe("regra semanal do feriado no custo de mão de obra",()=>{
+  const engine=()=>createLaborCostEngine({getPayrollHolidays,getHolidayPayRule,getAttendance:getAtt,isEmployeeEmployedOnDate,isWeekdayIso:prIsWeekdayIso});
+  const total=(data,days)=>engine().calculateCurrentCostsByWork(data,days).reduce((sum,item)=>sum+item.laborCost,0);
+  const quinzena=getQ(WEEKLY_HOLIDAY_PERIOD.year,WEEKLY_HOLIDAY_PERIOD.month).q1;
+  const mes=getDays(WEEKLY_HOLIDAY_PERIOD.year,WEEKLY_HOLIDAY_PERIOD.month);
+
+  it.each(weeklyHolidayCases)("item $item: $name (R$ $total)",({data,total:expected,byWork})=>{
+    expect(total(data(),quinzena)).toBe(expected);
+    expect(total(data(),mes)).toBe(expected);
+    expect(engine().calculateLaborCostByEmployee(data(),mes).get("e1")||0).toBe(expected);
+    if(byWork)for(const [obraId,value] of Object.entries(byWork))expect(engine().calculateCurrentCost(data(),obraId,mes).laborCost).toBe(value);
+  });
+
+  it.each(previousRuleHolidayCases)("$name dá o mesmo valor de antes, com a regra semanal ligada ou travada",({data,month})=>{
+    try{
+      for(const active of [true,false]){
+        HOLIDAY_WEEKLY_RULE.active=active;
+        expect(total(data(),getDays(month.year,month.month))).toBe(month.total);
+      }
+    }finally{HOLIDAY_WEEKLY_RULE.active=true;}
+  });
+
+  it("com a trava desligada, o feriado posterior à data de corte continua pago pela regra anterior",()=>{
+    try{
+      HOLIDAY_WEEKLY_RULE.active=false;
+      expect(total(weeklyHolidayCases[0].data(),mes)).toBe(400);
+    }finally{HOLIDAY_WEEKLY_RULE.active=true;}
+  });
+});
