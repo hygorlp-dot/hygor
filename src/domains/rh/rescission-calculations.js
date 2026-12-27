@@ -92,16 +92,22 @@ export const calculateRescission = (form = {}) => {
   const dec13 = incluir13 && motivoDefinido ? (vm / 12) * avos13 : 0;
   const feriasBruto = incluirFerias && motivoDefinido ? (vm / 12) * avosFerias : 0;
   const feriasTotal = feriasBruto * (4 / 3);
-  const aviso = incluirAviso && tipo === "sem_justa_causa" ? vm : 0;
-  const avisoAcordo = incluirAviso && tipo === "acordo_mutuo" ? vm * 0.5 : 0;
-  const avisoPrevio = aviso + avisoAcordo;
+  // Aviso prévio proporcional (Lei 12.506/2011, art. 1º e parágrafo único;
+  // Nota Técnica MTE/SRT 184/2012): 30 dias com até 1 ano na mesma empresa,
+  // mais 3 dias por ano completo, até 60 de acréscimo (90 no total). Só nos
+  // motivos com aviso indenizado; avisoDias sai mesmo com a verba desmarcada,
+  // para a tela mostrar o que caberia. Valor = mensal / 30 × dias; no acordo
+  // (CLT art. 484-A, I, a), metade. Anos completos até a data de rescisão, sem
+  // somar a projeção do próprio aviso (CLT art. 487, § 1º) - ponto em aberto.
+  const avisoDias = tipo === "sem_justa_causa" || tipo === "acordo_mutuo" ? Math.min(90, 30 + 3 * anos) : 0;
+  const avisoPrevio = incluirAviso ? (vm / 30) * avisoDias * (tipo === "acordo_mutuo" ? 0.5 : 1) : 0;
   const totalBruto = saldoSalario + dec13 + feriasTotal + avisoPrevio;
   const totalLiquido = Math.max(0, totalBruto - totalDesc);
 
   return {
     isAcordoInterno:false,
     anos, totalMeses, diasResto, avos13, avosFerias,
-    saldoSalario, dec13, feriasBruto, feriasTotal, avisoPrevio,
+    saldoSalario, dec13, feriasBruto, feriasTotal, avisoDias, avisoPrevio,
     totalBruto, totalDesc, totalLiquido,
   };
 };

@@ -39,6 +39,19 @@ describe("comandos de rescisão trabalhista", () => {
     expect(rescissionCommandObraId(base(), cmd)).toBe("obra-1");
   });
 
+  it("grava o aviso prévio proporcional calculado no servidor (5 anos = 45 dias)", () => {
+    const cmd = command(RESCISSION_COMMAND.PAYROLL_RESCISSION_CREATED, {
+      rescission:raw({
+        admissao:"2021-03-01", demissao:"2026-03-01", incluirSaldo:false, incluir13:false,
+        incluirFerias:false, incluirAviso:true, avisoDias:30, avisoPrevio:3000, totalLiquido:3000,
+      }),
+    });
+    const record = applyRescissionCommand(base(), cmd, "2026-03-01T12:00:00.000Z").data.rescisoes[0];
+    expect(record.avisoDias).toBe(45);
+    expect(record.avisoPrevio).toBeCloseTo(4500, 6);
+    expect(record.totalLiquido).toBeCloseTo(4500, 6);
+  });
+
   it("bloqueia valores inválidos e períodos financeiros fechados", () => {
     const negative = applyRescissionCommand(base(), command(
       RESCISSION_COMMAND.PAYROLL_RESCISSION_CREATED,

@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 26/12/2026.
+Revisão do conteúdo: 27/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -1665,7 +1665,7 @@ Ao salvar, o Histórico abre no registro novo, com Gerar PDF.
 
 ### O que merece atenção
 
-Confirme os valores com o RH. Aviso prévio indenizado usa 30 dias fixos: um valor mensal, ou metade no acordo. Os 3 dias por ano de casa da Lei 12.506/2011 não entram no cálculo.
+Confirme os valores com o RH. Aviso prévio indenizado: 30 dias mais 3 por ano completo de casa, até 90 (Lei 12.506/2011); metade no acordo. Rescisão salva não muda; reaberta, recalcula.
 
 <a id="guia-rh_indic"></a>
 

@@ -297,3 +297,13 @@ it('motivo justa causa herdado do cadastro já vem com 13º e férias desmarcado
   expect(campo('13º salário proporcional').checked).toBe(false);
   expect(campo('Férias proporcionais + 1/3').checked).toBe(false);
 });
+
+it('mostra os dias do aviso prévio proporcional e o valor correspondente',async()=>{
+  await montar();await escolherAna();
+  await escrever(campo('Data de rescisão'),'2026-01-10');await escrever(campo('Valor mensal'),'3000');
+  await escrever(campo('Motivo da rescisão'),'sem_justa_causa');
+  if(!campo('Aviso prévio').checked)await act(async()=>campo('Aviso prévio').click());
+  expect(container.textContent).toMatch(/Aviso prévio indenizado: 33 dias x R\$\s100,00 = R\$\s3\.300,00/);
+  await escrever(campo('Motivo da rescisão'),'acordo_mutuo');
+  expect(container.textContent).toMatch(/Aviso prévio indenizado: 33 dias x R\$\s100,00 ÷ 2 = R\$\s1\.650,00/);
+});

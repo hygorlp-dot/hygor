@@ -94,3 +94,38 @@ describe("calculateRescission - verbas que dependem do motivo", () => {
     expect(comMotivo.feriasTotal).toBeGreaterThan(0);
   });
 });
+
+// Decisão do responsável de 27/12/2026: aviso proporcional da Lei 12.506/2011.
+describe("calculateRescission - aviso prévio proporcional", () => {
+  const aviso = overrides => calculateRescission(form({
+    admissao:"2025-03-01", demissao:"2026-03-01", incluirSaldo:false, incluir13:false,
+    incluirFerias:false, incluirAviso:true, ...overrides,
+  }));
+
+  it("30 dias até 1 ano e 3 dias a mais por ano completo, até 90", () => {
+    for (const [admissao, dias] of [["2025-03-02", 30], ["2025-03-01", 33], ["2021-03-01", 45], ["2006-03-01", 90], ["2001-03-01", 90]]) {
+      const result = aviso({ admissao });
+      expect(result.avisoDias).toBe(dias);
+      expect(result.avisoPrevio).toBeCloseTo(100 * dias, 6);
+      expect(result.totalLiquido).toBeCloseTo(100 * dias, 6);
+    }
+  });
+
+  it("no acordo mútuo paga metade do aviso proporcional", () => {
+    const result = aviso({ admissao:"2021-03-01", tipo:"acordo_mutuo" });
+    expect(result.avisoDias).toBe(45);
+    expect(result.avisoPrevio).toBeCloseTo(2250, 6);
+  });
+
+  it("justa causa, pedido de demissão e aviso desmarcado não têm aviso indenizado", () => {
+    for (const tipo of ["justa_causa", "pedido_demissao"]) {
+      const result = aviso({ admissao:"2021-03-01", tipo });
+      expect(result.avisoDias).toBe(0);
+      expect(result.avisoPrevio).toBe(0);
+    }
+    const desmarcado = aviso({ admissao:"2021-03-01", incluirAviso:false });
+    expect(desmarcado.avisoDias).toBe(45); // o que caberia, mostrado na tela
+    expect(desmarcado.avisoPrevio).toBe(0);
+    expect(desmarcado.totalLiquido).toBe(0);
+  });
+});

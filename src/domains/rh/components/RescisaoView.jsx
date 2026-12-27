@@ -42,6 +42,7 @@ const ESCOLHA_O_MOTIVO = "Escolha o motivo da rescisão para liberar.";
 
 function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
   const { formGrid, isDesktop } = useBreakpoint();
+  const grade = {display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"};
   const campos = useRef({});
   const envio = useRef(""), tentativa = useRef(null);
   const campo = k => el => { campos.current[k] = el; };
@@ -120,6 +121,7 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
   };
 
   const calc = calculateRescission(form);
+  const mensal = Number(form.valorMensal||0);
   // Avisos de conferência: nenhum deles preenche campo nem muda o cálculo.
   const cadastro = data.employees.find(e => e.id === form.empId);
   const salarioCadastro = cadastro?.remunerationMode === "clt" ? Number(cadastro.monthlySalary) || 0 : 0;
@@ -234,7 +236,7 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
           fonte.incluirSaldo  && ["Saldo de salário",   `${contar(Number(fonte.diasNoMes)||0,"dia","dias")} em ${fmtDateFull(fonte.demissao)}`, c.saldoSalario],
           fonte.incluir13     && [`13º salário proporcional`, `${c.avos13}/12 avos`, c.dec13],
           fonte.incluirFerias && [`Férias proporcionais + 1/3`, `${c.avosFerias}/12 avos x 4/3`, c.feriasTotal],
-          fonte.incluirAviso  && c.avisoPrevio > 0 && ["Aviso prévio", "30 dias", c.avisoPrevio],
+          fonte.incluirAviso  && c.avisoPrevio > 0 && ["Aviso prévio", `${c.avisoDias || 30} dias${fonte.tipo === "acordo_mutuo" ? " ÷ 2" : ""}`, c.avisoPrevio],
         ].filter(Boolean);
     const descs = [
       Number(fonte.descAdiantamento||0) > 0 && ["Adiantamentos", Number(fonte.descAdiantamento)],
@@ -244,65 +246,65 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
     const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">
 <title>Rescisão - ${escapeHtml(fonte.empName)}</title>
 <style>
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:'Arial',sans-serif;color:#111;background:#fff;padding:32px;font-size:12px}
-  .header{display:flex;align-items:center;gap:16px;padding-bottom:16px;border-bottom:3px solid #111;margin-bottom:20px}
-  .company-info h1{font-size:18px;font-weight:900;letter-spacing:1px}
-  .company-info p{font-size:11px;color:#555;margin-top:3px}
-  h2{font-size:15px;font-weight:900;text-transform:uppercase;letter-spacing:1px;margin:18px 0 10px;border-bottom:1px solid #ccc;padding-bottom:5px}
-  .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;margin-bottom:16px}
-  .info-item p.lbl{font-size:10px;color:#777;text-transform:uppercase;font-weight:700;letter-spacing:.5px}
-  .info-item p.val{font-size:13px;font-weight:600;margin-top:1px}
-  table{width:100%;border-collapse:collapse;margin:12px 0}
-  th{background:#111;color:#fff;padding:8px 10px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
-  td{padding:8px 10px;border-bottom:1px solid #eee;font-size:12px}
-  td.right{text-align:right;font-weight:700}
-  tr.desc td{color:#c00}
-  tr.subtotal td{background:#f5f5f5;font-weight:900;font-size:13px}
-  tr.total td{background:#111;color:#fff;font-size:15px;font-weight:900;padding:12px 10px}
-  .ext-valor{font-size:12px;color:#555;margin:10px 0 20px;font-style:italic}
-  .declaracao{background:#f9f9f9;border:1px solid #ddd;padding:14px;margin:20px 0;font-size:11px;line-height:1.6}
-  .signs{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px}
-  .sign-box{border-top:1px solid #111;padding-top:8px;text-align:center}
-  .sign-box p{font-size:11px;color:#333;margin-top:4px}
-  .sign-box .name{font-weight:900;font-size:13px;margin-top:2px}
-  .footer{margin-top:30px;text-align:center;font-size:10px;color:#aaa;border-top:1px solid #eee;padding-top:10px}
-  @media print{button{display:none!important}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Arial',sans-serif;color:#111;background:#fff;padding:32px;font-size:12px}
+.header{display:flex;align-items:center;gap:16px;padding-bottom:16px;border-bottom:3px solid #111;margin-bottom:20px}
+.company-info h1{font-size:18px;font-weight:900;letter-spacing:1px}
+.company-info p{font-size:11px;color:#555;margin-top:3px}
+h2{font-size:15px;font-weight:900;text-transform:uppercase;letter-spacing:1px;margin:18px 0 10px;border-bottom:1px solid #ccc;padding-bottom:5px}
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;margin-bottom:16px}
+.info-item p.lbl{font-size:10px;color:#777;text-transform:uppercase;font-weight:700;letter-spacing:.5px}
+.info-item p.val{font-size:13px;font-weight:600;margin-top:1px}
+table{width:100%;border-collapse:collapse;margin:12px 0}
+th{background:#111;color:#fff;padding:8px 10px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+td{padding:8px 10px;border-bottom:1px solid #eee;font-size:12px}
+td.right{text-align:right;font-weight:700}
+tr.desc td{color:#c00}
+tr.subtotal td{background:#f5f5f5;font-weight:900;font-size:13px}
+tr.total td{background:#111;color:#fff;font-size:15px;font-weight:900;padding:12px 10px}
+.ext-valor{font-size:12px;color:#555;margin:10px 0 20px;font-style:italic}
+.declaracao{background:#f9f9f9;border:1px solid #ddd;padding:14px;margin:20px 0;font-size:11px;line-height:1.6}
+.signs{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px}
+.sign-box{border-top:1px solid #111;padding-top:8px;text-align:center}
+.sign-box p{font-size:11px;color:#333;margin-top:4px}
+.sign-box .name{font-weight:900;font-size:13px;margin-top:2px}
+.footer{margin-top:30px;text-align:center;font-size:10px;color:#aaa;border-top:1px solid #eee;padding-top:10px}
+@media print{button{display:none!important}}
 </style>
 </head>
 <body>
 <button onclick="window.print()" style="position:fixed;top:10px;right:10px;background:#111;color:#D4AF37;border:none;padding:10px 18px;font-size:13px;font-weight:700;cursor:pointer;z-index:99"> Imprimir / PDF</button>
 
 <div class="header">
-  <div class="company-info">
-    <h1>${escapeHtml(data.config.companyName||"ArcD Construtora")}</h1>
-    ${data.config.cnpj?`<p>CNPJ: ${escapeHtml(data.config.cnpj)}</p>`:""}
-    <p>Recibo de Rescisão de Contrato de Trabalho</p>
-  </div>
+<div class="company-info">
+<h1>${escapeHtml(data.config.companyName||"ArcD Construtora")}</h1>
+${data.config.cnpj?`<p>CNPJ: ${escapeHtml(data.config.cnpj)}</p>`:""}
+<p>Recibo de Rescisão de Contrato de Trabalho</p>
+</div>
 </div>
 
 <h2>Dados do Trabalhador</h2>
 <div class="info-grid">
-  <div class="info-item"><p class="lbl">Nome</p><p class="val">${escapeHtml(fonte.empName)}</p></div>
-  <div class="info-item"><p class="lbl">CPF</p><p class="val">${escapeHtml(fonte.empCPF||"-")}</p></div>
-  <div class="info-item"><p class="lbl">Função</p><p class="val">${escapeHtml(fonte.empFuncao||"-")}</p></div>
-  <div class="info-item"><p class="lbl">Obra</p><p class="val">${escapeHtml(fonte.obraName||"-")}</p></div>
-  <div class="info-item"><p class="lbl">Data de Admissão</p><p class="val">${fmtDateFull(fonte.admissao)||"-"}</p></div>
-  <div class="info-item"><p class="lbl">Data de Rescisão</p><p class="val">${fmtDateFull(fonte.demissao)||"-"}</p></div>
-  <div class="info-item"><p class="lbl">Tempo de Serviço</p><p class="val">${tempoStr}</p></div>
-  <div class="info-item"><p class="lbl">Motivo</p><p class="val">${escapeHtml(RESCISSION_TYPE_LABEL[fonte.tipo]||fonte.tipo)}</p></div>
-  <div class="info-item"><p class="lbl">Valor Mensal</p><p class="val">${fmt(fonte.valorMensal||0)}</p></div>
+<div class="info-item"><p class="lbl">Nome</p><p class="val">${escapeHtml(fonte.empName)}</p></div>
+<div class="info-item"><p class="lbl">CPF</p><p class="val">${escapeHtml(fonte.empCPF||"-")}</p></div>
+<div class="info-item"><p class="lbl">Função</p><p class="val">${escapeHtml(fonte.empFuncao||"-")}</p></div>
+<div class="info-item"><p class="lbl">Obra</p><p class="val">${escapeHtml(fonte.obraName||"-")}</p></div>
+<div class="info-item"><p class="lbl">Data de Admissão</p><p class="val">${fmtDateFull(fonte.admissao)||"-"}</p></div>
+<div class="info-item"><p class="lbl">Data de Rescisão</p><p class="val">${fmtDateFull(fonte.demissao)||"-"}</p></div>
+<div class="info-item"><p class="lbl">Tempo de Serviço</p><p class="val">${tempoStr}</p></div>
+<div class="info-item"><p class="lbl">Motivo</p><p class="val">${escapeHtml(RESCISSION_TYPE_LABEL[fonte.tipo]||fonte.tipo)}</p></div>
+<div class="info-item"><p class="lbl">Valor Mensal</p><p class="val">${fmt(fonte.valorMensal||0)}</p></div>
 </div>
 
 <h2>Demonstrativo de Valores</h2>
 <table>
-  <thead><tr><th>Verba</th><th>Base de Cálculo</th><th style="text-align:right">Valor (R$)</th></tr></thead>
-  <tbody>
-    ${rows.map(([v,b,val])=>`<tr><td>${escapeHtml(v)}</td><td style="color:#555">${escapeHtml(b)}</td><td class="right">${fmt(val)}</td></tr>`).join("")}
-    <tr class="subtotal"><td colspan="2">Subtotal de Vencimentos</td><td class="right">${fmt(c.totalBruto)}</td></tr>
-    ${descs.map(([v,val])=>`<tr class="desc"><td>(-) ${escapeHtml(v)}</td><td></td><td class="right">${fmt(val)}</td></tr>`).join("")}
-    <tr class="total"><td colspan="2">TOTAL LÍQUIDO A RECEBER</td><td class="right">${fmt(c.totalLiquido)}</td></tr>
-  </tbody>
+<thead><tr><th>Verba</th><th>Base de Cálculo</th><th style="text-align:right">Valor (R$)</th></tr></thead>
+<tbody>
+${rows.map(([v,b,val])=>`<tr><td>${escapeHtml(v)}</td><td style="color:#555">${escapeHtml(b)}</td><td class="right">${fmt(val)}</td></tr>`).join("")}
+<tr class="subtotal"><td colspan="2">Subtotal de Vencimentos</td><td class="right">${fmt(c.totalBruto)}</td></tr>
+${descs.map(([v,val])=>`<tr class="desc"><td>(-) ${escapeHtml(v)}</td><td></td><td class="right">${fmt(val)}</td></tr>`).join("")}
+<tr class="total"><td colspan="2">TOTAL LÍQUIDO A RECEBER</td><td class="right">${fmt(c.totalLiquido)}</td></tr>
+</tbody>
 </table>
 
 <p class="ext-valor">Valor por extenso: <strong>${valorPorExtenso(c.totalLiquido)}</strong></p>
@@ -310,24 +312,24 @@ function Rescisao({ data, showToast, currentUser, dispatchCommand }) {
 ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtml(fonte.obs)}</div>`:""}
 
 <div class="declaracao">
-  Declaro ter recebido da empresa <strong>${escapeHtml(data.config.companyName||"ArcD Construtora")}</strong> a importância acima discriminada,
-  referente à rescisão do meu contrato de trabalho, dando plena, geral e irrevogável quitação de todos
-  os valores acima mencionados, nada mais tendo a reclamar a qualquer título.
-  <br><br>
-  <strong>Caruaru - PE, ${new Date().toLocaleDateString("pt-BR",{day:"2-digit",month:"long",year:"numeric"})}</strong>
+Declaro ter recebido da empresa <strong>${escapeHtml(data.config.companyName||"ArcD Construtora")}</strong> a importância acima discriminada,
+referente à rescisão do meu contrato de trabalho, dando plena, geral e irrevogável quitação de todos
+os valores acima mencionados, nada mais tendo a reclamar a qualquer título.
+<br><br>
+<strong>Caruaru - PE, ${new Date().toLocaleDateString("pt-BR",{day:"2-digit",month:"long",year:"numeric"})}</strong>
 </div>
 
 <div class="signs">
-  <div class="sign-box">
-    <p class="name">${escapeHtml(fonte.empName)}</p>
-    <p>Trabalhador(a)</p>
-    <p>CPF: ${escapeHtml(fonte.empCPF||"________________")}</p>
-  </div>
-  <div class="sign-box">
-    <p class="name">${escapeHtml(data.config.hrName||"Responsável")}</p>
-    <p>${escapeHtml(data.config.companyName||"ArcD Construtora")}</p>
-    ${data.config.cnpj?`<p>CNPJ: ${escapeHtml(data.config.cnpj)}</p>`:""}
-  </div>
+<div class="sign-box">
+<p class="name">${escapeHtml(fonte.empName)}</p>
+<p>Trabalhador(a)</p>
+<p>CPF: ${escapeHtml(fonte.empCPF||"________________")}</p>
+</div>
+<div class="sign-box">
+<p class="name">${escapeHtml(data.config.hrName||"Responsável")}</p>
+<p>${escapeHtml(data.config.companyName||"ArcD Construtora")}</p>
+${data.config.cnpj?`<p>CNPJ: ${escapeHtml(data.config.cnpj)}</p>`:""}
+</div>
 </div>
 
 <div class="footer">Documento gerado pelo MARCELL · ${new Date().toLocaleString("pt-BR")} · Via do empregador / Via do trabalhador</div>
@@ -369,7 +371,7 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
         <h2 style={TITULO}>Trabalhador</h2>
         <Combobox label="Funcionário" ref={campo("empId")} value={form.empId} onChange={selectEmp} placeholder="Digite o nome ou a função"
           options={[...(form.empId?[{value:"",label:"Preencher à mão"}]:[]),...activeEmps.map(e=>({value:e.id,label:e.name,description:e.role}))]}/>
-        <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
+        <div style={grade}>
           <Inp label="Nome completo *" inputRef={campo("empName")} value={form.empName} onChange={F("empName")} placeholder="Nome do trabalhador"/>
           <Inp label="CPF (sai no documento)" value={form.empCPF} onChange={v=>F("empCPF")(formatBrazilianDocument(v,"PF"))} placeholder="000.000.000-00" description={avisoCPF(form.empCPF)}/>
           <Inp label="Função" value={form.empFuncao} onChange={F("empFuncao")} placeholder="Pedreiro, servente..."/>
@@ -380,7 +382,7 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
       {/* Datas e valores */}
       <div style={CAIXA}>
         <h2 style={TITULO}>Período e valores</h2>
-        <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
+        <div style={grade}>
           <Inp label="Data de admissão *" inputRef={campo("admissao")} type="date" value={form.admissao}    onChange={F("admissao")}/>
           <Inp label="Data de rescisão *" inputRef={campo("demissao")} type="date" value={form.demissao}    onChange={F("demissao")} error={erroRescisao}/>
           <Inp label="Valor mensal (R$) *" inputRef={campo("valorMensal")} type="number" value={form.valorMensal} onChange={F("valorMensal")}
@@ -440,29 +442,29 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
           ["incluirSaldo",  "Saldo de salário"],
           ["incluir13",     "13º salário proporcional"],
           ["incluirFerias", "Férias proporcionais + 1/3"],
-          ["incluirAviso",  "Aviso prévio indenizado (30 dias)"],
+          ["incluirAviso",  "Aviso prévio indenizado"],
         ].map(([key, label]) => (
           <div key={key} style={{padding:"var(--arcd-space-2)",borderRadius:"var(--arcd-box-radius)",border:"var(--arcd-border-width) solid var(--arcd-border-default)"}}>
               <Checkbox className="w-full" label={label} checked={form[key]&&verbaLiberada(key)} disabled={!verbaLiberada(key)} onChange={event=>F(key)(event.target.checked)} aria-describedby={(calc&&form[key])||!verbaLiberada(key)?`rescisao-${key}`:undefined}/>
               {!verbaLiberada(key) ? <p id={`rescisao-${key}`} style={NOTA}>{motivoValido?"Não se aplica a este motivo.":ESCOLHA_O_MOTIVO}</p>
               : calc && form[key] && (
                 <p id={`rescisao-${key}`} style={NOTA}>
-                  {key==="incluirSaldo"  && `${contar(Number(form.diasNoMes)||0,"dia","dias")} x ${fmt(Number(form.valorMensal||0)/30)} = ${fmt(calc.saldoSalario)}`}
-                  {key==="incluir13"     && `${calc.avos13}/12 x ${fmt(Number(form.valorMensal||0))} = ${fmt(calc.dec13)}`}
-                  {key==="incluirFerias" && `${calc.avosFerias}/12 x ${fmt(Number(form.valorMensal||0))} x 4/3 = ${fmt(calc.feriasTotal)}`}
-                  {key==="incluirAviso"  && `${form.tipo==="acordo_mutuo"?"Metade do valor mensal":"Um valor mensal"} = ${fmt(calc.avisoPrevio)}`}
+                  {key==="incluirSaldo"  && `${contar(Number(form.diasNoMes)||0,"dia","dias")} x ${fmt(mensal/30)} = ${fmt(calc.saldoSalario)}`}
+                  {key==="incluir13"     && `${calc.avos13}/12 x ${fmt(mensal)} = ${fmt(calc.dec13)}`}
+                  {key==="incluirFerias" && `${calc.avosFerias}/12 x ${fmt(mensal)} x 4/3 = ${fmt(calc.feriasTotal)}`}
+                  {key==="incluirAviso"  && `Aviso prévio indenizado: ${calc.avisoDias} dias x ${fmt(mensal/30)}${form.tipo==="acordo_mutuo"?" ÷ 2":""} = ${fmt(calc.avisoPrevio)}`}
                 </p>
               )}
           </div>
         ))}
-        <p className="arcd-field__description">Aviso prévio com 30 dias fixos: um valor mensal (metade no acordo). Os 3 dias por ano de casa da Lei 12.506/2011 não entram{calc && avisoAplica ? `: por este tempo de serviço caberiam ${Math.min(90, 30 + 3 * calc.anos)} dias` : ""}. Confira antes de assinar.</p>
+        <p className="arcd-field__description">Aviso prévio: 30 dias + 3 por ano completo de casa, até 90 (Lei 12.506/2011); metade no acordo{calc && avisoAplica && !form.incluirAviso ? `; caberiam ${calc.avisoDias} dias` : ""}.</p>
       </div>
       )} {/* fim {form.tipo !== "acordo_interno"} */}
 
       {/* Descontos */}
       <div style={CAIXA}>
         <h2 style={TITULO}>Descontos</h2>
-        <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
+        <div style={grade}>
           <Inp label="Adiantamentos (R$)" type="number" value={form.descAdiantamento} onChange={F("descAdiantamento")}
             description={Number(form.descAdiantamento) > 0 ? "Soma dos valores originais, sem abater as parcelas já descontadas na folha. Confira na Folha e corrija." : undefined}/>
           <Inp label="Outros descontos (R$)" type="number" value={form.descOutros} onChange={F("descOutros")}/>
@@ -503,7 +505,7 @@ ${fonte.obs?`<div class="declaracao"><strong>Observações:</strong> ${escapeHtm
       </div>}
 
       {/* Histórico */}
-      {history && rescisoes.length > 0 && <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-2)"}}>
+      {history && rescisoes.length > 0 && <div style={grade}>
         <Inp label="Buscar no histórico" value={busca} onChange={setBusca} placeholder="Nome do trabalhador ou obra"/>
         <Sel label="Situação" value={situacao} onChange={setSituacao} options={[{v:"todas",l:"Todas"},{v:"salvas",l:"Salvas"},{v:"canceladas",l:"Canceladas"}]}/>
       </div>}
