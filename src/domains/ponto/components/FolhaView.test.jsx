@@ -11,6 +11,7 @@ import { unlinkedPayrollScenario } from '../../../fixtures/payroll-unlinked-work
 import { checkPayrollCertificates } from '../../../api.js';
 import { cltPayrollExpected,cltPayrollTitleScenario } from '../../../fixtures/clt-payroll-title.js';
 import { applyOperationalCommand,OPERATIONAL_COMMAND } from '../../sync/operational-commands.js';
+import { yearTurnFortnightExpected,yearTurnFortnightScenario } from '../../../fixtures/year-turn-fortnight.js';
 
 vi.mock('../../../api.js',async importOriginal=>({
   ...await importOriginal(),
@@ -394,4 +395,14 @@ it('na linha da pessoa, o feriado pago mostra o valor e, sem valor, diz que falt
   act(()=>root.render(<Folha data={cenario(0)} showToast={()=>{}}/>));
   expect(linha()).toContain('1 feriado pago sem valor: diária não informada');
   expect(total()).toMatch(/R\$\s*0,00/);
+});
+
+// Mesmo cenário e valores do motor, do DRE do servidor e da Conciliação.
+it('a folha de 21/12/2026 a 05/01/2027 paga R$ 500, com os feriados de 25/12 e de 01/01',()=>{
+  vi.useFakeTimers();vi.setSystemTime(new Date(2026,11,28,12));
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<Folha data={yearTurnFortnightScenario()} showToast={()=>{}} currentUser={{id:'u',role:'admin'}}/>));
+  const total=Number(container.querySelector('.payroll-summary-strip__net strong').textContent.replace(/[^0-9,]/g,'').replace(',','.'));
+  expect(total).toBe(yearTurnFortnightExpected.fortnight);
+  expect(container.querySelector('.payroll-person__work').textContent).toMatch(/2 feriados pagos \(R\$\s*200,00\)/);
 });

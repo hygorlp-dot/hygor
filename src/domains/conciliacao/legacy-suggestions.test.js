@@ -3,6 +3,8 @@ import {
   chaveTransacao, diasEntre, parseBRConc, periodoPontoDaTransacao, semAcentoConc,
   somaRateios, sugerirMedicoes, sugerirPagamentoMaoObra, valorEsperadoPonto,
 } from "./legacy-suggestions.js";
+import { getQ } from "../ponto/attendance-engine.js";
+import { yearTurnFortnightExpected, yearTurnFortnightScenario } from "../../fixtures/year-turn-fortnight.js";
 
 describe("conversões do extrato", () => {
   it("lê valores no formato brasileiro, inclusive negativos entre parênteses", () => {
@@ -105,5 +107,19 @@ describe("quinzena de referência do pagamento", () => {
     expect(meio.periodoPonto).toMatch(/ a /);
     const fim = periodoPontoDaTransacao("2026-03-25");
     expect(fim.days).not.toEqual(meio.days);
+  });
+});
+
+// Mesmo cenário e valores da Folha, do motor e do DRE do servidor.
+describe("sugestão de pagamento na 2ª quinzena de dezembro", () => {
+  const data = yearTurnFortnightScenario();
+  const days = getQ(2026, 11).q2;                                  // 21/12/2026 a 05/01/2027
+  it("o valor esperado inclui o feriado de 01/01 do ano seguinte", () => {
+    expect(valorEsperadoPonto(data, data.employees[0], days)).toMatchObject({ bruto:yearTurnFortnightExpected.fortnight, total:500, diasP:3 });
+  });
+  it("o PIX de R$ 500 da folha casa com o ponto, sem acusar diferença", () => {
+    const [c] = sugerirPagamentoMaoObra({ valor:-500, descricao:"PIX ENVIADO ANA DIARISTA" }, data, days);
+    expect(c).toMatchObject({ esperado:500, pago:500, divergencia:0 });
+    expect(c.motivos).toContain("valor exato do ponto");
   });
 });

@@ -124,8 +124,8 @@ export const sugerirMedicoes = (tr, data) => {
 // Soma diarias (P=1, M=0.5) + beneficios, exatamente como o DRE conta.
 export const valorEsperadoPonto = (data, emp, days) => {
   let bruto = 0, beneficios = 0, diasP = 0, diasM = 0;
-  const year = days[0] ? Number(days[0].slice(0, 4)) : new Date().getFullYear();
-  const holidays = getPayrollHolidays(data, year);
+  // Como o motor de custo: feriados de todos os anos que o período toca.
+  const holidays = [...new Set(days.map(d => d.slice(0, 4)))].flatMap(year => getPayrollHolidays(data, Number(year)));
   days.forEach(d => {
     if (!isEmployeeEmployedOnDate(emp, d)) return;
     if (holidays.includes(d) && prIsWeekdayIso(d)) {
