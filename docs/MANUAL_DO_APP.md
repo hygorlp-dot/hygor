@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 27/12/2026.
+Revisão do conteúdo: 28/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -1459,8 +1459,9 @@ Confira a empresa e a obra em foco. Para remuneração, pagamentos e gestão de 
 3. Confira função, regime e unidade da remuneração, lotação, admissão, pendências e situação. Não informada indica ausência de valor válido; não significa remuneração zero. CLT mensal e Contrato MEI mostram o valor mensal cadastrado.
 4. O nome abre a ficha para RH e administradores; para outros perfis, abre a consulta, onde fica Ficha em PDF. Selecione Funcionário, Lotação ou Admissão no cabeçalho para ordenar. Consultar abre um painel lateral no computador e uma ficha de tela inteira no celular. Voltar à equipe conserva busca, filtros, página e posição.
 5. Desligar fica no menu ⋯ da linha, sem abrir a consulta. Informe Último dia trabalhado e Tipo de desligamento e use Confirmar desligamento. Cancelar não grava. Rever saída altera agendamentos; Ver saída consulta uma saída registrada.
-6. Se o ERP já protegeu uma alteração pendente que afeta somente Equipamentos, confirme o desligamento na mesma sessão. A pendência pode ser consultada em Resolver salvamento. Se a pendência também afetar o cadastro ou o ponto, resolva-a antes de confirmar.
-7. Na lista, Anterior e Próxima mostram até 12 registros por página. A busca, os totais e os relatórios consideram a lista completa.
+6. Para um cadastro copiado da ARCD sem vínculo na MRC, escolha a empresa MRC e inclua Desligados no filtro Situação da equipe. Na linha do funcionário, selecione Registrar admissão. Informe a data real em Admissão, confira a lotação e a remuneração e use Confirmar admissão. O mesmo cadastro passa a Ativo. Se a confirmação ficar pendente, use Tentar novamente para repetir o mesmo envio.
+7. Se o ERP já protegeu uma alteração pendente que afeta somente Equipamentos, confirme o desligamento na mesma sessão. A pendência pode ser consultada em Resolver salvamento. Se a pendência também afetar o cadastro ou o ponto, resolva-a antes de confirmar.
+8. Na lista, Anterior e Próxima mostram até 12 registros por página. A busca, os totais e os relatórios consideram a lista completa.
 
 ### Como conferir se deu certo
 
@@ -1488,7 +1489,8 @@ Abra Consultar na linha correta. Valores e ações de gestão exigem acesso de R
 4. Pagamentos com devolução vinculada ficam fora do total até conferência na Conciliação, mesmo quando a devolução for parcial. Confira avisos de registros fora do total com o Financeiro. Ausência de pagamento conciliado identificado não confirma que o funcionário não recebeu.
 5. Confira Documentação e cadastro e as validades registradas. Adiantamentos cadastrados mostram valores originais dos registros; descontos e quitações são conferidos na folha.
 6. Editar cadastro abre a edição extensa; Ficha em PDF abre o documento. Rever saída e Reativar ficam à vista; Reativar pede confirmação, porque apaga os dados do desligamento. Outras ações do cadastro (⋯) contém Desligar, Arquivar cadastro e, quando disponível, Desvincular da obra.
-7. Na Conciliação, use Voltar a Equipes para retornar à consulta do funcionário, sem perder os filtros. Use Voltar à equipe ou Escape para fechar a consulta e continuar na lista.
+7. Quando o cadastro foi copiado da ARCD sem vínculo na MRC, Registrar admissão abre o formulário para completar a admissão no mesmo cadastro.
+8. Na Conciliação, use Voltar a Equipes para retornar à consulta do funcionário, sem perder os filtros. Use Voltar à equipe ou Escape para fechar a consulta e continuar na lista.
 
 ### Como conferir se deu certo
 
@@ -2743,7 +2745,7 @@ Confira se a obra ou a pessoa deve mesmo voltar à operação.
 
 1. Em Itens do arquivo, escolha Obras ou Pessoas. O número ao lado mostra quantos itens há.
 2. Em uma obra, use Ver dados para abrir a obra ou Reativar para devolvê-la à lista de obras ativas.
-3. Em uma pessoa, use Ver dados para abrir o cadastro em Equipes ou Readmitir para reativá-la. Reativar e Readmitir pedem confirmação.
+3. Em uma pessoa, use Ver dados para abrir o cadastro em Equipes ou Readmitir para reativá-la após um desligamento. Para cadastro copiado da ARCD sem vínculo na MRC, use Ver dados e preencha o formulário Registrar admissão.
 
 ### Como conferir se deu certo
 
