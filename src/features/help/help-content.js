@@ -4,7 +4,7 @@ import {PURCHASE_HELP,FINANCE_HELP,WORK_HELP} from './help-topics.js';
 // edite o guia dela aqui, sem acrescentar textos por fora. Trechos iguais em mais de
 // um guia ficam nas constantes abaixo. Depois, execute npm run manual:generate.
 export {PURCHASE_HELP,FINANCE_HELP,WORK_HELP};
-export const HELP_REVIEWED_AT = '27/12/2026';
+export const HELP_REVIEWED_AT = '28/12/2026';
 export const HELP_INTERFACE_GUIDE = [
  ['Achar na cotação o insumo criado em Cadastros','Em Compras, em Adicionar cotação, use Pesquisar no catálogo: digite parte do nome ou o código do insumo cadastrado em Cadastros, em Insumos, e selecione-o. Ele ocupa a primeira linha de item ainda vazia ou cria outra. Insumos inativos não aparecem.'],
  ['Quando o aparelho de ponto fala com o MARCELL','A batida é enviada na hora em que é registrada. Parado, o aplicativo verifica o cadastro e a Fila do aparelho a cada hora, de segunda a sexta, das 7h às 18h. Por isso, em Ponto eletrônico (app), Aparelhos da obra, à noite e no fim de semana é normal aparecer Sem contato há algumas horas. Em horário de trabalho, confira a internet do aparelho.'],
@@ -839,6 +839,7 @@ export const HELP_GUIDES = [
    'Confira função, regime e unidade da remuneração, lotação, admissão, pendências e situação. Não informada indica ausência de valor válido; não significa remuneração zero. CLT mensal e Contrato MEI mostram o valor mensal cadastrado.',
    'O nome abre a ficha para RH e administradores; para outros perfis, abre a consulta, onde fica Ficha em PDF. Selecione Funcionário, Lotação ou Admissão no cabeçalho para ordenar. Consultar abre um painel lateral no computador e uma ficha de tela inteira no celular. Voltar à equipe conserva busca, filtros, página e posição.',
    'Desligar fica no menu ⋯ da linha, sem abrir a consulta. Informe Último dia trabalhado e Tipo de desligamento e use Confirmar desligamento. Cancelar não grava. Rever saída altera agendamentos; Ver saída consulta uma saída registrada.',
+   'Para um cadastro copiado da ARCD sem vínculo na MRC, escolha a empresa MRC e inclua Desligados no filtro Situação da equipe. Na linha do funcionário, selecione Registrar admissão. Informe a data real em Admissão, confira a lotação e a remuneração e use Confirmar admissão. O mesmo cadastro passa a Ativo. Se a confirmação ficar pendente, use Tentar novamente para repetir o mesmo envio.',
    'Se o ERP já protegeu uma alteração pendente que afeta somente Equipamentos, confirme o desligamento na mesma sessão. A pendência pode ser consultada em Resolver salvamento. Se a pendência também afetar o cadastro ou o ponto, resolva-a antes de confirmar.',
    obrasPasso9,
   ],
@@ -857,6 +858,7 @@ export const HELP_GUIDES = [
    'Pagamentos com devolução vinculada ficam fora do total até conferência na Conciliação, mesmo quando a devolução for parcial. Confira avisos de registros fora do total com o Financeiro. Ausência de pagamento conciliado identificado não confirma que o funcionário não recebeu.',
    'Confira Documentação e cadastro e as validades registradas. Adiantamentos cadastrados mostram valores originais dos registros; descontos e quitações são conferidos na folha.',
    'Editar cadastro abre a edição extensa; Ficha em PDF abre o documento. Rever saída e Reativar ficam à vista; Reativar pede confirmação, porque apaga os dados do desligamento. Outras ações do cadastro (⋯) contém Desligar, Arquivar cadastro e, quando disponível, Desvincular da obra.',
+   'Quando o cadastro foi copiado da ARCD sem vínculo na MRC, Registrar admissão abre o formulário para completar a admissão no mesmo cadastro.',
    'Na Conciliação, use Voltar a Equipes para retornar à consulta do funcionário, sem perder os filtros. Use Voltar à equipe ou Escape para fechar a consulta e continuar na lista.',
   ],
   result:'A consulta apresenta informações já carregadas e suas referências de origem, sem registrar pagamentos ou alterar a folha.',
@@ -1568,7 +1570,7 @@ export const HELP_GUIDES = [
   steps:[
    'Em Itens do arquivo, escolha Obras ou Pessoas. O número ao lado mostra quantos itens há.',
    'Em uma obra, use Ver dados para abrir a obra ou Reativar para devolvê-la à lista de obras ativas.',
-   'Em uma pessoa, use Ver dados para abrir o cadastro em Equipes ou Readmitir para reativá-la. Reativar e Readmitir pedem confirmação.',
+   'Em uma pessoa, use Ver dados para abrir o cadastro em Equipes ou Readmitir para reativá-la após um desligamento. Para cadastro copiado da ARCD sem vínculo na MRC, use Ver dados e preencha o formulário Registrar admissão.',
   ],
   result:'O item reativado volta para a tela de operação.',
   attention:'Nada aqui foi apagado: ponto, DRE e contratos continuam preservados para consulta.',

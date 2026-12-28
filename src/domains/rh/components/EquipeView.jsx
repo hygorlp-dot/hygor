@@ -33,7 +33,7 @@ import { buildAdvanceInstallments, isAdvanceActive } from "../advance-commands";
 import {avisoCPF,employeeEditDraft} from '../employee-edit-draft.js';
 import {formatBrazilianDocument} from '../../data/brazilian-documents';
 import './employee-edit.css';
-import { employeeLifecycleStatus } from "../employee-commands";
+import { employeeLifecycleStatus, needsInitialEmployeeLink } from "../employee-commands";
 import { confirmar } from "../../../design-system/confirmacao.js";
 import { chaveDaTentativa } from "../../../lib/tentativa.js";
 
@@ -153,6 +153,10 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
 
   const savedEmployee=data.employees.find(e=>e.id===form.id);
   const savedLifecycle=savedEmployee?employeeLifecycleStatus(savedEmployee,today()):'ativo';
+  const pendingAdmission=useRef(null);
+  const retryingAdmission=Boolean(pendingAdmission.current);
+  const initialAdmission=retryingAdmission||needsInitialEmployeeLink(savedEmployee);
+  const closeEmployee=()=>{if(!savingEmployee&&!pendingAdmission.current)setModal(false);};
   const F = key => value => {
     setForm(f => ({ ...f, [key]: value }));
     if(formErrors[key]){setFormErrors(e=>({...e,[key]:""}));setEmployeeSaveError('');}
@@ -194,36 +198,58 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
       overtimeAdditionalPercent: Math.max(0, Number(form.overtimeAdditionalPercent ?? 50)),
       examExpiresAt: form.examExpiresAt || "",
       trainings: form.trainings || EMPTY_TRAININGS,
-      active: before?.active !== false,
+      active: initialAdmission || before?.active !== false,
       workArea:form.workArea==="administrativo"?"administrativo":"campo",
       obra:form.workArea==="administrativo"?"":form.obra,
-      status:before?.status || "ativo",
-      endDate: before?.endDate || "",
-      terminationReason: before?.terminationReason || "",
+      status:initialAdmission ? "ativo" : before?.status || "ativo",
+      endDate: initialAdmission ? "" : before?.endDate || "",
+      terminationReason: initialAdmission ? "" : before?.terminationReason || "",
+      remunerationEffectiveFrom: initialAdmission ? form.startDate : form.remunerationEffectiveFrom,
       lastObra: form.lastObra || before?.lastObra || "",
     };
 
     const chave=chaveDaTentativa(tentativa,`funcionario-salvar-${payload.id}`,payload);
+    const unconfirmedAdmission="A admissão ainda não foi confirmada. Use Tentar novamente para conferir o mesmo envio.";
     setSavingEmployee(true);
     try{
-    const result=await dispatchCommand(atual=>{
-      const vigente=(atual.employees||[]).find(item=>item.id===payload.id);
-      return {
-        type:OPERATIONAL_COMMAND.EMPLOYEE_SAVED,
-        idempotencyKey:chave,
-        expectedVersion:Number(form.version??before?.version??0),
-        payload:{employee:{...(vigente||{}),...payload}},
-      };
-    });
-    if(!result?.ok){
-      const message=result?.reason||result?.error||"O funcionário não foi confirmado pelo servidor.";
-      setEmployeeSaveError(message);
-      return;
+      const result=await dispatchCommand(pendingAdmission.current||(atual=>{
+        const vigente=(atual.employees||[]).find(item=>item.id===payload.id);
+        const command={
+          type:OPERATIONAL_COMMAND.EMPLOYEE_SAVED,
+          idempotencyKey:chave,
+          expectedVersion:Number(form.version??before?.version??0),
+          payload:{employee:{...(vigente||{}),...payload}},
+        };
+        if(initialAdmission)pendingAdmission.current=command;
+        return command;
+      }));
+      if(!result?.ok){
+        const status=Number(result?.status||0);
+        const rejectedBeforeSave=["CLOSED_DRE_TRANSACTION_REQUIRED","SESSION_CHANGED"].includes(result?.code);
+        if(pendingAdmission.current&&!rejectedBeforeSave&&(status===0||status===429||status>=500)){
+          setEmployeeSaveError(unconfirmedAdmission);
+          return;
+        }
+        pendingAdmission.current=null;
+        setEmployeeSaveError(result?.reason||result?.error||"O funcionário não foi confirmado pelo servidor.");
+        return;
+      }
+      pendingAdmission.current=null;
+      setModal(false);
+      setFormErrors({});
+      if(initialAdmission){
+        setStatusFilter("ativo");
+        showToast("Admissão registrada. Funcionário ativo.");
+      }else{
+        showToast(`Cadastro de ${form.name.trim()} ${form.id?"atualizado":"criado"}.`);
+      }
+    }catch(error){
+      setEmployeeSaveError(pendingAdmission.current
+        ? unconfirmedAdmission
+        : error?.message||"Falha ao salvar. Seus dados continuam no formulário.");
+    }finally{
+      setSavingEmployee(false);
     }
-    setModal(false); setFormErrors({});
-    showToast(`Cadastro de ${form.name.trim()} ${form.id?"atualizado":"criado"}.`);
-    }catch(error){const message=error?.message||'Falha ao salvar. Seus dados continuam no formulário.';setEmployeeSaveError(message);}
-    finally{setSavingEmployee(false);}
   };
 
   const mudarFuncionario=async(emp,acao,pendente,mudar,falha,opcoes=undefined)=>{
@@ -394,14 +420,15 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
         onArchive={employee=>{setErro({});setArchiveModal(employee);setArchiveReason("");}} onReactivate={reactivateEmp} onUnlink={setUnlinkModal} onAdvance={id=>{setErro({});setAdvForm(novoAdiantamento());setAdvModal(id);}} onCancelAdvance={removeAdv}/>}
 
       {modal && (
-        <Modal title={form.id ? "Editar funcionário" : "Cadastrar funcionário"} onClose={() => {if(!savingEmployee)setModal(false);}} wide panelClass="employee-edit-modal" footer={<><p className="employee-edit-feedback" role={employeeSaveError?'alert':'status'}>{employeeSaveError||(savingEmployee?'Salvando funcionário…':'')}</p><div className="employee-edit-actions"><Btn v="ghost" disabled={savingEmployee} onClick={()=>setModal(false)}>Cancelar</Btn><Btn disabled={savingEmployee} onClick={saveEmp}><Ic n="check"/> {savingEmployee?'Salvando…':'Salvar'}</Btn></div></>}>
-          {savedEmployee&&<section className="employee-employment" aria-label="Vínculo e desligamento">
+        <Modal title={initialAdmission ? "Registrar admissão" : form.id ? "Editar funcionário" : "Cadastrar funcionário"} onClose={closeEmployee} wide panelClass="employee-edit-modal" footer={<><p className="employee-edit-feedback" role={employeeSaveError?'alert':'status'}>{employeeSaveError||(savingEmployee?'Salvando funcionário…':'')}</p><div className="employee-edit-actions"><Btn v="ghost" disabled={savingEmployee||retryingAdmission} onClick={closeEmployee}>Cancelar</Btn><Btn disabled={savingEmployee} onClick={saveEmp}><Ic n="check"/> {savingEmployee?'Salvando…':retryingAdmission?'Tentar novamente':initialAdmission?'Confirmar admissão':'Salvar'}</Btn></div></>}>
+          {initialAdmission&&<p className="employee-edit-hint">Informe a data de admissão na MRC e confira a lotação e a remuneração. Ao confirmar, o funcionário ficará ativo no mesmo cadastro.</p>}
+          {savedEmployee&&!initialAdmission&&<section className="employee-employment" aria-label="Vínculo e desligamento">
             <header><h3>Vínculo e desligamento</h3><StatusBadge tone={savedLifecycle==='ativo'?'success':savedLifecycle==='desligamento_agendado'?'warning':'neutral'}>{lifecycleLabel[savedLifecycle]}</StatusBadge></header>
             <dl><div><dt>Último dia trabalhado</dt><dd>{savedEmployee.endDate?fmtDateFull(savedEmployee.endDate):'Sem desligamento registrado'}</dd></div><div><dt>Motivo do desligamento</dt><dd>{savedEmployee.terminationReason||'Não informado'}</dd></div></dl>
             {savedEmployee.terminationNotes&&<p>{savedEmployee.terminationNotes}</p>}
             <div className="employee-employment__actions">{podeGerenciarEquipe&&savedLifecycle==='ativo'&&<Btn v="danger" disabled={savingEmployee} onClick={()=>archiveEmp(savedEmployee.id)}>Registrar desligamento</Btn>}<Btn v="secondary" disabled={savingEmployee} onClick={()=>gerarFichaFuncionarioPDF(data,savedEmployee,showToast)}>Ficha em PDF</Btn></div>
           </section>}
-          <fieldset disabled={savingEmployee} style={{border:0,padding:0,margin:0,minWidth:0}} aria-label="Dados do funcionário">
+          <fieldset disabled={savingEmployee||retryingAdmission} style={{border:0,padding:0,margin:0,minWidth:0}} aria-label="Dados do funcionário">
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
               <p style={TYPO.eyebrow}>Identificação</p>
@@ -427,7 +454,11 @@ function Equipe({ data, update, showToast, obraIdFixo="", dispatchCommand, curre
               <p style={TYPO.eyebrow}>Remuneração</p><p className="employee-edit-hint">Valores cadastrados são mantidos, inclusive zero. Dados salvos no perfil do holerite são reaproveitados. Salário mensal, matrícula e CBO sem registro ficam em branco; a diária não é convertida em salário mensal.</p>
               <div style={{ display: "grid", gridTemplateColumns:formGrid(2), gap: "var(--arcd-space-3)" }}>
                 <Sel label="Modalidade de remuneração" value={form.remunerationMode||"daily"} onChange={v=>setForm(f=>({...f,remunerationMode:v,remunerationEffectiveFrom:today()}))} options={[{v:"daily",l:"Diária"},{v:"clt",l:"CLT mensal"},{v:"mei",l:"MEI · valor fixo mensal"}]}/>
-                {(!form.id||(form.remunerationMode||"daily")!==(data.employees.find(e=>e.id===form.id)?.remunerationMode||"daily"))?<Inp label="Modalidade válida a partir de" type="date" value={form.remunerationEffectiveFrom||""} onChange={F("remunerationEffectiveFrom")}/>:<p className="employee-edit-hint">Modalidade atual preservada. Para mudar, selecione outra modalidade e informe a vigência.</p>}
+                {initialAdmission
+                  ? <p className="employee-edit-hint">A modalidade de remuneração vale a partir da admissão.</p>
+                  : (!form.id||(form.remunerationMode||"daily")!==(savedEmployee?.remunerationMode||"daily"))
+                    ? <Inp label="Modalidade válida a partir de" type="date" value={form.remunerationEffectiveFrom||""} onChange={F("remunerationEffectiveFrom")}/>
+                    : <p className="employee-edit-hint">Modalidade atual preservada. Para mudar, selecione outra modalidade e informe a vigência.</p>}
                 {form.remunerationMode==="mei"?<>
                 <Inp label="Valor mensal do contrato MEI *" type="number" min="0" value={String(form.meiMonthlyValue||"")} onChange={F("meiMonthlyValue")} error={formErrors.meiMonthlyValue}/>
                 <Inp label="CNPJ do MEI" value={form.meiCnpj||""} onChange={F("meiCnpj")} error={formErrors.meiCnpj}/>

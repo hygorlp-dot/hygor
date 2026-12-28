@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { resolveHistoricalEmployeeObraId } from "../ponto/permissions.js";
 import {
   applyEmployeeCommand,
   EMPLOYEE_COMMAND,
@@ -129,13 +130,45 @@ describe("comando transacional de funcionários", () => {
     const result = applyEmployeeCommand(
       data,
       command(employee({ active:true, endDate:"", terminationReason:"" }), 3),
+      "2026-07-29T11:00:00.000Z",
     );
     expect(result.data.employees[0]).toMatchObject({
       active:true,
       endDate:"",
       version:4,
     });
-    expect(result.data.changeLog.at(-1).type).toBe("reactivation");
+    expect(result.data.changeLog.at(-1)).toMatchObject({ type:"reactivation", date:"2026-07-29" });
+  });
+
+  it("efetiva o primeiro vínculo e a lotação do cadastro importado na admissão", () => {
+    const before = employee({
+      active:false, status:"desligado", obra:"", startDate:"", endDate:"", dailyRate:0,
+      terminationReason:"Cadastro copiado da ARCD, sem vínculo na MRC", version:1,
+    });
+    const data = { ...base(), employees:[before], attendance:{}, payments:[] };
+    const now = "2026-12-28T14:00:00.000Z";
+    const result = applyEmployeeCommand(data, command({
+      ...before, active:true, status:"ativo", startDate:"2026-12-21", obra:"obra-2", dailyRate:120,
+    }, 1), now);
+
+    expect(result.ok).toBe(true);
+    expect(result.data.employees).toHaveLength(1);
+    const [admitted] = result.data.employees;
+    expect(admitted).toMatchObject({
+      id:before.id, active:true, status:"ativo", startDate:"2026-12-21", endDate:"",
+      terminationReason:"", dailyRate:120, version:2,
+    });
+    expect(result.data.changeLog).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type:"reactivation", date:"2026-12-21", registeredAt:now }),
+      expect.objectContaining({ type:"transfer", date:"2026-12-21", registeredAt:now }),
+    ]));
+    const lotationAt = date => resolveHistoricalEmployeeObraId({
+      employee:admitted, date, transferEvents:result.data.changeLog,
+    });
+    expect(lotationAt("2026-12-20")).toBe("");
+    expect(lotationAt("2026-12-21")).toBe("obra-2");
+    expect(result.data.attendance).toBe(data.attendance);
+    expect(result.data.payments).toBe(data.payments);
   });
 
   it("agenda um desligamento futuro sem retirar antes do último dia trabalhado", () => {
