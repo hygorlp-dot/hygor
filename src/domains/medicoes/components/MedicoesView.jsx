@@ -7,6 +7,8 @@ import {RecordListPagination} from '../../../design-system/data/RecordListPagina
 import {useRecordPage} from '../../../design-system/data/useRecordPage.js';
 import {TaskDisclosure} from '../../../design-system/patterns/TaskDisclosure.jsx';
 import {ScopeNote} from '../../../design-system/patterns/ScopeNote.jsx';
+import {WorkScopeNote} from '../../../design-system/patterns/WorkScopeNote.jsx';
+import {sessionContext} from '../../../lib/session-context.js';
 import {useSyncedWorkObra,workContextObraId} from '../../../features/workflow/work-context.js';
 import { PageHeader } from "../../../design-system/patterns/PageHeader";
 // ===================================================================
@@ -535,6 +537,9 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
     recebido: !form.recebido || editId || !form.valorRecebido || Number(form.valorRecebido)>0 ? "" : "Informe um valor recebido maior que zero.",
   };
   const erroDe = campo => tentou && errosForm[campo] || undefined;
+  // Só o administrador edita o cadastro da obra (Editar obra em Obras).
+  const podeInformarContrato = Boolean(navigate) && currentUser?.role==="admin" && podeAcessarAba(currentUser,"obras");
+  const informarContrato = () => { sessionContext.setItem("arcd_editar_obra",selObra); navigate("obras",{obraId:selObra}); };
   const acoesNova = <>
     {podeGerarParcelas && <Btn size="sm" v="secondary" onClick={()=>setGerarModal(true)}>Gerar parcelas</Btn>}
     <Btn size="sm" onClick={openNew}><Ic n="plus"/> Nova medição a faturar</Btn>
@@ -562,6 +567,8 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
       <Sel label="Obra das medições" value={selObra} disabled={Boolean(editing)} onChange={setSelObra} options={data.obras.map(o=>({v:o.id,l:BILLING_LABELS[o.billingType]?`${o.name} · ${BILLING_LABELS[o.billingType]}`:o.name}))}/>
       {medicoes.length>1 && <Sel label="Situação da cobrança" value={situacao} onChange={setSituacao} options={[{v:"",l:"Todas"},{v:"vencida",l:"Vencidas"},{v:"aberta",l:"A vencer ou sem vencimento"},{v:"recebida",l:"Recebidas"}]}/>}
       </WorkspaceCommandBar>
+      {/* O seletor acima e o topo são o mesmo controle: trocar um troca o outro. */}
+      <WorkScopeNote id="medicoes-escopo" kind="obra" name={obra?.name} source="foco"/>
       {aFaturar.length > 0 && <TaskDisclosure summary={contar(aFaturar.length,"boletim aprovado sem faturamento","boletins aprovados sem faturamento")}>
         <ul>{aFaturar.map(item=><li key={item.id}>{item.numero || item.id} · {financialDateLabel(item.data)}</li>)}</ul>
         {navigate && podeAcessarAba(currentUser,"med") && <Button variant="secondary" onClick={()=>navigate("med",{obraId:selObra})}>Abrir medições da obra</Button>}
@@ -617,8 +624,8 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
         <div className="mrc-box">
           <div style={{borderBottom:`var(--arcd-border-width) solid var(--arcd-border-default)`,padding:"var(--arcd-space-3) var(--arcd-space-4)",display:"flex",flexWrap:"wrap",justifyContent:"space-between",alignItems:"flex-start",gap:"var(--arcd-space-2)"}}>
             <div style={{flex:1}}>
-              <p style={{fontWeight:600,fontSize:"var(--arcd-type-card-title)",color:"var(--arcd-text-primary)"}}>{obra.name}</p>
-              <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)",marginTop:"var(--arcd-space-half)"}}>
+              {/* O nome da obra já está no Escopo, logo acima. */}
+              <p style={{fontSize:"var(--arcd-type-body)",color:"var(--arcd-text-secondary)"}}>
                 {[CONTRACT_LABELS[obra.contractType],BILLING_LABELS[obra.billingType],obra.billingType==="mensal_fixo"&&obra.parcelaMensal>0&&`${fmt(obra.parcelaMensal)}/mês`].filter(Boolean).join(" · ")}
               </p>
               {/* Período do contrato */}
@@ -649,10 +656,10 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
         </div>
 
           {/* Indicadores na faixa única; cor só para desvio (cobrança vencida, saldo negativo, acima do contrato). */}
-          <dl className="mrc-kpi-strip mrc-kpi-strip--summary" aria-label={`Resumo das medições de ${obra.name}`}>
+          <dl className="mrc-kpi-strip mrc-kpi-strip--summary" aria-label={`Resumo das medições de ${obra.name}`} aria-describedby="medicoes-escopo">
             {[
               ["Faturado",   fmt(totalPrevisto), pctFaturado>100?"danger":undefined, contratoVigente>0?`${pct1(pctFaturado)} do contrato`:"Cobranças lançadas ao cliente"],
-              ["Recebido",   fmt(totalRecebido), pctRecebido>100?"danger":undefined, contratoVigente>0?`${pct1(pctRecebido)} do contrato`:"Baixas confirmadas"],
+              ["Recebido",   fmt(totalRecebido), pctRecebido>100?"danger":undefined, contratoVigente>0?`${pct1(pctRecebido)} do contrato`:"Recebimentos confirmados"],
               ["Pendente",   fmt(totalPendente), temVencida?"warning":undefined, medicoes.some(m=>active(m)&&entradaEmPreparacao(m))?"Sem contar a entrada em preparação":totalPendente>0?"Faturado ainda não recebido":"Nada a receber"],
               ["Falta receber do contrato", contratoVigente>0?fmt(saldo):"Contrato não informado", contratoVigente>0&&saldo<0?"danger":undefined, contratoVigente>0?`Contrato vigente de ${fmt(contratoVigente)} menos o recebido`:"Informe o valor no cadastro da obra"],
             ].map(([label,value,tone,detail])=>(
@@ -663,6 +670,8 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
               </div>
             ))}
           </dl>
+          {/* Mesmo caminho do Editar obra do detalhe: o cadastro da obra abre já em edição. */}
+          {!(contratoVigente>0) && podeInformarContrato && <div><Button variant="secondary" onClick={informarContrato}>Informar valor do contrato</Button></div>}
 
         {/* Lista de medições */}
         {medicoes.length===0 && <EmptyState title="Nenhuma medição registrada nesta obra."

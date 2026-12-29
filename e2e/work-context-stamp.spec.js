@@ -376,20 +376,20 @@ test('Estoque, Licenciamento, Marcos e Curva A e Terceirizados seguem o carimbo'
     await expectWork(page,'b',label);
     // Licenciamento e Marcos só mostram seletor próprio quando há obra concluída.
     if(['Licenciamento','Marcos e Curva A'].includes(label))await expect(screenObra(page),label).toHaveCount(0);
-    else if(label==='Terceirizados'){
+    // Estoque e Terceirizados não repetem o seletor do topo: a nota de escopo diz a obra.
+    else {
       await expect(screenObra(page),label).toHaveCount(0);
-      await expect(tercEscopo,label).toHaveText('Escopo: Obra Residencial Horizonte · segue a Obra em foco');
+      await expect(label==='Estoque'?page.locator('#est-escopo'):tercEscopo,label).toHaveText('Escopo: Obra Residencial Horizonte · segue a Obra em foco');
     }
-    else await expect(screenObra(page),label).toHaveValue('b');
   }
   // "Todas as obras" no topo, nos Terceirizados, limpa o carimbo. Com o carimbo vazio o
-  // Estoque abre na primeira obra; trocar a obra nele grava o carimbo.
+  // Estoque abre na primeira obra; trocar a obra no topo troca a do Estoque.
   await chooseWork(page,'');
   await expect(tercEscopo).toHaveText('Escopo: Todas as obras · segue a Obra em foco');
   await open('Estoque');
-  await expect(screenObra(page)).toHaveValue('a');
-  await screenObra(page).selectOption('b');
-  await expectWork(page,'b');
+  await expectWork(page,'a');
+  await chooseWork(page,'b');
+  await expect(page.locator('#est-escopo')).toHaveText('Escopo: Obra Residencial Horizonte · segue a Obra em foco');
   await open('Terceirizados');
   await expectWork(page,'b');
   await expect(tercEscopo).toHaveText('Escopo: Obra Residencial Horizonte · segue a Obra em foco');
@@ -721,14 +721,15 @@ test('o topo mostra a obra que a tela usa de fato e some onde não vale',async({
   // Estoque (uma obra por vez) com o carimbo vazio abre na primeira obra: o topo
   // mostra essa obra, e não "Todas as obras", que a tela não aceita.
   await open('Estoque');
-  const obraEstoque=page.locator('main').getByLabel('Obra',{exact:true}).first();
-  await expect(obraEstoque).toHaveValue('a');
+  const escopoEstoque=page.locator('#est-escopo');
+  await expect(screenObra(page)).toHaveCount(0);
+  await expect(escopoEstoque).toHaveText('Escopo: Obra Residencial Alameda · segue a Obra em foco');
   await expectWork(page,'a');
   await withWorkContext(page,carimbo=>expect(carimbo.locator('select option',{hasText:'Todas as obras'})).toHaveCount(0));
   await resumoNoTopo(page,'Residencial Alameda');
   // Trocar no topo leva a tela junto.
   await chooseWork(page,'b');
-  await expect(obraEstoque).toHaveValue('b');
+  await expect(escopoEstoque).toHaveText('Escopo: Obra Residencial Horizonte · segue a Obra em foco');
   // Compras aceita "Todas": a opção volta.
   await open('Compras');
   await withWorkContext(page,carimbo=>expect(carimbo.locator('select option',{hasText:'Todas as obras'})).toHaveCount(1));

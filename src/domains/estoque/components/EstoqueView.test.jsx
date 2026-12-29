@@ -33,7 +33,7 @@ it('estoque vazio usa o vazio da base e abre a entrada pelo próprio vazio',asyn
   const estado=container.querySelector('.arcd-feedback-state[data-state="empty"]');
   expect(estado?.textContent).toContain('Nenhum material com saldo nesta obra');
   expect(estado?.textContent).toContain('recebimento de um pedido em Compras');
-  const entrada=[...estado.querySelectorAll('button')].find(b=>b.textContent.includes('Registrar entrada'));
+  const entrada=[...estado.querySelectorAll('button')].find(b=>b.textContent.trim()==='Registrar movimento de entrada');
   await act(async()=>entrada.click());
   const dialogo=document.querySelector('[role="dialog"]');
   expect(dialogo?.textContent).toContain('Movimento de estoque');
@@ -346,6 +346,57 @@ it('insumo novo que perdeu a resposta é reenviado com o mesmo id e nasce uma ve
   expect(janela()).toBeNull();
 });
 
+// Crítica Impeccable 4: um só controle de obra, a nota de escopo e a obra no diálogo.
+it('Estoque geral não repete o seletor do topo: Escopo diz a obra e o diálogo de movimento também',async()=>{
+  await render({...vazio,obras:[...vazio.obras,{id:'o2',name:'Obra Beta',status:'active'}]});
+  expect(container.querySelector('#est-escopo')?.textContent).toBe('Escopo: Obra Alfa · segue a Obra em foco');
+  expect(container.querySelector('.stock-summary').getAttribute('aria-describedby')).toBe('est-escopo');
+  expect([...container.querySelectorAll('select')].filter(s=>[...s.options].some(o=>o.value==='o2'))).toHaveLength(0);
+  await act(async()=>naPagina(container,'Registrar movimento').click());
+  expect(janela().textContent).toContain('Movimento de estoque · Obra Alfa');
+});
+it('o vazio abre o mesmo comando da ação principal, já em Entrada',async()=>{
+  await render(vazio);
+  await act(async()=>naPagina(container,'Registrar movimento').click());
+  const principal=janela().textContent;
+  await act(async()=>naPagina(janela(),'Cancelar').click());
+  await act(async()=>naPagina(container.querySelector('.arcd-feedback-state'),'Registrar movimento de entrada').click());
+  expect(janela().textContent).toBe(principal);
+  expect(janela().querySelector('select').value).toBe('entrada');
+});
+it('no celular, Ordenar por fica recolhido em Ordenação; Buscar material continua à vista',async()=>{
+  const largura=window.innerWidth;
+  try {
+    window.innerWidth=390;
+    await render(vazio);
+    const ordenar=[...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='critico'));
+    const painel=ordenar.closest('details');
+    expect(painel?.querySelector('summary')?.textContent).toBe('Ordenação');
+    expect(painel.open).toBe(false);
+    expect(container.querySelector('input[placeholder="Nome ou código..."]').closest('details')).toBeNull();
+  } finally { window.innerWidth=largura; }
+  await act(async()=>root.unmount());root=createRoot(container);
+  window.innerWidth=1440;
+  try {
+    await render(vazio);
+    expect([...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='critico')).closest('details')).toBeNull();
+  } finally { window.innerWidth=largura; }
+});
+it('obra concluída continua acessível pelo topo: aparece em Concluídas e mostra o saldo dela',async()=>{
+  const {WorkContextStamp}=await import('../../../features/workflow/WorkContextStamp.jsx');
+  const {setWorkContextObra}=await import('../../../features/workflow/work-context.js');
+  const concluida={id:'o9',name:'Obra Antiga',status:'done'};
+  const dados={...comSaldo,obras:[...comSaldo.obras,concluida],movEstoque:[...comSaldo.movEstoque,{id:'mv9',obraId:'o9',materialId:'m1',tipo:'entrada',qtd:7,valorUnit:30,data:'2026-12-03'}]};
+  try {
+    await act(async()=>root.render(<><WorkContextStamp obras={vazio.obras} todasObras={dados.obras}/><Estoque data={dados} update={()=>{}} showToast={()=>{}} currentUser={admin} dispatchCommand={async()=>({ok:true})}/></>));
+    const topo=container.querySelector('[data-testid="work-context-stamp"] select');
+    expect(topo.querySelector('optgroup option[value="o9"]')?.textContent).toBe('Obra Antiga');
+    await act(async()=>{topo.value='o9';topo.dispatchEvent(new Event('change',{bubbles:true}));});
+    expect(container.querySelector('#est-escopo').textContent).toBe('Escopo: Obra Antiga · segue a Obra em foco');
+    const linha=[...container.querySelectorAll('.stock-balance-row')].find(l=>l.textContent.includes('Cimento'));
+    expect(linha?.textContent).toMatch(/7 sc/);
+  } finally { await act(async()=>setWorkContextObra('')); }
+});
 // 29/12/2026: a correção feita depois da resposta perdida leva as chaves anteriores, para o servidor
 // atualizar o insumo que esta janela criou em vez de recusar por versão.
 it('insumo novo corrigido depois da resposta perdida segue com a chave da tentativa anterior',async()=>{
