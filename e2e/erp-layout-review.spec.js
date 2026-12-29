@@ -100,7 +100,7 @@ for(const tab of tabs)test(`${tab.id} · ${tab.label}`,async({page},info)=>{
 test('Compras: alinhamento, seleção, foco, menus e ação principal',async({page},info)=>{
   const errors=await enter(page,'cmp');await expect(page.getByRole('group',{name:'Comandos de Compras',exact:true})).toBeVisible();
   const header=page.getByRole('group',{name:'Comandos de Compras',exact:true});
-  const create=header.getByRole('button',{name:'Nova solicitação',exact:true});
+  const create=header.getByRole('button',{name:'Nova solicitação',exact:true}).first();
   if(page.viewportSize().width>=1100){
     // A obra vem do topo; a barra mostra a nota Escopo numa linha própria, acima dos controles.
     const note=await header.locator('#cmp-escopo').boundingBox();
@@ -193,7 +193,7 @@ test('Geometria compartilhada acompanha filtros abertos e formulário de Compras
   const filters=commands.getByRole('button',{name:'Filtros',exact:true});
   await filters.click();
   await expect(filters).toHaveAttribute('aria-expanded','true');
-  const create=commands.getByRole('button',{name:'Nova solicitação',exact:true});
+  const create=commands.getByRole('button',{name:'Nova solicitação',exact:true}).first();
   const checkGeometry=async (button,fields)=>{
     await expect(button).toHaveCSS('min-height','56px');
     await expect(button).toHaveCSS('border-radius','11px');

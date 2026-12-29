@@ -34,7 +34,7 @@ test('fundação precisa mantém identidade, fonte, densidade e contexto da tare
   expect(geometry.fits).toBe(true);expect(geometry.font).toBe(geometry.expectedFont);if(page.viewportSize().width<768)expect(Math.min(...geometry.controls)).toBeGreaterThanOrEqual(44);
   await page.screenshot({path:info.outputPath(`compras-${density}.png`),animations:'disabled'});
  }
- const primary=page.getByRole('button',{name:'Nova solicitação',exact:true});await expect(primary).toHaveCSS("background-color","rgb(13, 27, 46)");
+ const primary=page.getByRole('button',{name:'Nova solicitação',exact:true}).first();await expect(primary).toHaveCSS("background-color","rgb(13, 27, 46)");
  if(page.viewportSize().width>=1100){await expect(page.locator('.arcd-sidebar')).toHaveCSS('background-color','rgb(13, 27, 46)');await expect(page.locator('.arcd-sidebar > div:last-of-type')).toHaveCSS('background-color','rgb(13, 27, 46)');await expect(page.locator('.arcd-sidebar img[alt=MRC]')).toBeVisible();}
  await openFinanceModule(page);await expect(page.locator('.finance-today')).toBeVisible();await expect(page.locator('.finance-today')).toHaveCSS('font-family',font);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);await page.screenshot({path:info.outputPath('financeiro.png'),animations:'disabled'});
  await page.getByRole('button',{name:'Ajuda',exact:true}).click();await expect(page.getByRole('complementary',{name:'Central de ajuda'})).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('.finance-today')).toBeVisible();expect(errors).toEqual([]);

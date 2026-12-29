@@ -11,7 +11,7 @@ async function enter(page){
   return r.fulfill({json:{ok:true,data,usuario:profile,usuarios:[profile],precisaSetup:false,accessToken:'qa-local',refreshToken:'qa-local',updatedAt:'2026-11-17T15:00:00Z',items:[],bases:[],connected:false,obras:{}}});
  });
  await page.goto('/');await page.locator('#login-email').fill(profile.email);await page.locator('#login-senha').fill('qa-local');await page.getByRole('button',{name:'Acessar central MARCELL',exact:true}).click();
- await page.getByRole('button',{name:'Nova solicitação',exact:true}).click();const dialog=page.getByRole('dialog');
+ await page.getByRole('button',{name:'Nova solicitação',exact:true}).first().click();const dialog=page.getByRole('dialog');
  await dialog.getByLabel('Pesquisar no catálogo',{exact:true}).fill('ACO');await dialog.getByRole('button',{name:/QA-1.*Adicionar/}).click();
  return {dialog,check:()=>{expect(writes).toEqual([]);expect(errors).toEqual([]);}};
 }
