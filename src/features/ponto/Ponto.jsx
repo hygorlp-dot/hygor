@@ -60,7 +60,9 @@ function FaltaJustificadaDialog({employee,date,record,onSave,onClose}){
     setSalvando(false);
     if(ok)onClose();
   };
-  return <DesignSystemDialog open title="Justificar falta" onOpenChange={()=>{if(!salvando)onClose();}}>
+  // O título repete o nome do item de menu que abriu o diálogo.
+  const jaJustificada=isJustifiedAbsence(record);
+  return <DesignSystemDialog open title={jaJustificada?"Rever justificativa":"Justificar falta"} onOpenChange={()=>{if(!salvando)onClose();}}>
     <form className="flex flex-col gap-[var(--arcd-space-3)]" onSubmit={event=>{
       event.preventDefault();
       if(!motivo.trim()){setErro("Informe o motivo da justificativa.");focarErro();return;}
@@ -69,8 +71,9 @@ function FaltaJustificadaDialog({employee,date,record,onSave,onClose}){
       <p><strong>{employee.name}</strong> · {fmtDateFull(date)}</p>
       <Inp label="Motivo da justificativa" multiline value={motivo} error={erro} disabled={salvando} onChange={valor=>{setMotivo(valor);setErro("");}}
         description="A falta continua como falta no ponto. A marcação fica registrada com o motivo."/>
+      {/* Desfazer a marcação fica em linha própria: com três botões na mesma faixa, os rótulos quebravam no meio da palavra em 320 px. */}
+      {jaJustificada&&<div className="flex"><StandardButton variant="secondary" type="button" disabled={salvando} onClick={()=>void gravar({faltaJustificada:false,faltaMotivo:""})}>Remover justificativa</StandardButton></div>}
       <div className="arcd-page-header__actions">
-        {isJustifiedAbsence(record)&&<StandardButton variant="secondary" type="button" disabled={salvando} onClick={()=>void gravar({faltaJustificada:false,faltaMotivo:""})}>Remover justificativa</StandardButton>}
         <StandardButton variant="secondary" type="button" disabled={salvando} onClick={onClose}>Cancelar</StandardButton>
         <StandardButton type="submit" disabled={salvando}>{salvando?"Salvando…":"Salvar justificativa"}</StandardButton>
       </div>
@@ -622,7 +625,8 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
                   title={pending?"Salvando...":isJustifiedAbsence(att)?`Falta justificada: ${att.faltaMotivo}`:ATTENDANCE_STATUS_LABEL[st]||"Sem registro"}>
                   {st?rotuloCurto(st):feriado?"Feriado":rotuloCurto(st)}
                 </RecordAction>
-                {isJustifiedAbsence(att)&&<span className="block text-center text-xs text-muted-foreground">Justificada</span>}
+                {/* Hífen opcional (U+00AD): na coluna de 64 px do celular a palavra quebra em "Justifi-cada" em vez de invadir o dia vizinho. */}
+                {isJustifiedAbsence(att)&&<span className="block text-center text-xs text-muted-foreground">{"Justifi\u00ADcada"}</span>}
                 {st==="AT"&&<RecordAction title="Anexar atestado" onClick={()=>openCertificate(emp,date,true)}>Anexar atestado</RecordAction>}
                 {/* Obra: a troca fica no menu da célula. Mostra um chip discreto só
                     quando a obra do dia difere da lotação; toque abre a troca. */}

@@ -510,6 +510,8 @@ it('na Gestão do ponto, Justificar falta só aparece na falta, exige o motivo e
   const celula=container.querySelector('.ponto-dia-cell button[title="Falta"]');
   await act(async()=>celula.click());
   await act(async()=>naTela('Justificar falta').click());
+  expect(document.querySelector('[role="dialog"] h2').textContent).toBe('Justificar falta');
+  expect(naTela('Remover justificativa')).toBeUndefined();
   await act(async()=>naTela('Salvar justificativa').click());await quadro();
   expect(motivo().getAttribute('aria-invalid')).toBe('true');expect(comando).not.toHaveBeenCalled();
   await digitarTexto(motivo(),'Consulta médica do filho');
@@ -525,10 +527,15 @@ it('na Gestão do ponto, a falta justificada aparece na célula e pode ter a jus
   const comando=vi.fn(async()=>({ok:true}));
   await abrirGeral({dispatchAttendanceCommand:comando},comFalta({faltaJustificada:true,faltaMotivo:'Consulta'}));
   const celula=container.querySelector('.ponto-dia-cell button[title="Falta justificada: Consulta"]');
-  expect(celula.closest('td').textContent).toContain('Justificada');
+  // A palavra leva um hífen opcional (U+00AD) para quebrar na coluna estreita do celular.
+  expect(celula.closest('td').textContent.replace('\u00AD','')).toContain('Justificada');
+  expect(celula.closest('td').textContent).toContain('Justifi\u00ADcada');
   await act(async()=>celula.click());
   await act(async()=>naTela('Rever justificativa').click());
   expect(motivo().value).toBe('Consulta');
+  // O diálogo leva o nome do item que o abriu, e desfazer a marcação não divide a faixa com Cancelar e Salvar.
+  expect(document.querySelector('[role="dialog"] h2').textContent).toBe('Rever justificativa');
+  expect(naTela('Remover justificativa').parentElement.contains(naTela('Salvar justificativa'))).toBe(false);
   await act(async()=>naTela('Remover justificativa').click());
   expect(comando.mock.calls[0][0].record).toMatchObject({status:'F',faltaJustificada:false});
 }));
