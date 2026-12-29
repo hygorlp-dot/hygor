@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// A regra semanal fica travada em produção (holiday-rule-config.js). Aqui ela é
+// ligada com a mesma data de corte para provar a regra já codificada.
+vi.mock("./holiday-rule-config.js",()=>({HOLIDAY_WEEKLY_RULE:{lastHolidayOnPreviousRule:"2027-01-01",active:true}}));
 import { businessDateIso, buildLaborProjection, resolveActiveLaborPeriod, resolveLaborHistoryWindow } from "./labor-projection.js";
 import { getAtt, getHolidayPayRule, getPayrollHolidays, isEmployeeEmployedOnDate, prIsWeekdayIso } from "./attendance-engine.js";
 import { createLaborCostEngine } from "../financeiro/labor-cost-engine.js";
@@ -686,4 +690,29 @@ it("administração local usa central sem perder obra responsável nem permissã
  expect(report.people).toHaveLength(1);expect(report.groups[0]).toMatchObject({kind:"administrative",obraId:"o1",name:"Administração Central · Obra 1"});
  expect(report.people[0].days.every(day=>day.obraId==="o1")).toBe(true);
  expect(buildLaborProjection(data,{asOf:"2026-10-29",filters:{area:"works"}}).people).toHaveLength(0);
+});
+
+describe("feriado na regra semanal (depois de 01/01/2027)",()=>{
+  // Feriado de terça, 12/10/2027; corte na segunda, 11/10, com presença lançada.
+  const projetar=mudar=>{
+    const data=fixture();
+    fillHistory(data,"2027-10-11");
+    markThroughCutoff(data,"2027-10-11");
+    mudar?.(data.attendance.e1);
+    return buildLaborProjection(data,{asOf:"2027-10-11"}).people[0].days.find(day=>day.date==="2027-10-12");
+  };
+
+  it("fica condicional enquanto houver dia útil da semana sem registro, e não só o dia vizinho",()=>{
+    expect(projetar(ponto=>{ponto["2027-10-13"]={status:"FE"};})).toMatchObject({status:"HOLIDAY",partition:"estimated",totalCost:150});
+    expect(projetar(ponto=>{ponto["2027-10-13"]={status:"FE"};}).issueCodes).toContain("HOLIDAY_CONDITIONAL");
+  });
+
+  it("falta sem justificativa já lançada na semana retira o feriado; a justificada não retira",()=>{
+    const semana=falta=>ponto=>{for(const date of ["2027-10-13","2027-10-14"])ponto[date]={status:"FE"};ponto["2027-10-15"]=falta;};
+    const perdido=projetar(semana({status:"F"}));
+    expect(perdido).toMatchObject({partition:"confirmedFuture",totalCost:0,reserveCost:0});
+    expect(perdido.issueCodes).not.toContain("HOLIDAY_CONDITIONAL");
+    const pago=projetar(semana({status:"F",faltaJustificada:true,faltaMotivo:"Consulta"}));
+    expect(pago).toMatchObject({partition:"confirmedFuture",totalCost:150});
+  });
 });

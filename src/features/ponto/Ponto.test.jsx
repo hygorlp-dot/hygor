@@ -493,3 +493,80 @@ it('no celular a conferência da equipe fica recolhida antes da lista e abre pel
   await abrirObra(comPresenca());
   expect(container.querySelector('.obra-attendance__daily-check').closest('details.mrc-task-disclosure')).toBeNull();
 }));
+
+// Falta justificada (27/12/2026): marcação da própria falta, com motivo obrigatório.
+const comFalta=(extra={})=>{const base=comPresenca();base.attendance.e1['2026-11-23']={status:'F',obraId:'o1',...extra};return base;};
+const digitarTexto=(campo,valor)=>act(async()=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(campo,valor);campo.dispatchEvent(new Event('input',{bubbles:true}));});
+const motivo=()=>document.querySelector('[role="dialog"] textarea');
+
+it('na Gestão do ponto, Justificar falta só aparece na falta, exige o motivo e grava a marcação no mesmo registro',()=>noDia(async()=>{
+  const comando=vi.fn(async()=>({ok:true}));
+  await abrirGeral({dispatchAttendanceCommand:comando});
+  await act(async()=>container.querySelector('.ponto-dia-cell button[title="Presente"]').click());
+  expect(naTela('Justificar falta')).toBeUndefined();
+  await act(async()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})));
+
+  await abrirGeral({dispatchAttendanceCommand:comando},comFalta());
+  const celula=container.querySelector('.ponto-dia-cell button[title="Falta"]');
+  await act(async()=>celula.click());
+  await act(async()=>naTela('Justificar falta').click());
+  expect(document.querySelector('[role="dialog"] h2').textContent).toBe('Justificar falta');
+  expect(naTela('Remover justificativa')).toBeUndefined();
+  await act(async()=>naTela('Salvar justificativa').click());await quadro();
+  expect(motivo().getAttribute('aria-invalid')).toBe('true');expect(comando).not.toHaveBeenCalled();
+  await digitarTexto(motivo(),'Consulta médica do filho');
+  await act(async()=>naTela('Salvar justificativa').click());
+  expect(comando).toHaveBeenCalledOnce();
+  expect(comando.mock.calls[0][0]).toMatchObject({action:'attendance-upsert',employeeId:'e1',date:'2026-11-23',
+    record:{status:'F',faltaJustificada:true,faltaMotivo:'Consulta médica do filho'}});
+  expect(motivo()).toBeNull();expect(document.activeElement).toBe(celula);
+  expect(container.textContent).toContain('Salvo: Joana Pedreira, 23/11, falta justificada.');
+}));
+
+it('na Gestão do ponto, a falta justificada aparece na célula e pode ter a justificativa removida',()=>noDia(async()=>{
+  const comando=vi.fn(async()=>({ok:true}));
+  await abrirGeral({dispatchAttendanceCommand:comando},comFalta({faltaJustificada:true,faltaMotivo:'Consulta'}));
+  const celula=container.querySelector('.ponto-dia-cell button[title="Falta justificada: Consulta"]');
+  // A palavra leva um hífen opcional (U+00AD) para quebrar na coluna estreita do celular.
+  expect(celula.closest('td').textContent.replace('\u00AD','')).toContain('Justificada');
+  expect(celula.closest('td').textContent).toContain('Justifi\u00ADcada');
+  await act(async()=>celula.click());
+  await act(async()=>naTela('Rever justificativa').click());
+  expect(motivo().value).toBe('Consulta');
+  // O diálogo leva o nome do item que o abriu, e desfazer a marcação não divide a faixa com Cancelar e Salvar.
+  expect(document.querySelector('[role="dialog"] h2').textContent).toBe('Rever justificativa');
+  expect(naTela('Remover justificativa').parentElement.contains(naTela('Salvar justificativa'))).toBe(false);
+  await act(async()=>naTela('Remover justificativa').click());
+  expect(comando.mock.calls[0][0].record).toMatchObject({status:'F',faltaJustificada:false});
+}));
+
+it('no ponto da obra, Justificar falta fica no menu da pessoa com falta e o cartão mostra o motivo',()=>noDia(async()=>{
+  const comando=vi.fn(async()=>({ok:true}));
+  await abrirObra({...comFalta(),dailyCheckDate:'2026-11-23'},{dispatchAttendanceCommand:comando});
+  await act(async()=>naTela('Justificar falta').click());
+  await act(async()=>naTela('Salvar justificativa').click());await quadro();
+  expect(comando).not.toHaveBeenCalled();
+  await digitarTexto(motivo(),'Audiência no fórum');
+  await act(async()=>naTela('Salvar justificativa').click());
+  expect(comando).toHaveBeenCalledOnce();
+  expect(comando.mock.calls[0][0]).toMatchObject({action:'attendance-upsert',employeeId:'e1',date:'2026-11-23',selectedObraId:'o1',
+    record:{status:'F',faltaJustificada:true,faltaMotivo:'Audiência no fórum'}});
+
+  await abrirObra({...comFalta({faltaJustificada:true,faltaMotivo:'Audiência no fórum'}),dailyCheckDate:'2026-11-23'});
+  expect(container.querySelector('.obra-attendance-card').textContent).toContain('Falta justificada');
+  expect(container.querySelector('.obra-attendance-card').textContent).toContain('Motivo da falta: Audiência no fórum');
+  await abrirObra({...comPresenca(),dailyCheckDate:'2026-11-23'});
+  expect(naTela('Justificar falta')).toBeUndefined();
+}));
+
+it('engenheiro vê a falta justificada, mas não tem Justificar falta nem Rever justificativa nas duas telas',()=>noDia(async()=>{
+  const engenheiro={id:'eng',nome:'Engenheira',role:'engenheiro'};
+  await abrirObra({...comFalta(),dailyCheckDate:'2026-11-23'},{currentUser:engenheiro});
+  expect(naTela('Justificar falta')).toBeUndefined();
+  await abrirObra({...comFalta({faltaJustificada:true,faltaMotivo:'Consulta'}),dailyCheckDate:'2026-11-23'},{currentUser:engenheiro});
+  expect(naTela('Rever justificativa')).toBeUndefined();
+  expect(container.querySelector('.obra-attendance-card').textContent).toContain('Motivo da falta: Consulta');
+  await abrirGeral({currentUser:engenheiro},comFalta());
+  await act(async()=>container.querySelector('.ponto-dia-cell button[title="Falta"]').click());
+  expect(naTela('Presente')).toBeTruthy();expect(naTela('Justificar falta')).toBeUndefined();
+}));

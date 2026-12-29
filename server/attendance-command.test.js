@@ -197,3 +197,81 @@ describe("comandos granulares do ponto",()=>{
     expect(approved.result.unlockRequest.validUntil).toBe("2026-07-28T12:30:00.000Z");
   });
 });
+
+// Falta justificada (27/12/2026): marcação do próprio registro "F", com motivo.
+describe("falta justificada no registro de ponto",()=>{
+  const admin={id:"admin-1",nome:"Admin",role:"admin"};
+  const falta=(record,index=1)=>upsert({operationId:operationId(index),record:{status:"F",...record}});
+  const registro=result=>result.data.attendance["e-a"]["2026-07-28"];
+
+  it("grava a marcação com o motivo, sem criar situação nova",()=>{
+    const result=applyAttendanceCommand(base(),admin,falta({faltaJustificada:true,faltaMotivo:"  Consulta médica do filho  "}),NOW);
+    expect(result.ok).toBe(true);
+    expect(registro(result)).toMatchObject({status:"F",faltaJustificada:true,faltaMotivo:"Consulta médica do filho"});
+    expect(result.audit.after.attendance.record).toMatchObject({faltaJustificada:true});
+  });
+
+  it("recusa justificar sem motivo e recusa marcação que não seja verdadeiro ou falso",()=>{
+    expect(applyAttendanceCommand(base(),admin,falta({faltaJustificada:true,faltaMotivo:"   "}),NOW))
+      .toMatchObject({ok:false,status:400,error:"Informe o motivo para justificar a falta."});
+    expect(applyAttendanceCommand(base(),admin,falta({faltaJustificada:"sim",faltaMotivo:"Consulta"}),NOW))
+      .toMatchObject({ok:false,status:400});
+  });
+
+  it("falta sem a marcação fica sem justificativa, mesmo com motivo enviado",()=>{
+    const result=applyAttendanceCommand(base(),admin,falta({faltaMotivo:"Consulta"}),NOW);
+    expect(registro(result)).not.toHaveProperty("faltaJustificada");
+    expect(registro(result)).not.toHaveProperty("faltaMotivo");
+  });
+
+  it("quem reenvia a falta sem o campo (app, lote, tela antiga) mantém a justificativa gravada",()=>{
+    const justificada=applyAttendanceCommand(base(),admin,falta({faltaJustificada:true,faltaMotivo:"Consulta"}),NOW);
+    const reenviada=applyAttendanceCommand(justificada.data,admin,falta({note:"Avisou por telefone"},2),NOW);
+    expect(registro(reenviada)).toMatchObject({status:"F",note:"Avisou por telefone",faltaJustificada:true,faltaMotivo:"Consulta"});
+    const lote=applyAttendanceCommand(reenviada.data,admin,{action:ATTENDANCE_COMMAND.BATCH_UPSERT,operationId:operationId(3),
+      patches:[{employeeId:"e-a",date:"2026-07-28",selectedObraId:"obra-a",record:{status:"F"}}]},NOW);
+    expect(registro(lote)).toMatchObject({faltaJustificada:true,faltaMotivo:"Consulta"});
+  });
+
+  it("remove a justificativa a pedido e apaga a marcação quando o dia deixa de ser falta",()=>{
+    const justificada=applyAttendanceCommand(base(),admin,falta({faltaJustificada:true,faltaMotivo:"Consulta"}),NOW);
+    const removida=applyAttendanceCommand(justificada.data,admin,falta({faltaJustificada:false,faltaMotivo:""},2),NOW);
+    expect(registro(removida)).not.toHaveProperty("faltaJustificada");
+    const presente=applyAttendanceCommand(justificada.data,admin,upsert({operationId:operationId(3),
+      record:{...registro(justificada),status:"P"}}),NOW);
+    expect(registro(presente)).toMatchObject({status:"P"});
+    expect(registro(presente)).not.toHaveProperty("faltaJustificada");
+    expect(registro(presente)).not.toHaveProperty("faltaMotivo");
+    // De volta para falta, a marcação antiga não reaparece.
+    const faltaDeNovo=applyAttendanceCommand(presente.data,admin,falta({},4),NOW);
+    expect(registro(faltaDeNovo)).not.toHaveProperty("faltaJustificada");
+  });
+
+  it("engenheiro lança a falta, mas recebe 403 ao justificar, trocar o motivo ou remover a justificativa",()=>{
+    const rh={id:"rh-1",nome:"RH",role:"rh"};
+    const negado={ok:false,status:403,error:"Somente RH e administrador podem justificar falta ou alterar a justificativa."};
+    expect(applyAttendanceCommand(base(),engineer,falta({}),NOW).ok).toBe(true);
+    expect(applyAttendanceCommand(base(),engineer,falta({faltaJustificada:true,faltaMotivo:"Consulta"}),NOW)).toMatchObject(negado);
+    const justificada=applyAttendanceCommand(base(),rh,falta({faltaJustificada:true,faltaMotivo:"Consulta"}),NOW);
+    expect(justificada.ok).toBe(true);
+    expect(applyAttendanceCommand(justificada.data,engineer,falta({faltaJustificada:true,faltaMotivo:"Outro motivo"},2),NOW)).toMatchObject(negado);
+    expect(applyAttendanceCommand(justificada.data,engineer,falta({faltaJustificada:false},2),NOW)).toMatchObject(negado);
+    expect(registro(justificada)).toMatchObject({faltaJustificada:true,faltaMotivo:"Consulta"});
+    // Trocar a situação ou apagar o dia também remove a justificativa: o engenheiro não pode.
+    expect(applyAttendanceCommand(justificada.data,engineer,upsert({operationId:operationId(2),record:{...registro(justificada),status:"P"}}),NOW)).toMatchObject(negado);
+    expect(applyAttendanceCommand(justificada.data,engineer,upsert({operationId:operationId(2),record:{status:""}}),NOW)).toMatchObject(negado);
+    expect(applyAttendanceCommand(justificada.data,rh,upsert({operationId:operationId(2),record:{...registro(justificada),status:"P"}}),NOW).ok).toBe(true);
+    // Reenviar a falta como estava (observação, tela antiga) não é justificar.
+    const observacao=applyAttendanceCommand(justificada.data,engineer,falta({...registro(justificada),note:"Avisou"},2),NOW);
+    expect(observacao.ok).toBe(true);
+    expect(registro(observacao)).toMatchObject({note:"Avisou",faltaJustificada:true,faltaMotivo:"Consulta"});
+    // Falta ainda sem justificativa: o engenheiro continua trocando a situação.
+    const simples=applyAttendanceCommand(base(),engineer,falta({}),NOW);
+    expect(applyAttendanceCommand(simples.data,engineer,upsert({operationId:operationId(3),record:{status:"P"}}),NOW).ok).toBe(true);
+  });
+
+  it("perfil sem permissão de ponto não justifica falta",()=>{
+    expect(applyAttendanceCommand(base(),{id:"fin",role:"financeiro"},falta({faltaJustificada:true,faltaMotivo:"Consulta"}),NOW))
+      .toMatchObject({ok:false,status:403});
+  });
+});
