@@ -5,7 +5,10 @@
 // depois, o recibo mais recente é dela e a recusa por versão continua.
 export const isOwnRetry=(data,command,entityId)=>{
   const keys=command?.payload?.retryOf;
-  if(!Array.isArray(keys)||!keys.length)return false;
+  // Só vale para a criação (versão 0) e para uma lista curta de chaves em texto: edição comum
+  // nunca pula a conferência de versão, mesmo com o campo forjado.
+  if(Number(command?.expectedVersion)!==0||!Array.isArray(keys)||!keys.length||keys.length>20
+    ||keys.some(key=>typeof key!=="string"))return false;
   const last=(Array.isArray(data?.operationalCommandReceipts)?data.operationalCommandReceipts:[])
     .filter(receipt=>String(receipt.entityId)===String(entityId)).at(-1);
   return !!last&&last.type===command.type&&keys.includes(last.idempotencyKey)

@@ -46,4 +46,14 @@ describe.each([
     expect(recusa.reason).toMatch(/alterado por outra pessoa/);
     expect(enviar(base,"tentativa-0002",{[nome]:"Areial Sul"},{retryOf:["tentativa-0001"]},"u-9").ok).toBe(false);
   });
+  it("o atalho vale só para a criação e para uma lista curta de chaves em texto",()=>{
+    const base=criado();
+    // Edição comum com versão antiga não pula a conferência, mesmo citando a própria chave.
+    const editado=applyOperationalCommand(base,{type,idempotencyKey:"edicao-0001",expectedVersion:1,actorId:"u-1",actorName:"Compras",payload:{[campo]:{id:"novo-1",[nome]:"Areial Leste"}}});
+    expect(editado.ok).toBe(true);
+    const forjado=applyOperationalCommand(editado.data,{type,idempotencyKey:"edicao-0002",expectedVersion:1,actorId:"u-1",actorName:"Compras",payload:{[campo]:{id:"novo-1",[nome]:"Areial Oeste"},retryOf:["edicao-0001"]}});
+    expect(forjado.reason).toMatch(/alterado por outra pessoa/);
+    expect(enviar(base,"tentativa-0002",{[nome]:"Areial Sul"},{retryOf:Array.from({length:21},()=>"tentativa-0001")}).ok).toBe(false);
+    expect(enviar(base,"tentativa-0002",{[nome]:"Areial Sul"},{retryOf:[{toString:()=>"tentativa-0001"}]}).ok).toBe(false);
+  });
 });
