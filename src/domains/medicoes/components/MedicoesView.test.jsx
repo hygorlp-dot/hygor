@@ -278,7 +278,7 @@ const comFluxo=(navigate,role,obra=semContrato)=>{
 const botaoTexto=texto=>[...container.querySelectorAll('button')].find(b=>b.textContent.trim()===texto);
 it('Escopo diz a obra e que o seletor local troca a Obra em foco; o quadro não repete o nome',()=>{
   mount(semContrato);
-  expect(container.querySelector('#medicoes-escopo')?.textContent).toBe('Escopo: Obra A · segue a Obra em foco. Trocar aqui também troca a Obra em foco');
+  expect(container.querySelector('#medicoes-escopo')?.textContent).toBe('Escopo: Obra A · segue a Obra em foco');
   expect(container.querySelector('.mrc-kpi-strip').getAttribute('aria-describedby')).toBe('medicoes-escopo');
   expect(container.querySelector('.mrc-box').textContent).not.toContain('Obra A');
   expect(kpi('Recebido').querySelector('.mrc-kpi__detail').textContent).toBe('Recebimentos confirmados');

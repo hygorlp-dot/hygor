@@ -568,7 +568,7 @@ function MedicoesView({ data, showToast, currentUser=null, dispatchCommand=null 
       {medicoes.length>1 && <Sel label="Situação da cobrança" value={situacao} onChange={setSituacao} options={[{v:"",l:"Todas"},{v:"vencida",l:"Vencidas"},{v:"aberta",l:"A vencer ou sem vencimento"},{v:"recebida",l:"Recebidas"}]}/>}
       </WorkspaceCommandBar>
       {/* O seletor acima e o topo são o mesmo controle: trocar um troca o outro. */}
-      <WorkScopeNote id="medicoes-escopo" kind="obra" name={obra?.name} source="foco" extra="Trocar aqui também troca a Obra em foco"/>
+      <WorkScopeNote id="medicoes-escopo" kind="obra" name={obra?.name} source="foco"/>
       {aFaturar.length > 0 && <TaskDisclosure summary={contar(aFaturar.length,"boletim aprovado sem faturamento","boletins aprovados sem faturamento")}>
         <ul>{aFaturar.map(item=><li key={item.id}>{item.numero || item.id} · {financialDateLabel(item.data)}</li>)}</ul>
         {navigate && podeAcessarAba(currentUser,"med") && <Button variant="secondary" onClick={()=>navigate("med",{obraId:selObra})}>Abrir medições da obra</Button>}
