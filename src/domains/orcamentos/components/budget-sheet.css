@@ -340,7 +340,7 @@ textarea.budget-cell { display: block; resize: none; overflow: hidden; white-spa
   .budget-line-row .budget-c-code::before { content: "Código"; }
   .budget-line-row .budget-c-unit::before { content: "Un."; }
   .budget-line-row .budget-c-qtd::before { content: "Qtd."; }
-  .budget-line-row .budget-c-price::before { content: "Unit. sem BDI"; }
+  .budget-line-row .budget-c-price::before { content: "Unit. sem BDI (R$)"; }
   .budget-line-row .budget-c-bdi::before { content: "BDI %"; }
   .budget-line-row .budget-c-unitbdi::before { content: "Unit. com BDI"; }
   .budget-line-row .budget-c-total::before { content: "Total com BDI"; text-align: right; font-weight: var(--arcd-font-weight-regular); }

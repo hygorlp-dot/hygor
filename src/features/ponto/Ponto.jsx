@@ -778,7 +778,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
   const [attendanceSearch,setAttendanceSearch]=useWorkspaceState('ponto','search','',obraIdFixo);
 
   const activeEmployees = data.employees.filter(e =>
-    e.active !== false && isEmployeeEmployedOnDate(e, today())
+    e.active !== false && isEmployeeEmployedOnDate(e, today(), data)
   );
   const conferenciaRef = useRef(null);
   const dailyCheckPending = selDate === today() && activeEmployees.length > 0 && data.dailyCheckDate !== today();

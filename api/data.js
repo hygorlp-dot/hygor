@@ -193,7 +193,9 @@ const linhaEfetivaParaEscrita = (domain, rowVersions) =>
 // v31 = receita de locação pelo recebido também no consolidado (decisão de
 // 24/12/2026): DRE por obra consolidado, Dashboard e DRE da empresa na mesma base;
 // inclui caixaObraCost e manutenção de equipamento só referenciado por locação.
-const DRE_PROJECTION_VERSION = "2026-12-feriado-regra-semanal-travada-v33";
+// v34 = cadastro inativo sem admissão nem desligamento (copiado de outra empresa)
+// deixa de contar como empregado: sai o feriado e o salário que entravam sem obra.
+const DRE_PROJECTION_VERSION = "2026-12-cadastro-sem-vinculo-fora-do-custo-v34";
 const OPERATIONAL_RESPONSE_EXCLUDED_SECTIONS = [
   "operationalCommandReceipts",
   "changeLog",

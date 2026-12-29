@@ -127,7 +127,7 @@ export const valorEsperadoPonto = (data, emp, days) => {
   // Como o motor de custo: feriados de todos os anos que o período toca.
   const holidays = [...new Set(days.map(d => d.slice(0, 4)))].flatMap(year => getPayrollHolidays(data, Number(year)));
   days.forEach(d => {
-    if (!isEmployeeEmployedOnDate(emp, d)) return;
+    if (!isEmployeeEmployedOnDate(emp, d, data)) return;
     if (holidays.includes(d) && prIsWeekdayIso(d)) {
       bruto += Number(getHolidayPayRule(data, emp, d, holidays).amount || 0);
       return;

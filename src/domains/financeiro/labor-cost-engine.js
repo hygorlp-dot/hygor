@@ -145,7 +145,7 @@ export const createLaborCostEngine = ({
       days.forEach(date => {
         const salario = salarioMensal(employee, date);
         if (salario > 0) {
-          if (!weekday(date) || !employedOnDate(employee, date)) return;
+          if (!weekday(date) || !employedOnDate(employee, date, data)) return;
           const feriado = holidaySet.has(date);
           const archived=archivedCltAllocation(data,employee.id,date);
           const obraId = feriado
@@ -160,7 +160,7 @@ export const createLaborCostEngine = ({
           return;
         }
         if (holidaySet.has(date)) return;
-        if (!employedOnDate(employee, date)) return;
+        if (!employedOnDate(employee, date, data)) return;
         const record = attendanceForDate(data, employee.id, date);
         const cost = calculateAttendanceDayCost({
           employee,
@@ -176,7 +176,7 @@ export const createLaborCostEngine = ({
 
       // Feriado: paga a obra do último dia trabalhado antes dele.
       holidaysInPeriod.forEach(date => {
-        if (!employedOnDate(employee, date)) return;
+        if (!employedOnDate(employee, date, data)) return;
         if (salarioMensal(employee, date) > 0) return; // já coberto pelo salário
         const amount = Number(holidayPayRule(data, employee, date, holidays).amount || 0);
         if (!amount) return;

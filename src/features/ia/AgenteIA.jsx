@@ -49,7 +49,7 @@ const getAgentMonthCostByObra = (data, year = new Date().getFullYear(), month = 
 
     (data.employees || []).forEach(emp => {
       days.forEach(day => {
-        if (!isEmployeeEmployedOnDate(emp, day)) return;
+        if (!isEmployeeEmployedOnDate(emp, day, data)) return;
         if (holidaysInMonth.includes(day)) return;
         const record = getAtt(data, emp.id, day);
         const obraDoDia = resolveEmployeeAttendanceObraId({

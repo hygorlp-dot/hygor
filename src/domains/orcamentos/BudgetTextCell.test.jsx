@@ -119,4 +119,41 @@ describe("célula multilinha (descrição que quebra)", () => {
     expect(onCommit).not.toHaveBeenCalled();
     expect(area.value).toBe("Descrição original");
   });
+
+  // Crítica Impeccable 4 e revisão B-1/R-2 (29/12/2026): número formatado fora da edição, cru ao editar.
+  const duasCasas = n => Number(n || 0).toLocaleString("pt-BR", { minimumFractionDigits:2, maximumFractionDigits:2 });
+  it("com exibir, mostra o valor formatado fora da edição e edita o número cru como antes", () => {
+    const onCommit = vi.fn();
+    const input = render({ value:"1234567.891", type:"number", exibir:duasCasas, onCommit });
+    expect(input.value).toBe("1.234.567,89");
+    expect(input.type).toBe("text");
+    act(() => input.focus());
+    expect(input.type).toBe("number");
+    expect(input.value).toBe("1234567.891");
+    act(() => { typeText(input,"512.5"); });
+    act(() => input.blur());
+    expect(onCommit).toHaveBeenCalledWith("512.5");
+    expect(input.type).toBe("text");
+  });
+
+  it("com exibir, Esc descarta a edição e volta ao valor formatado", () => {
+    const onCommit = vi.fn();
+    const input = render({ value:"9999.99", type:"number", exibir:duasCasas, onCommit });
+    act(() => { input.focus(); typeText(input,"1"); });
+    act(() => { input.dispatchEvent(new KeyboardEvent("keydown",{ key:"Escape", bubbles:true })); });
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(document.activeElement).not.toBe(input);
+    expect(input.type).toBe("text");
+    expect(input.value).toBe("9.999,99");
+  });
+
+  it("com exibir, Enter confirma o número cru e volta ao valor formatado", () => {
+    const onCommit = vi.fn();
+    const input = render({ value:"10", type:"number", exibir:duasCasas, onCommit });
+    act(() => { input.focus(); typeText(input,"1000"); });
+    act(() => { input.dispatchEvent(new KeyboardEvent("keydown",{ key:"Enter", bubbles:true })); });
+    expect(onCommit).toHaveBeenCalledWith("1000");
+    expect(document.activeElement).not.toBe(input);
+    expect(input.type).toBe("text");
+  });
 });

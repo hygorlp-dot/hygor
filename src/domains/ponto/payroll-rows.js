@@ -62,7 +62,7 @@ export function payrollRowCalculator(data,{days,diasCiclo,holidaysInPeriod,payme
     };
 
     days.forEach(d => {
-      if (!isEmployeeEmployedOnDate(employee, d)) return;
+      if (!isEmployeeEmployedOnDate(employee, d, data)) return;
       if (remunerationModeOnDate(employee,d)!=="daily") return;
       if (holidaysInPeriod.includes(d)) return;
 
@@ -110,11 +110,11 @@ export function payrollRowCalculator(data,{days,diasCiclo,holidaysInPeriod,payme
     });
 
     // MEI: metade do valor mensal por quinzena, rateada pela lotação de cada dia.
-    const mei=meiFortnightAllocation({employee,cycleDays:diasCiclo,isEmployed:isEmployeeEmployedOnDate,obraOf:getEmpObraIdOnDate});
+    const mei=meiFortnightAllocation({employee,cycleDays:diasCiclo,isEmployed:(person,date)=>isEmployeeEmployedOnDate(person,date,data),obraOf:getEmpObraIdOnDate});
     mei.byObra.forEach(item=>addToObra(item.obraId,"MEI",{valorDias:item.amount,diasMei:item.days}));
     gross += mei.total;
 
-    const employeeHolidays = holidaysInPeriod.filter(h => isEmployeeEmployedOnDate(employee, h)&&remunerationModeOnDate(employee,h)==="daily");
+    const employeeHolidays = holidaysInPeriod.filter(h => isEmployeeEmployedOnDate(employee, h, data)&&remunerationModeOnDate(employee,h)==="daily");
     const holidayRules = employeeHolidays.map(h => getHolidayPayRule(data, employee, h, paymentHolidays));
     const feriadosPagos = holidayRules.filter(h => !h.losesHoliday).length;
     const feriadosPerdidos = holidayRules.filter(h => h.losesHoliday).length;

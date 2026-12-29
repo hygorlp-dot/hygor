@@ -15,7 +15,7 @@ export function employeeCostReport(data,competence){
     let point=0,benefits=0;
     const pointDetails=[];
     for(const date of days){
-      if(!isEmployeeEmployedOnDate(employee,date))continue;
+      if(!isEmployeeEmployedOnDate(employee,date,data))continue;
       const holiday=holidays.includes(date)&&prIsWeekdayIso(date);
       const cost=holiday?{laborCost:getHolidayPayRule(data,employee,date,holidays).amount,benefitCost:0}:calculateAttendanceDayCost({employee,record:getAtt(data,employee.id,date),config:data.config});
       point+=cost.laborCost;benefits+=cost.benefitCost;
