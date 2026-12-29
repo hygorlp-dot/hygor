@@ -12,6 +12,12 @@ import { checkPayrollCertificates } from '../../../api.js';
 import { cltPayrollExpected,cltPayrollTitleScenario } from '../../../fixtures/clt-payroll-title.js';
 import { applyOperationalCommand,OPERATIONAL_COMMAND } from '../../sync/operational-commands.js';
 import { yearTurnFortnightExpected,yearTurnFortnightScenario } from '../../../fixtures/year-turn-fortnight.js';
+import { previousRuleHolidayCases,weeklyHolidayCases } from '../../../fixtures/holiday-weekly-rule.js';
+import { HOLIDAY_WEEKLY_RULE } from '../holiday-rule-config.js';
+
+// A regra semanal fica travada em produção (holiday-rule-config.js). Aqui ela é
+// ligada com a mesma data de corte para provar a regra já codificada.
+vi.mock('../holiday-rule-config.js',()=>({HOLIDAY_WEEKLY_RULE:{lastHolidayOnPreviousRule:'2027-01-01',active:true}}));
 
 vi.mock('../../../api.js',async importOriginal=>({
   ...await importOriginal(),
@@ -395,6 +401,41 @@ it('na linha da pessoa, o feriado pago mostra o valor e, sem valor, diz que falt
   act(()=>root.render(<Folha data={cenario(0)} showToast={()=>{}}/>));
   expect(linha()).toContain('1 feriado pago sem valor: diária não informada');
   expect(total()).toMatch(/R\$\s*0,00/);
+});
+
+// Regra semanal do feriado (27/12/2026): mesmos cenários e valores do motor e do DRE do servidor.
+const montarFolhaDoFeriado=(data,[year,month,day])=>{
+  vi.useFakeTimers();vi.setSystemTime(new Date(year,month,day,12));
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<Folha data={data} showToast={()=>{}} currentUser={{id:'u',role:'admin'}}/>));
+  return Number(container.querySelector('.payroll-summary-strip__net strong').textContent.replace(/[^0-9,]/g,'').replace(',','.'));
+};
+it.each(weeklyHolidayCases)('folha, item $item: $name (R$ $total)',({data,total,reason,lostHolidays})=>{
+  expect(montarFolhaDoFeriado(data(),[2027,9,20])).toBe(total);
+  act(()=>container.querySelector('.payroll-person__trigger').click());
+  const regras=[...container.querySelectorAll('.payroll-holiday-rule')];
+  const perdidos=regras.filter(item=>item.dataset.tone==='danger');
+  expect(perdidos).toHaveLength(reason?(lostHolidays||1):0);
+  if(reason==='absence')expect(perdidos[0].textContent).toContain('Perdido por falta sem justificativa em');
+  if(reason==='no-worked-day')expect(perdidos[0].textContent).toContain('Perdido: sem dia trabalhado nem ausência justificada na semana de 11/10 a 16/10.');
+  if(!reason)expect(regras.at(-1).textContent).toContain('Feriado pago');
+});
+it.each(previousRuleHolidayCases)('folha: $name dá o mesmo valor de antes, com a regra semanal ligada ou travada',({data,folha})=>{
+  try{
+    for(const active of [true,false]){
+      HOLIDAY_WEEKLY_RULE.active=active;
+      expect(montarFolhaDoFeriado(data(),folha.now)).toBe(folha.total);
+      act(()=>root.unmount());container.remove();root=null;
+    }
+  }finally{HOLIDAY_WEEKLY_RULE.active=true;}
+});
+it('folha: com a trava desligada, o feriado posterior à data de corte continua pago e explica a regra anterior',()=>{
+  try{
+    HOLIDAY_WEEKLY_RULE.active=false;
+    expect(montarFolhaDoFeriado(weeklyHolidayCases[0].data(),[2027,9,20])).toBe(400);
+    act(()=>container.querySelector('.payroll-person__trigger').click());
+    expect(container.querySelector('.payroll-holiday-rule').textContent).toContain('Sem falta no dia útil anterior (11/10) nem no posterior (13/10).');
+  }finally{HOLIDAY_WEEKLY_RULE.active=true;}
 });
 
 // Mesmo cenário e valores do motor, do DRE do servidor e da Conciliação.

@@ -15,9 +15,9 @@ import { Dialog as DesignSystemDialog } from "../../design-system/primitives/Dia
 import { RecordMore } from "../../design-system/primitives/RecordMore.jsx";
 import { RecordAction } from "../../design-system/primitives/RecordAction.jsx";
 import { Select as DesignSystemSelect, SelectControl } from "../../design-system/primitives/Select.jsx";
-import { attStatus, buildPermissionEmail, canEditAttendance, employeeRelevantInPeriod, employeeRelevantOnDate, getAtt, getAttendanceCompletionMessage, getObraAttendanceSummary, getPayrollHolidays, getPlanningHolidays, getQ, isAttendanceLocked, isEmployeeEmployedOnDate, prIsWeekdayIso, prParseIso, prUniqueDates } from "../../domains/ponto/attendance-engine";
+import { attStatus, buildPermissionEmail, canEditAttendance, employeeRelevantInPeriod, employeeRelevantOnDate, getAtt, getAttendanceCompletionMessage, getObraAttendanceSummary, getPayrollHolidays, holidayPayRuleSummary, getPlanningHolidays, getQ, isAttendanceLocked, isEmployeeEmployedOnDate, prIsWeekdayIso, prParseIso, prUniqueDates } from "../../domains/ponto/attendance-engine";
 import { applyAttendanceStatus, applyAttendanceStatusBatch } from "../../domains/ponto/attendance-mutations";
-import { ATTENDANCE_STATUSES, ATTENDANCE_STATUS_LABEL, isLeaveStatus, isValidAttendanceStatus } from "../../domains/ponto/attendance-status";
+import { ATTENDANCE_STATUSES, ATTENDANCE_STATUS_LABEL, isJustifiedAbsence, isLeaveStatus, isValidAttendanceStatus } from "../../domains/ponto/attendance-status";
 import { AttendanceCertificateDialog } from "../../domains/ponto/components/AttendanceCertificateDialog.jsx";
 import { DayStep } from "../../domains/ponto/components/DayStep.jsx";
 import { calculateAttendanceDayCost } from "../../domains/ponto/payroll";
@@ -45,8 +45,41 @@ import { lazyWithCssRetry as lazy } from "../../lib/lazy-with-css-retry.js";
 const retratoDoDia=registro=>{
   if(!registro?.status)return "";
   const horas=["P","M"].includes(registro.status)?["entrada","intervaloSaida","intervaloRetorno","saida"].map(campo=>registro[campo]||"").concat(["ot","workedMinutes","atrasoMin"].map(campo=>Number(registro[campo]||0))):[];
-  return JSON.stringify([registro.status,registro.obraId||"",String(registro.note||"").trim(),String(registro.role||"").trim(),...horas]);
+  return JSON.stringify([registro.status,registro.obraId||"",String(registro.note||"").trim(),String(registro.role||"").trim(),...horas,...(isJustifiedAbsence(registro)?[registro.faltaMotivo]:[])]);
 };
+
+// Falta justificada: marcação do próprio registro de falta, com motivo. `onSave`
+// recebe só os campos alterados e devolve se o servidor confirmou.
+function FaltaJustificadaDialog({employee,date,record,onSave,onClose}){
+  const [motivo,setMotivo]=useState(record?.faltaMotivo||"");
+  const [erro,setErro]=useState("");
+  const [salvando,setSalvando]=useState(false);
+  const gravar=async patch=>{
+    setSalvando(true);
+    const ok=await onSave(patch);
+    setSalvando(false);
+    if(ok)onClose();
+  };
+  // O título repete o nome do item de menu que abriu o diálogo.
+  const jaJustificada=isJustifiedAbsence(record);
+  return <DesignSystemDialog open title={jaJustificada?"Rever justificativa":"Justificar falta"} onOpenChange={()=>{if(!salvando)onClose();}}>
+    <form className="flex flex-col gap-[var(--arcd-space-3)]" onSubmit={event=>{
+      event.preventDefault();
+      if(!motivo.trim()){setErro("Informe o motivo da justificativa.");focarErro();return;}
+      void gravar({faltaJustificada:true,faltaMotivo:motivo.trim()});
+    }}>
+      <p><strong>{employee.name}</strong> · {fmtDateFull(date)}</p>
+      <Inp label="Motivo da justificativa" multiline value={motivo} error={erro} disabled={salvando} onChange={valor=>{setMotivo(valor);setErro("");}}
+        description="A falta continua como falta no ponto. A marcação fica registrada com o motivo."/>
+      {/* Desfazer a marcação fica em linha própria: com três botões na mesma faixa, os rótulos quebravam no meio da palavra em 320 px. */}
+      {jaJustificada&&<div className="flex"><StandardButton variant="secondary" type="button" disabled={salvando} onClick={()=>void gravar({faltaJustificada:false,faltaMotivo:""})}>Remover justificativa</StandardButton></div>}
+      <div className="arcd-page-header__actions">
+        <StandardButton variant="secondary" type="button" disabled={salvando} onClick={onClose}>Cancelar</StandardButton>
+        <StandardButton type="submit" disabled={salvando}>{salvando?"Salvando…":"Salvar justificativa"}</StandardButton>
+      </div>
+    </form>
+  </DesignSystemDialog>;
+}
 
 const SincronizarBatidas = lazy(() => import("../../domains/ponto-eletronico/components/SyncBiometricAttendance.jsx").then(module => ({ default: module.SyncBiometricAttendance })));
 export const pointOperationId=()=>crypto.randomUUID();
@@ -263,6 +296,7 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
   const celulaRef=useRef(null);
   const [certificate,setCertificate]=useState(null);
   const [correcaoAtestado,setCorrecaoAtestado]=useState(null);
+  const [justificativa,setJustificativa]=useState(null); // {employee,date} da falta em justificativa
   const pendingCellsRef=useRef(new Map());
   const [,setPendingCellsRevision]=useState(0);
   const [ultima,setUltima]=useState(null);        // última troca gravada, dita acima da grade
@@ -555,9 +589,9 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
     </div>
 
     {!arqMeta&&<div className="flex min-h-(--arcd-control-height) flex-wrap items-center gap-2 text-sm">
-      <span role="status">{pendingCellsRef.current.size?"Salvando…":ultima?`Salvo: ${ultima.emp.name}, ${diaLabel(ultima.date)}, ${ultima.registro.status===(ultima.anterior?.status||null)?"obra do dia trocada"
+      <span role="status">{pendingCellsRef.current.size?"Salvando…":ultima?`Salvo: ${ultima.emp.name}, ${diaLabel(ultima.date)}, ${ultima.registro.status===(ultima.anterior?.status||null)?(isJustifiedAbsence(ultima.registro)!==isJustifiedAbsence(ultima.anterior)?(isJustifiedAbsence(ultima.registro)?"falta justificada":"justificativa removida"):"obra do dia trocada")
         :`de ${rotuloSituacao(ultima.anterior?.status)} para ${rotuloSituacao(ultima.registro.status)}`}.`:"Cada marcação é salva na hora."}</span>
-      {podeDesfazer&&<Btn v="secondary" size="sm" ariaLabel={`Desfazer a marcação de ${ultima.emp.name} em ${diaLabel(ultima.date)}`} onClick={()=>void salvarCelula(ultima.emp,ultima.date,ultima.anterior||{status:null})}>Desfazer</Btn>}
+      {podeDesfazer&&<Btn v="secondary" size="sm" ariaLabel={`Desfazer a marcação de ${ultima.emp.name} em ${diaLabel(ultima.date)}`} onClick={()=>void salvarCelula(ultima.emp,ultima.date,{faltaJustificada:false,faltaMotivo:"",...(ultima.anterior||{status:null})})}>Desfazer</Btn>}
     </div>}
 
     <div className="ponto-geral-table-wrap" role="region" aria-label="Registros de ponto da quinzena" tabIndex={0} style={{overflow:"auto",border:"var(--arcd-border-width) solid var(--arcd-border-default)",borderRadius:"var(--arcd-box-radius)",background:"var(--arcd-surface-card)",maxHeight:"70vh"}}>
@@ -588,9 +622,11 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
                   data-record-status-tone={tomStatus(st)}
                   aria-haspopup="dialog"
                   aria-expanded={menu?.employee.id===emp.id&&menu.date===date}
-                  title={pending?"Salvando...":ATTENDANCE_STATUS_LABEL[st]||"Sem registro"}>
+                  title={pending?"Salvando...":isJustifiedAbsence(att)?`Falta justificada: ${att.faltaMotivo}`:ATTENDANCE_STATUS_LABEL[st]||"Sem registro"}>
                   {st?rotuloCurto(st):feriado?"Feriado":rotuloCurto(st)}
                 </RecordAction>
+                {/* Hífen opcional (U+00AD): na coluna de 64 px do celular a palavra quebra em "Justifi-cada" em vez de invadir o dia vizinho. */}
+                {isJustifiedAbsence(att)&&<span className="block text-center text-xs text-muted-foreground">{"Justifi\u00ADcada"}</span>}
                 {st==="AT"&&<RecordAction title="Anexar atestado" onClick={()=>openCertificate(emp,date,true)}>Anexar atestado</RecordAction>}
                 {/* Obra: a troca fica no menu da célula. Mostra um chip discreto só
                     quando a obra do dia difere da lotação; toque abre a troca. */}
@@ -626,6 +662,7 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
           aria-pressed={situacaoDoMenu===status} onClick={()=>escolherSituacao(status)}>
           <span>{ATTENDANCE_STATUS_LABEL[status]||"Sem marcação"}{situacaoDoMenu===status&&<> <Ic n="check" s={14}/></>}</span>
         </RecordAction>)}
+        {situacaoDoMenu==="F"&&gestor&&<RecordAction layout="row" onClick={()=>usarMenu(setJustificativa)}>{isJustifiedAbsence(attendanceFor(menu.employee.id,menu.date))?"Rever justificativa":"Justificar falta"}</RecordAction>}
         {situacaoDoMenu&&<RecordAction layout="row" onClick={()=>usarMenu(({employee,date})=>setObraCell(cellKeyFor(employee.id,date)))}>Trocar obra</RecordAction>}
       </PopoverContent>
     </Popover>}
@@ -648,6 +685,8 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
         </div>
       </form>
     </DesignSystemDialog>}
+    {justificativa&&<FaltaJustificadaDialog {...justificativa} record={attendanceFor(justificativa.employee.id,justificativa.date)}
+      onClose={()=>setJustificativa(null)} onSave={patch=>salvarCelula(justificativa.employee,justificativa.date,patch)}/>}
     {certificate&&<AttendanceCertificateDialog {...certificate} onClose={()=>setCertificate(null)}
       onSkip={()=>{setCertificate(null);void salvarCelula(certificate.employee,certificate.date,{status:"FG"});}}
       onSave={()=>salvarCelula(certificate.employee,certificate.date,{status:"AT"})}/>}
@@ -709,6 +748,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
   const [noteModal, setNoteModal] = useState(null);
   const [certificate,setCertificate]=useState(null);
   const [noteText, setNoteText] = useState("");
+  const [justifyModal, setJustifyModal] = useState(null);
   const [roleModal, setRoleModal] = useState(null);
   const [roleText, setRoleText] = useState("");
   const [otModal, setOtModal] = useState(null);
@@ -1093,7 +1133,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
       {feriadoSelecionado && (
         <div className="obra-attendance__notice" data-tone="info" role="status">
           <Ic n="info" s={14}/>
-          <p>{fmtDateFull(selDate)} é feriado. O feriado é pago na folha pela obra em que cada funcionário trabalhou no último dia antes dele; lançar ponto hoje não muda esse pagamento.</p>
+          <p>{fmtDateFull(selDate)} é feriado. O feriado é pago na folha pela obra em que cada funcionário trabalhou no último dia antes dele; lançar ponto hoje não muda esse pagamento. {holidayPayRuleSummary(selDate)}</p>
         </div>
       )}
 
@@ -1230,6 +1270,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
               <div className="flex flex-wrap">
                 {cardLocked && <Badge color={C.red}><Ic n="lock" s={10} /> Bloqueado</Badge>}
                 {["FE","AT","FG"].includes(status)&&<Badge color={C.blue}>{ATTENDANCE_STATUS_LABEL[status]}</Badge>}
+                {isJustifiedAbsence(att)&&<Badge color={C.blue}>Falta justificada</Badge>}
               </div>
               </div>
               {/* Tudo o que é raro no dia a dia fica num menu só, na linha do nome, sem competir com a presença. */}
@@ -1241,6 +1282,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
                 </>}
                 {semPresenca&&!dailyCheckPending&&<p id={motivoId} className="max-w-64 px-2 text-xs text-muted-foreground">Marque Presente ou Meio dia para liberar jornada e hora extra.</p>}
                 {!tempoNoCartao && botoesTempo}
+                {status==="F"&&["admin","rh"].includes(currentUser?.role)&&<Btn {...extra} onClick={() => { if (requireUnlocked(e)) return; setJustifyModal(e); }}><Ic n="edit" /> {isJustifiedAbsence(att)?"Rever justificativa":"Justificar falta"}</Btn>}
                 <Btn {...extra} onClick={() => { if (requireUnlocked(e)) return; setNoteModal(e.id); setNoteText(note); }}><Ic n="edit" /> Observação</Btn>
                 <Btn {...extra} onClick={() => { if (requireUnlocked(e)) return; setRoleModal(e.id); setRoleText(roleDoDia || e.role || ""); }}><Ic n="edit" /> Função do dia</Btn>
                 {podeMovimentarEquipe && <>
@@ -1262,6 +1304,7 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
             </Alert>}
 
             {note && <p className="obra-attendance-card__note">“{note}”</p>}
+            {isJustifiedAbsence(att) && <p className="obra-attendance-card__note">Motivo da falta: {att.faltaMotivo}</p>}
 
             {cardLocked ? (
               <Btn v="secondary" size="sm" full onClick={() => setUnlockModal({ obraId: obraIdPonto, date: selDate, employee: e })}><Ic n="mail" /> Solicitar permissão</Btn>
@@ -1281,6 +1324,11 @@ export function Ponto({ data, update, showToast, obraIdFixo="", currentUser=null
 
       {certificate&&<AttendanceCertificateDialog {...certificate} onClose={()=>setCertificate(null)}
         onSave={()=>setAtt(certificate.employee.id,"AT",certificate.obraId)}/>}
+      {justifyModal && <FaltaJustificadaDialog employee={justifyModal} date={selDate} record={getAtt(data,justifyModal.id,selDate)}
+        onClose={()=>setJustifyModal(null)} onSave={patch=>requireDailyCheck()?false:persistAttendanceRecord({
+          employee:justifyModal,record:{...getAtt(data,justifyModal.id,selDate),...patch},selectedObraId:obraDoPonto(justifyModal),
+          confirmDailyCheck:selDate===today(),successMessage:patch.faltaJustificada?"Falta justificada.":"Justificativa removida.",
+        })}/>}
       {noteModal && (
         <Modal title="Observação" guardEdits={!enviando} onClose={fecharLivre(setNoteModal)}>
           <Inp label="Observação" value={noteText} onChange={setNoteText} multiline />

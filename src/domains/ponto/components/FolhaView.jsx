@@ -30,7 +30,7 @@ import { XLSX, carregarXLSX } from "../../../legacy/files.js";
 import { escapeHtml, fmt, fmtDate, fmtDateFull, fullMonth, today, uid } from "../../../legacy/format.js";
 import { OPERATIONAL_COMMAND } from "../../sync/operational-commands";
 import {
-  getAtt, getPayrollHolidays,
+  describeHolidayPayRule, getAtt, getPayrollHolidays,
   getPayrollPaymentCalendar, getQ, isEmployeeEmployedOnDate,
   prIsWeekdayIso, prUniqueDates,
 } from "../attendance-engine";
@@ -1094,7 +1094,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
                   {r.holidayRules.map(h => (
                     <div key={h.holidayIso} className="payroll-holiday-rule" data-tone={h.losesHoliday?"danger":"success"}>
                       <strong>{fmtDateFull(h.holidayIso)} · {h.losesHoliday ? "Feriado perdido" : "Feriado pago"}</strong>
-                      <span>Anterior: {fmtDateFull(h.before)} ({h.missedBefore ? "falta" : "presença"}) · Posterior: {fmtDateFull(h.after)} ({h.missedAfter ? "falta" : "presença"})</span>
+                      <span>{describeHolidayPayRule(h)}</span>
                     </div>
                   ))}
                 </section>

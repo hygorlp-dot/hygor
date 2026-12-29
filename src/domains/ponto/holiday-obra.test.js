@@ -1,10 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { resolveHolidayObraId } from "./permissions.js";
 import { createLaborCostEngine } from "../financeiro/labor-cost-engine.js";
 import { calculateContractProjection } from "../dre/calculations.js";
 import {
   getAtt, getHolidayPayRule, getPayrollHolidays, getQ, isEmployeeEmployedOnDate, prIsWeekdayIso,
 } from "./attendance-engine.js";
+import { weeklyHolidayCases, WEEKLY_HOLIDAY_PERIOD } from "../../fixtures/holiday-weekly-rule.js";
+
+// A regra semanal fica travada em produção (holiday-rule-config.js). Aqui ela é
+// ligada com a mesma data de corte para provar a regra já codificada.
+vi.mock("./holiday-rule-config.js",()=>({HOLIDAY_WEEKLY_RULE:{lastHolidayOnPreviousRule:"2027-01-01",active:true}}));
 
 // Feriado é pago pela obra do último dia trabalhado antes dele - não pela
 // lotação do cadastro. Caso real (outubro/2026): funcionário global lotado
@@ -84,5 +89,24 @@ describe("obra que paga o feriado", () => {
     const porObra = Object.fromEntries(["adm", "fixa", "outra"].map(o => [o, motor().calculateCurrentCost(data, o, quinzena).laborCost]));
     expect(porObra).toEqual({ adm:900, fixa:0, outra:200 });       // feriado (100) com a obra de sexta 09/10
     expect(porObra.adm + porObra.fixa + porObra.outra).toBe(1100);
+  });
+});
+
+// Regra semanal (27/12/2026): muda quem recebe o feriado, não a obra que paga.
+describe("obra que paga o feriado na regra semanal", () => {
+  const dias = getQ(WEEKLY_HOLIDAY_PERIOD.year, WEEKLY_HOLIDAY_PERIOD.month).q1;
+  const porObra = data => Object.fromEntries(["o1", "o2"].map(o => [o, motor().calculateCurrentCost(data, o, dias).laborCost]));
+
+  it.each(weeklyHolidayCases)("item $item: $name", ({ data, holiday, reason, total, byWork }) => {
+    const cenario = data();
+    const custo = porObra(cenario);
+    expect(custo.o1 + custo.o2).toBe(total);
+    if (byWork) expect(custo).toEqual(byWork);
+    // Pago ou perdido, a obra do feriado é a do último dia trabalhado antes dele.
+    const ultimo = Object.keys(cenario.attendance.e1).sort().filter(d => d < holiday && d >= (cenario.employees[0].startDate || "")
+      && ["P", "M"].includes(getAtt(cenario, "e1", d)?.status)).pop();
+    const esperada = ultimo ? (getAtt(cenario, "e1", ultimo).obraId || "o1") : "o1";
+    expect(resolveHolidayObraId({ data:cenario, employee:cenario.employees[0], holidayIso:holiday })).toBe(esperada);
+    expect(Boolean(reason)).toBe(getHolidayPayRule(cenario, cenario.employees[0], holiday, getPayrollHolidays(cenario, 2027)).losesHoliday);
   });
 });

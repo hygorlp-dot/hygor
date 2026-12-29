@@ -22,6 +22,9 @@ export const ATTENDANCE_COMMAND = Object.freeze({
 });
 
 const WRITE_ROLES=new Set(["admin","rh","engenheiro"]);
+// Justificar falta decide se a pessoa recebe o feriado: só RH e administrador
+// (decisão do responsável, 27/12/2026). O engenheiro lança a falta, sem justificar.
+const JUSTIFY_ROLES=new Set(["admin","rh"]);
 const UNLOCK_REQUEST_ROLES=new Set(["admin","rh","engenheiro"]);
 const OPERATION_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ISO_DATE=/^\d{4}-\d{2}-\d{2}$/;
@@ -96,7 +99,7 @@ const finiteBetween=(value,min,max)=>{
   const number=Number(value||0);
   return Number.isFinite(number)&&number>=min&&number<=max?number:null;
 };
-const normalizeSubmittedRecord=({input,current,obraId})=>{
+const normalizeSubmittedRecord=({input,current,obraId,user})=>{
   if(!input||typeof input!=="object")return fail("Registro de ponto inválido.");
   const status=input.status==null||input.status===""?null:String(input.status);
   if(status!==null&&!ATTENDANCE_STATUSES.includes(status))return fail("Status de ponto inválido.");
@@ -107,10 +110,35 @@ const normalizeSubmittedRecord=({input,current,obraId})=>{
   for(const field of ["entrada","intervaloSaida","intervaloRetorno","saida"]){
     if(input[field]&&!CLOCK.test(String(input[field])))return fail("Horário do ponto inválido.");
   }
-  const previous=normalizeAttendanceRecord(current)||{};
+  const {faltaJustificada:previousJustified,faltaMotivo:previousReason,...previous}=normalizeAttendanceRecord(current)||{};
   const keepsWorkedTime=["P","M"].includes(status);
+  // Falta justificada: marcação do próprio registro "F", com motivo. Quem não
+  // envia o campo (app, lote, telas antigas) mantém a marcação já gravada,
+  // desde que o dia já fosse falta; qualquer outra situação apaga a marcação.
+  const justification={};
+  if(status==="F"){
+    const submitted=input.faltaJustificada;
+    if(submitted!==undefined&&typeof submitted!=="boolean")return fail("Marcação de falta justificada inválida.");
+    const justified=submitted===undefined?previous.status==="F"&&previousJustified===true:submitted;
+    if(justified){
+      const reason=String((submitted===undefined?previousReason:input.faltaMotivo)??"").trim().slice(0,500);
+      if(!reason)return fail("Informe o motivo para justificar a falta.");
+      justification.faltaJustificada=true;
+      justification.faltaMotivo=reason;
+    }
+  }
+  // Reenviar a falta como já estava não é justificar; criar, trocar o motivo ou
+  // remover a justificativa é. Trocar a situação ou apagar o dia de uma falta
+  // justificada também a remove: sem esta conferência fora do "F", bastavam
+  // dois passos (F → P → F) para apagar a justificativa do RH.
+  const before=previous.status==="F"&&previousJustified===true?String(previousReason||""):null;
+  const after=justification.faltaJustificada?justification.faltaMotivo:null;
+  if(before!==after&&!JUSTIFY_ROLES.has(String(user?.role||""))){
+    return fail("Somente RH e administrador podem justificar falta ou alterar a justificativa.",403);
+  }
   const record={
     ...previous,
+    ...justification,
     status,
     ot:keepsWorkedTime?ot:0,
     note:String(input.note??previous.note??"").trim().slice(0,2000),
@@ -124,6 +152,14 @@ const normalizeSubmittedRecord=({input,current,obraId})=>{
     obraId:String(obraId||""),
   };
   return {ok:true,record:status?record:null};
+};
+
+// Conferência e sincronização de batidas remontam o registro a partir do
+// anterior: a justificativa só pode sobrar em registro de falta.
+const withoutStaleJustification=record=>{
+  if(!record||record.status==="F")return record;
+  const {faltaJustificada,faltaMotivo,...rest}=record;
+  return rest;
 };
 
 const validatePatch=({data,user,patch,now})=>{
@@ -144,7 +180,7 @@ const validatePatch=({data,user,patch,now})=>{
   if(!scope.ok)return scope;
   const unlocked=ensureUnlocked({data,user,obraId,date,employeeId,now});
   if(!unlocked.ok)return unlocked;
-  const normalized=normalizeSubmittedRecord({input:patch.record,current:currentRecord,obraId});
+  const normalized=normalizeSubmittedRecord({input:patch.record,current:currentRecord,obraId,user});
   if(!normalized.ok)return normalized;
   return {ok:true,employeeId,date,employee,obraId,currentRecord,record:normalized.record};
 };
@@ -344,7 +380,7 @@ export const applyAttendanceCommand=(data={},user={},command={},now=new Date().t
         reviewedAt:now,reason:command.automatic?'Integração automática de jornada completa':'Prioridade biométrica confirmada pelo RH',adjusted:false,revision:Number(item.previous?.pontoReview?.revision||0)+1}};
       const validated=validatePatch({data:next,user,now,patch:{employeeId:item.employeeId,date:item.date,selectedObraId:item.obraId,record,reviewedByServer:true}});
       if(!validated.ok)return validated;
-      validated.record={...validated.record,...record};next=applyValidatedPatch(next,validated);changed.push(validated);
+      validated.record=withoutStaleJustification({...validated.record,...record});next=applyValidatedPatch(next,validated);changed.push(validated);
     }
     const result={attendance:changed.map(attendanceResult)};
     return {ok:true,data:appendReceipt(next,{operationId:command.operationId,action:command.action,result,user,now}),result,
@@ -357,7 +393,7 @@ export const applyAttendanceCommand=(data={},user={},command={},now=new Date().t
     if(!validated.ok)return validated;
     // A conferência atribui a obra explicitamente, sem herdar a lotação atual.
     if(validated.obraId!==prepared.record.obraId)return fail("O lançamento existente pertence a outra obra. Resolva a lotação do ponto antes de integrar.",409);
-    validated.record={...validated.record,...prepared.record};
+    validated.record=withoutStaleJustification({...validated.record,...prepared.record});
     const next=applyValidatedPatch(data,validated);
     const result={attendance:[attendanceResult(validated)]};
     return {ok:true,data:appendReceipt(next,{operationId:command.operationId,action:command.action,result,user,now}),result,

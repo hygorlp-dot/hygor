@@ -93,4 +93,14 @@ describe("mutações de ponto",()=>{
     expect(next.dailyCheckDate).toBe("2026-07-28");
     expect(next.attendanceLocks["2026-07-28__o1"].locked).toBe(true);
   });
+
+  it("a justificativa acompanha a falta e é apagada quando o dia deixa de ser falta",()=>{
+    const data={attendance:{"func-1":{"2026-07-28":{status:"F",obraId:"obra",faltaJustificada:true,faltaMotivo:"Consulta"}}}};
+    const trocar=status=>applyAttendanceStatus({data,employeeId:"func-1",date:"2026-07-28",status,obraId:"obra",toggle:false})
+      .attendance["func-1"]["2026-07-28"];
+    expect(trocar("F")).toMatchObject({status:"F",faltaJustificada:true,faltaMotivo:"Consulta"});
+    expect(trocar("P")).not.toHaveProperty("faltaJustificada");
+    expect(trocar("P")).not.toHaveProperty("faltaMotivo");
+  });
 });
+
