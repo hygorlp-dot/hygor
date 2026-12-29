@@ -70,7 +70,7 @@ for(const [width,theme] of [[390,"marcell"],[390,"noite"],[1440,"marcell"],[1440
     await expect(dialog).toBeHidden();
     await expect(page.getByText(/NFS-e QA 06/)).toBeVisible();
     await page.getByRole("button",{name:"Registrar recebimento",exact:true}).filter({visible:true}).click();
-    await dialog.getByLabel("Valor recebido (R$)",{exact:false}).fill("900");
+    await dialog.getByLabel("Valor recebido",{exact:false}).fill("900");
     await expect(dialog.getByText(/Saldo após a baixa/)).toContainText("100,00");
     await page.screenshot({path:info.outputPath("recebimento.png"),animations:"disabled"});
     await dialog.getByRole("button",{name:"Confirmar recebimento"}).click();

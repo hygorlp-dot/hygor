@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 27/12/2026.
+Revisão do conteúdo: 29/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -75,7 +75,7 @@ Conteúdo gerado de `src/features/help/help-content.js`, a mesma fonte da ajuda 
 - [DRE empresa](#guia-dre_emp)
 - [DRE obras](#guia-dre)
 - [Gestão financeira](#guia-fin)
-- [Financeiro · Hoje](#guia-fin_hoje)
+- [Financeiro · A pagar e receber](#guia-fin_hoje)
 - [Financeiro · Documentos](#guia-fin_documentos)
 - [Financeiro · Conferência fiscal](#guia-fin_fiscal)
 - [Financeiro · Pagamentos](#guia-fin_pagamentos)
@@ -768,7 +768,7 @@ Confirme a obra e o orçamento usado no planejamento.
 ### Como fazer
 
 1. Confira a obra e a versão em Orçamento em uso no cronograma. Na planilha de Orçamento, Controle ativo indica a versão de referência. Compare revisões antes de trocar essa base.
-2. Com o cronograma vazio ou etapas pendentes, use Atualizar cronograma pelo orçamento; se o plano já está alinhado ao orçamento, use Adicionar etapa do orçamento. Depois ajuste as datas; Desfazer, acima do cronograma, volta às anteriores. Orçamento em uso, linha de base e DRE ficam em Mais detalhes.
+2. Com o cronograma vazio ou etapas pendentes, use Atualizar cronograma pelo orçamento; se o plano já está alinhado ao orçamento, use Adicionar etapa do orçamento. Depois ajuste as datas; Desfazer, acima do cronograma, volta às anteriores. Na janela da tarefa ou do marco, Salvar só fecha depois de gravar; se aparecer erro, o que você digitou continua e basta usar Salvar de novo. Orçamento em uso, linha de base e DRE ficam em Mais detalhes.
 3. Defina datas e duração. Em Calendário de trabalho, os botões marcados mostram a semana de trabalho. Confira o ano dos feriados e use Salvar calendario para aplicar. Dia, Semana, Mês e Colunas, acima do cronograma, ajustam a visualização. Em Áreas do planejamento, escolha Cronograma, Compromissos e restrições ou Desempenho.
 4. Se aparecer Vínculos do cronograma exigem conferência, confira com o administrador os planos, as tarefas e as versões. Não apague uma tarefa nem escolha um orçamento só pela semelhança do nome. Enquanto houver ambiguidade, o cronograma não pode ser editado.
 5. Se aparecer Resolver salvamento, confira a edição protegida antes de continuar. Após falha de armazenamento, use Verificar armazenamento; após conflito, consulte a versão atual e faça a escolha indicada.
@@ -1459,8 +1459,9 @@ Confira a empresa e a obra em foco. Para remuneração, pagamentos e gestão de 
 3. Confira função, regime e unidade da remuneração, lotação, admissão, pendências e situação. Não informada indica ausência de valor válido; não significa remuneração zero. CLT mensal e Contrato MEI mostram o valor mensal cadastrado.
 4. O nome abre a ficha para RH e administradores; para outros perfis, abre a consulta, onde fica Ficha em PDF. Selecione Funcionário, Lotação ou Admissão no cabeçalho para ordenar. Consultar abre um painel lateral no computador e uma ficha de tela inteira no celular. Voltar à equipe conserva busca, filtros, página e posição.
 5. Desligar fica no menu ⋯ da linha, sem abrir a consulta. Informe Último dia trabalhado e Tipo de desligamento e use Confirmar desligamento. Cancelar não grava. Rever saída altera agendamentos; Ver saída consulta uma saída registrada.
-6. Se o ERP já protegeu uma alteração pendente que afeta somente Equipamentos, confirme o desligamento na mesma sessão. A pendência pode ser consultada em Resolver salvamento. Se a pendência também afetar o cadastro ou o ponto, resolva-a antes de confirmar.
-7. Na lista, Anterior e Próxima mostram até 12 registros por página. A busca, os totais e os relatórios consideram a lista completa.
+6. Para um cadastro copiado da ARCD sem vínculo na MRC, escolha a empresa MRC e inclua Desligados no filtro Situação da equipe. Na linha do funcionário, selecione Registrar admissão. Informe a data real em Admissão, confira a lotação e a remuneração e use Confirmar admissão. O mesmo cadastro passa a Ativo. Se a confirmação ficar pendente, use Tentar novamente para repetir o mesmo envio.
+7. Se o ERP já protegeu uma alteração pendente que afeta somente Equipamentos, confirme o desligamento na mesma sessão. A pendência pode ser consultada em Resolver salvamento. Se a pendência também afetar o cadastro ou o ponto, resolva-a antes de confirmar.
+8. Na lista, Anterior e Próxima mostram até 12 registros por página. A busca, os totais e os relatórios consideram a lista completa.
 
 ### Como conferir se deu certo
 
@@ -1488,7 +1489,8 @@ Abra Consultar na linha correta. Valores e ações de gestão exigem acesso de R
 4. Pagamentos com devolução vinculada ficam fora do total até conferência na Conciliação, mesmo quando a devolução for parcial. Confira avisos de registros fora do total com o Financeiro. Ausência de pagamento conciliado identificado não confirma que o funcionário não recebeu.
 5. Confira Documentação e cadastro e as validades registradas. Adiantamentos cadastrados mostram valores originais dos registros; descontos e quitações são conferidos na folha.
 6. Editar cadastro abre a edição extensa; Ficha em PDF abre o documento. Rever saída e Reativar ficam à vista; Reativar pede confirmação, porque apaga os dados do desligamento. Outras ações do cadastro (⋯) contém Desligar, Arquivar cadastro e, quando disponível, Desvincular da obra.
-7. Na Conciliação, use Voltar a Equipes para retornar à consulta do funcionário, sem perder os filtros. Use Voltar à equipe ou Escape para fechar a consulta e continuar na lista.
+7. Quando o cadastro foi copiado da ARCD sem vínculo na MRC, Registrar admissão abre o formulário para completar a admissão no mesmo cadastro.
+8. Na Conciliação, use Voltar a Equipes para retornar à consulta do funcionário, sem perder os filtros. Use Voltar à equipe ou Escape para fechar a consulta e continuar na lista.
 
 ### Como conferir se deu certo
 
@@ -1768,7 +1770,7 @@ Escolha a obra no topo e confira Escopo e o período.
 
 ### Como fazer
 
-1. Use Hoje, Caixa por conta, Documentos ou Pagamentos para a rotina. Abra Mais áreas (Mais, no celular) para análises, notas fiscais e fechamento.
+1. Use A pagar e receber, Caixa por conta, Documentos ou Pagamentos para a rotina. Abra Mais áreas (Mais, no celular) para análises, notas fiscais e fechamento.
 2. Abra uma pendência e confira o documento ou lançamento de origem.
 3. Realize a ação autorizada e confira a confirmação e a situação atual.
 
@@ -1782,7 +1784,7 @@ Nota, obrigação, pagamento e conciliação são etapas distintas. Consulte a o
 
 <a id="guia-fin_hoje"></a>
 
-## Financeiro · Hoje
+## Financeiro · A pagar e receber
 
 Conferir os compromissos e seus saldos por vencimento.
 
@@ -2743,7 +2745,7 @@ Confira se a obra ou a pessoa deve mesmo voltar à operação.
 
 1. Em Itens do arquivo, escolha Obras ou Pessoas. O número ao lado mostra quantos itens há.
 2. Em uma obra, use Ver dados para abrir a obra ou Reativar para devolvê-la à lista de obras ativas.
-3. Em uma pessoa, use Ver dados para abrir o cadastro em Equipes ou Readmitir para reativá-la. Reativar e Readmitir pedem confirmação.
+3. Em uma pessoa, use Ver dados para abrir o cadastro em Equipes ou Readmitir para reativá-la após um desligamento. Para cadastro copiado da ARCD sem vínculo na MRC, use Ver dados e preencha o formulário Registrar admissão.
 
 ### Como conferir se deu certo
 
@@ -3524,7 +3526,7 @@ O documento aparece na pasta correta, com revisões e histórico; pessoas sem ac
 
 ### O que merece atenção
 
-Subpastas acumulam as restrições das pastas superiores; administradores mantêm acesso. As permissões da central não alteram o compartilhamento de links externos. Pastas arrastadas não são aceitas. Não feche nem recarregue durante o envio de um lote. Se um envio falhar, tente novamente: o que já foi enviado não se repete. Nomes iguais criam documentos separados. Documentos de outros módulos ou de contratos comerciais não podem ser excluídos por aqui. Com Exclusão pendente, use Concluir exclusão. Recuperar um arquivo na lixeira não restaura seu cadastro na central. Se a conexão com o OneDrive falhar, peça ao administrador para renová-la.
+Subpastas acumulam as restrições das pastas superiores; administradores mantêm acesso. As permissões da central não alteram o compartilhamento de links externos. Pastas arrastadas não são aceitas. Não feche nem recarregue durante o envio de um lote. Se um envio falhar, tente novamente: o que já foi enviado não se repete. Se um arquivo for recusado, use Retirar na linha dele e envie os demais. Nomes iguais criam documentos separados. Documentos de outros módulos ou de contratos comerciais não podem ser excluídos por aqui. Com Exclusão pendente, use Concluir exclusão. Recuperar um arquivo na lixeira não restaura seu cadastro na central. Se a conexão com o OneDrive falhar, peça ao administrador para renová-la.
 
 ### Exemplo ilustrativo
 
@@ -3698,7 +3700,7 @@ Conferir o compromisso e a ação permitida.
 
 ### Antes de começar
 
-Confira obra, movimentação e prazo em Hoje.
+Confira obra, movimentação e prazo na fila.
 
 ### Como fazer
 
@@ -4129,7 +4131,7 @@ Confira o usuário, a empresa e a lista. As escolhas são guardadas somente nest
 
 ### Como fazer
 
-1. Nas tabelas de Hoje, use Colunas. No Kanban, os cartões permanecem completos.
+1. Nas filas, use Colunas. No Kanban, os cartões permanecem completos.
 2. Em Custos por etapa, use Colunas dos custos por etapa. As consultas de contratos de terceiros, materiais e garantias têm seu próprio botão Colunas.
 3. Marque os campos que quer mostrar e desmarque os opcionais. Campos obrigatórios permanecem marcados. A escolha vale para a mesma lista nas obras disponíveis.
 4. Use Concluir para voltar. Busca, filtros, página e seleção permanecem. Para voltar à apresentação inicial, use Restaurar colunas padrão.
@@ -5088,7 +5090,7 @@ Use Selecionar arquivo, Selecionar imagens e documentos ou Selecionar comprovant
 
 ### Usar a barra de comandos
 
-A barra reúne Escopo (obra do topo), busca, Visualização, Filtros e as ações da tela, como Exportar para Excel, que acompanha o recorte da consulta. Em Compras, Visualização fica dentro de Filtros e Exportar fica junto da contagem de registros; os indicadores abaixo dela filtram prioridades; Vence em até 3 dias inclui hoje. Em Financeiro, a barra muda conforme a área: Hoje, Pagamentos, Caixa por conta ou Documentos. Clique no nome de um registro para abrir a ficha; use a próxima ação para operar.
+A barra reúne Escopo (obra do topo), busca, Visualização, Filtros e as ações da tela, como Exportar para Excel, que acompanha o recorte da consulta. Em Compras, Visualização fica dentro de Filtros e Exportar fica junto da contagem de registros; os indicadores abaixo dela filtram prioridades; Vence em até 3 dias inclui hoje. Em Financeiro, a barra muda conforme a área: A pagar e receber, Pagamentos, Caixa por conta ou Documentos. Clique no nome de um registro para abrir a ficha; use a próxima ação para operar.
 
 ### Reconhecer o padrão das telas
 

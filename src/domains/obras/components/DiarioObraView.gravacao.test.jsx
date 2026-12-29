@@ -97,3 +97,16 @@ it('sem falta nem meio período, Marcar todos presentes grava direto; clima já 
   await naJanela('Trocar clima');
   expect(relatorio(1).report.clima).toEqual({manha:outro,tarde:outro,noite:outro});
 });
+
+// L20 (27/12/2026): Duplicar que perdeu a resposta reenvia a mesma cópia; não ficam dois rascunhos.
+it('Duplicar que perdeu a resposta reenvia o mesmo rascunho, com o mesmo id e a mesma chave',async()=>{
+  dispatchCommand.mockResolvedValueOnce({ok:false,reason:'Sem conexão'});
+  await clicar('Duplicar');
+  await clicar('Duplicar');
+  const [primeiro,segundo]=dispatchCommand.mock.calls.map(([comando])=>comando);
+  expect(dispatchCommand).toHaveBeenCalledTimes(2);
+  expect(segundo.idempotencyKey).toBe(primeiro.idempotencyKey);
+  expect(segundo.payload.report.id).toBe(primeiro.payload.report.id);
+  expect(primeiro.payload.report).toMatchObject({codigo:8,status:'preparacao'});
+  expect(primeiro.payload.report.id).toMatch(/^[a-z0-9]+$/);
+});

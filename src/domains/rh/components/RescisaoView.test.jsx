@@ -330,3 +330,35 @@ it('motivo justa causa herdado do cadastro já vem com 13º e férias desmarcado
   expect(campo('13º salário proporcional').checked).toBe(false);
   expect(campo('Férias proporcionais + 1/3').checked).toBe(false);
 });
+
+// L25 (27/12/2026): a avulsa não tem trava por pessoa no servidor; o id do envio sem resposta fica até aparecer no Histórico.
+it('rescisão avulsa: limpar depois de um envio sem resposta e digitar de novo reenvia o mesmo registro; no Histórico, a próxima é outra',async()=>{
+  vi.spyOn(window,'confirm').mockReturnValue(true);
+  const envios=[],dispatchCommand=vi.fn(async criar=>{const c=criar();envios.push([c.idempotencyKey,c.payload.rescission.id]);return {ok:false,reason:'Sem resposta'};});
+  const preencher=async()=>{await escrever(campo('Nome completo'),'Caio Lima');await escrever(campo('Data de admissão'),'2026-01-05');await escrever(campo('Data de rescisão'),'2026-12-20');
+    await escrever(campo('Valor mensal'),'3000');await escrever(campo('Motivo da rescisão'),'pedido_demissao');await escrever(campo('Dias trabalhados no mês'),'10');};
+  const salvar=()=>act(async()=>botao('Salvar no histórico').click());
+  await montar({dispatchCommand});await preencher();await salvar();
+  await act(async()=>botao('Limpar cálculo').click());
+  await preencher();await salvar();
+  expect(envios).toHaveLength(2);
+  expect(envios[1]).toEqual(envios[0]);
+  // O servidor tinha gravado: quando o registro aparece no Histórico, o próximo cálculo é outra rescisão.
+  const base=data();base.rescisoes=[{id:envios[0][1],empName:'Caio Lima',status:'ativa'}];
+  await montar({data:base,dispatchCommand});await salvar();
+  expect(envios[2][1]).not.toBe(envios[0][1]);
+});
+
+it('campos em reais mostram R$ dentro do campo, sem "(R$)" no rótulo, e o valor digitado segue igual',async()=>{
+  await montar();
+  for(const nome of ['Valor mensal','Adiantamentos','Outros descontos']){
+    const el=campo(nome);
+    expect(el.labels[0].textContent).not.toContain('R$');
+    expect(el.closest('.arcd-affix').querySelector('[aria-hidden="true"]').textContent).toBe('R$');
+  }
+  await escrever(campo('Valor mensal'),'3200');
+  expect(campo('Valor mensal').value).toBe('3200');
+  await escrever(campo('Motivo da rescisão'),'acordo_interno');
+  expect(campo('Valor fixo mensal do acordo').labels[0].textContent).toBe('Valor fixo mensal do acordo *');
+  expect(campo('Valor fixo mensal do acordo').getAttribute('placeholder')).toBe('Sugerido: 3.200');
+});

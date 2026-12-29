@@ -5,6 +5,7 @@ import {Select} from '../../design-system/primitives/Select.jsx';
 import {Checkbox} from '../../design-system/primitives/Checkbox.jsx';
 import {FormSection} from '../../design-system/patterns/FormSection.jsx';
 import {Modal} from '../../legacy/ui.jsx';
+import {fmt as money} from '../../legacy/format.js';
 import {useUnsavedChanges} from '../workflow/useUnsavedChanges.js';
 import UnsavedChangesPrompt from '../workflow/UnsavedChangesPrompt.jsx';
 import {SERVICE_LINK_COMMAND,serviceLinkSources} from '../../domains/financeiro/service-forecast.js';
@@ -14,7 +15,6 @@ import {contar} from '../../design-system/copy.js';
 import {useHelpTopic} from '../help/HelpContext.jsx';
 import {HelpButton} from '../help/HelpButton.jsx';
 
-const money=value=>Number(value||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 export default function ServiceLinkEditor({data,ledger,work,budget,contract,user,dispatchCommand,onClose}){
  useHelpTopic('fin','fin_vinculos');
  const [initial]=useState(()=>({data,positions:selectCommitments(ledger,{obraId:work.id}).items,version:Number(work.costPlanning?.version||0),link:work.costPlanning?.serviceLinks?.[contract.id]}));

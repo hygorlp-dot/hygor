@@ -87,7 +87,7 @@ try {
   await page.getByRole("navigation", { name:"Áreas do financeiro", exact:true }).getByRole("button", { name:"Visão financeira", exact:true }).click();
   await page.locator(".financial-summary").waitFor();
   await capture("financeiro-visao-desktop", page.locator(".financial-summary"));
-  await page.getByRole("navigation", { name:"Áreas do financeiro", exact:true }).getByRole("button", { name:"Hoje", exact:true }).click();
+  await page.getByRole("navigation", { name:"Áreas do financeiro", exact:true }).getByRole("button", { name:"A pagar e receber", exact:true }).click();
   assert.equal(await page.getByRole("combobox", { name:"Obra", exact:true }).inputValue(), "a");
   await page.setViewportSize({ width:390, height:844 });
   await capture("financeiro-mobile", page.locator(".finance-today__row").first());

@@ -48,6 +48,13 @@ export const employeeLifecycleStatus = (employee, referenceDate = toLocalISODate
   return "ativo";
 };
 
+// A importação da ARCD marcou os cadastros sem vínculo na MRC com este motivo.
+export const needsInitialEmployeeLink = employee => employee?.active === false
+  && employee.status === "desligado"
+  && !employee.startDate
+  && !employee.endDate
+  && employee.terminationReason === "Cadastro copiado da ARCD, sem vínculo na MRC";
+
 // A modalidade é aplicada por payload.employeeId; o cadastro, por payload.employee.
 // Escopo e gravação precisam ler o mesmo identificador.
 export const employeeCommandTarget = (data = {}, command = {}) => {
@@ -83,9 +90,13 @@ const employeeChangeLog = ({ data, before, employee, actorName, now }) => {
     });
     return events;
   }
+  const firstLink = needsInitialEmployeeLink(before) && employee.status === "ativo"
+    ? { date:employee.startDate, registeredAt:now }
+    : {};
   if (String(before.obra || "") !== String(employee.obra || "")) {
     appendChange(events, {
       ...common,
+      ...firstLink,
       type:"transfer",
       from:obraName(data, before.obra),
       to:obraName(data, employee.obra),
@@ -122,6 +133,7 @@ const employeeChangeLog = ({ data, before, employee, actorName, now }) => {
   if ((before.active === false || scheduledBefore) && employee.active !== false && !scheduledNow) {
     appendChange(events, {
       ...common,
+      ...firstLink,
       type:"reactivation",
       message:`${employee.name} reativado.`,
     });

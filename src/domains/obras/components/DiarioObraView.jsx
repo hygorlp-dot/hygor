@@ -25,6 +25,7 @@ import {Input as StandardInput} from '../../../components/ui/input.jsx';
 import {ChoiceControl} from '../../../design-system/primitives/ChoiceControl.jsx';
 import {useWorkspaceState} from "../../../navigation/workspace-session.jsx";
 import { sessionContext } from "../../../lib/session-context.js";
+import { chaveDaTentativa } from "../../../lib/tentativa.js";
 import { setWorkContextObra, useSyncedWorkObra, useWorkContextObra, workContextObraId } from "../../../features/workflow/work-context.js";
 import { useWorkflow } from "../../../features/workflow/WorkflowNavigation.jsx";
 // ===================================================================
@@ -261,12 +262,14 @@ export default function DiarioObra({ data, showToast, currentUser, obraIdFixo=""
     showToast?.("Diário cancelado e preservado no histórico."); return true;
   };
   const [duplicando,enviarCopia]=useEnvioUnico();
+  // Repetir a mesma cópia (mesmo diário, número e data) reenvia o mesmo id e a mesma chave: fica um rascunho só.
+  const copiaEnviada=useRef(null);
   const duplicarRdo = async item => {
     const codigo=Math.max(0,...(data.rdos||[]).map(x=>Number(x.codigo||0)))+1;
     let novaData=today(); while((data.rdos||[]).some(x=>x.obraId===item.obraId&&x.data===novaData)){const d=new Date(`${novaData}T12:00:00`);d.setDate(d.getDate()+1);novaData=d.toISOString().slice(0,10);}
     const {operationalHistory:ignoredHistory,motivoCancelamento:ignoredCancelReason,canceladoEm:ignoredCancelledAt,canceladoPor:ignoredCancelledBy,canceladoPorId:ignoredCancelledById,reabertoEm:ignoredReopenedAt,reabertoPor:ignoredReopenedBy,reabertoPorId:ignoredReopenedById,motivoReabertura:ignoredReopenReason,...conteudo}=item;
-    const copia={...conteudo,productionVersion:1,servicos:[],presencas:[],efetivo:[],terceirizados:[],equipamentos:carryOverEquipment(item),id:uid(),codigo,status:"preparacao",data:novaData,fotos:[],anexos:[],revisaoEngenheiro:{aprovado:false,engenheiroId:"",engenheiro:"",revisadoEm:"",observacao:""},responsavel:responsavelAutomatico?.nome||"",responsavelId:responsavelAutomatico?.id||"",registradoPor:currentUser?.nome||"",registradoPorId:currentUser?.id||"",criadoEm:new Date().toISOString(),atualizadoEm:new Date().toISOString(),concluidoEm:""};
-    const result=await dispatchCommand({type:OPERATIONAL_COMMAND.FIELD_REPORT_CHANGED,idempotencyKey:`rdo-duplicar-${copia.id}-${uid()}`,expectedVersion:0,actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{report:copia}});
+    const copia={...conteudo,productionVersion:1,servicos:[],presencas:[],efetivo:[],terceirizados:[],equipamentos:carryOverEquipment(item),id:chaveDaTentativa(copiaEnviada,"",[item.id,codigo,novaData]).slice(1),codigo,status:"preparacao",data:novaData,fotos:[],anexos:[],revisaoEngenheiro:{aprovado:false,engenheiroId:"",engenheiro:"",revisadoEm:"",observacao:""},responsavel:responsavelAutomatico?.nome||"",responsavelId:responsavelAutomatico?.id||"",registradoPor:currentUser?.nome||"",registradoPorId:currentUser?.id||"",criadoEm:new Date().toISOString(),atualizadoEm:new Date().toISOString(),concluidoEm:""};
+    const result=await dispatchCommand({type:OPERATIONAL_COMMAND.FIELD_REPORT_CHANGED,idempotencyKey:`rdo-duplicar-${copia.id}`,expectedVersion:0,actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{report:copia}});
     if(!result?.ok){showToast?.(result?.reason||"Não foi possível duplicar o diário.","error");return;}
     abrirRdo(copia);showToast?.("Novo rascunho criado com os equipamentos do diário copiado, sem horas. Lance serviços e presenças do dia.");
   };

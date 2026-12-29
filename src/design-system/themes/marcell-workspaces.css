@@ -2,7 +2,6 @@
 @media screen {
   [data-theme] .arcd-app-shell:not([data-tab="tv"]) {
     background: var(--arcd-surface-page) !important;
-    font-family: var(--arcd-font-sans);
   }
   [data-theme] .arcd-main[data-workspace] {
     padding: 1.25rem var(--arcd-page-padding) !important;
@@ -19,7 +18,6 @@
     overflow-wrap: anywhere;
   }
   [data-theme] .arcd-main[data-workspace] :is(h2,h3) { font-weight: 600 !important; }
-  [data-theme] .arcd-main[data-workspace] :is(button,summary) { font-weight: 500; }
   .arcd-main[data-workspace] { font-variant-numeric: tabular-nums; caret-color: var(--arcd-action-primary); }
   .arcd-main[data-workspace] ::selection { background: var(--arcd-action-primary-subtle); color: var(--arcd-text-primary); }
   .arcd-main[data-workspace] :is(input,select,textarea) { accent-color: var(--arcd-action-primary); }
@@ -32,7 +30,7 @@
   .arcd-main[data-workspace] .works-filter-bar { background: transparent !important; border: 0 !important; padding: 0 !important; }
   .arcd-main[data-workspace] .works-grid { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
   .arcd-main[data-workspace] .works-card { border-radius: var(--arcd-radius-lg); box-shadow: none; }
-  .arcd-main[data-workspace] .works-card-cover { height: 92px !important; flex-shrink: 0; background-color: var(--arcd-action-primary); }
+  .arcd-main[data-workspace] .works-card-cover { flex-shrink: 0; background-color: var(--arcd-action-primary); }
   .arcd-main[data-workspace] .works-card-cover[data-has-image="false"] { background: var(--arcd-action-primary); }
   .arcd-main[data-workspace] .works-card-cover > span[aria-hidden] { display: none; }
   .arcd-main[data-workspace] .works-card-body { padding: var(--arcd-space-3); gap: var(--arcd-space-2) !important; }
@@ -64,7 +62,6 @@
   .tab-row__mobile { display: flex; flex-direction: column; min-width: 0; }
   .works-category-select { flex: 1 1 180px; }
   .arcd-main[data-workspace] .works-grid { grid-template-columns: minmax(0,1fr) !important; }
-  .arcd-main[data-workspace] .works-card-cover { height: 84px !important; }
   .arcd-main[data-workspace] .tab-row { display: block; overflow: visible; }
   .arcd-main[data-workspace] .tab-row > .tab-row__tab { display: none; }
   .planning-toolbar { gap: var(--arcd-space-2); }

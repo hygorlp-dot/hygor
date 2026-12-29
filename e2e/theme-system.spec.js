@@ -63,7 +63,7 @@ test('financeiro prioriza rotina e conserva acesso às análises nos dois temas'
   for(const theme of ['noite','marcell']){
     await appearance(page,theme);
     if(page.viewportSize().width>=1100)await expect(page.getByRole('navigation',{name:'Áreas do financeiro',exact:true}).getByRole('button')).toHaveCount(4);
-    await selectFinanceArea(page,'Hoje');await expect(page.locator('.finance-today')).toBeVisible();await fits(page);
+    await selectFinanceArea(page,'A pagar e receber');await expect(page.locator('.finance-today')).toBeVisible();await fits(page);
     await page.screenshot({path:info.outputPath(`financeiro-${theme}.png`),fullPage:true});
     await selectFinanceArea(page,'Custos por etapa');await expect(page.locator('.financial-overview')).toBeVisible();await fits(page);
     await selectFinanceArea(page,'Documentos');await expect(page.locator('.document-center')).toBeVisible();await fits(page);

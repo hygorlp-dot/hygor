@@ -173,3 +173,39 @@ it('no menu, a pesquisa acha em qualquer lista, abre o registro e pode ser limpa
   await clicar('Limpar pesquisa');
   expect(container.textContent).toContain('Em outras telas');
 });
+
+// L21 (27/12/2026): a resposta se perde, a pessoa salva de novo e o segundo envio é o mesmo comando.
+it('insumo e fornecedor novos que perderam a resposta são reenviados com o mesmo id e a mesma chave',async()=>{
+  const dispatchCommand=vi.fn(async()=>({ok:true}));
+  const salvarDuasVezes=async(aba,novo,rotulo,valor,registro)=>{
+    dispatchCommand.mockClear();dispatchCommand.mockResolvedValueOnce({ok:false,reason:'Sem conexão.'});
+    await act(async()=>root.render(<Cadastros key={aba} data={data} update={vi.fn()} showToast={vi.fn()} onTab={()=>{}} currentUser={{id:'a',nome:'Admin',role:'admin'}} dispatchCommand={dispatchCommand}/>));
+    await act(async()=>botao(aba).click());
+    await act(async()=>botao(novo).click());
+    await digitar(campoPorRotulo(rotulo),valor);
+    await act(async()=>botao('Salvar').click());
+    expect(document.querySelector('[role="dialog"]')).toBeTruthy();
+    await act(async()=>botao('Salvar').click());
+    const [primeiro,segundo]=dispatchCommand.mock.calls.map(([comando])=>comando({materiais:[],fornecedores:[]}));
+    expect(dispatchCommand).toHaveBeenCalledTimes(2);
+    expect(segundo).toEqual(primeiro);
+    expect(registro(primeiro.payload).id).toBeTruthy();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  };
+  await salvarDuasVezes('Insumos','Novo insumo','Descrição','Brita 1',p=>p.material);
+  await salvarDuasVezes('Fornecedores','Novo fornecedor','Nome','Areia Boa',p=>p.supplier);
+});
+
+// Revisão da Etapa 2: sem comando do servidor, o insumo da primeira tentativa já está na lista; salvar de novo atualiza.
+it('sem dispatchCommand, insumo já aplicado na lista é atualizado na nova tentativa, sem entrar duas vezes',async()=>{
+  const update=vi.fn(async()=>({ok:false}));
+  const tela=dados=><Cadastros data={dados} update={update} showToast={vi.fn()} onTab={()=>{}} currentUser={{id:'a',nome:'Admin',role:'admin'}}/>;
+  await act(async()=>root.render(tela(data)));
+  await act(async()=>botao('Insumos').click());
+  await act(async()=>botao('Novo insumo').click());
+  await digitar(campoPorRotulo('Descrição'),'Brita 1');
+  await act(async()=>botao('Salvar').click());
+  await act(async()=>root.render(tela(update.mock.calls[0][0])));
+  await act(async()=>botao('Salvar').click());
+  expect(update.mock.calls[1][0].materiais.filter(m=>m.descricao==='Brita 1')).toHaveLength(1);
+});

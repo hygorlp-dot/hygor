@@ -424,23 +424,29 @@ export default function Conferencia({ data, showToast, currentUser, obraIdFixo="
     catch{showToast?.("Não foi possível preparar a foto.","error");}
     finally{setSubindoAjusteId("");}
   };
+  // As fotos já enviadas ao OneDrive ficam guardadas até a gravação confirmar: repetir a mesma foto
+  // não sobe os arquivos de novo e reenvia a mesma evidência, com a mesma chave.
+  const ajusteEnviado=useRef(null);
   const enviarFotoAjuste=async(p,{dataUrl,originalDataUrl,temAnotacoes,legenda})=>{
     if(!dataUrl||!ehResponsavelAjuste(p)||p.status==="resolvida")return;
     setSubindoAjusteId(p.id);
     try{
-      const agora=Date.now(),criadoEm=new Date().toISOString(),novas=[];
-      let originalId="";
-      if(temAnotacoes){const original=await enviarArquivoOneDrive({dataUrl:originalDataUrl||dataUrl,obraId:obraAtual?.id,obraName:obraAtual?.name||"Obra",driveId:obraAtual?.oneDriveDriveId,folderId:obraAtual?.oneDriveFolderId,folders:obraAtual?.oneDriveFolders,category:"conferencia",date:conferencia.data,fileName:`ajuste-original-${agora}.jpg`});if(!original.url)throw new Error(original.error||"Falha no envio da foto original.");originalId=original.item?.id||uid();novas.push({id:originalId,url:original.url,legenda:"Foto original da correção",path:original.path||"",tipo:"ajuste",enviadoPorId:currentUser.id,enviadoPor:currentUser.nome||"",criadoEm,anotada:false});}
+      const agora=Date.now(),criadoEm=new Date().toISOString(),de=p.id+legenda+dataUrl;
+      if(ajusteEnviado.current?.de!==de)ajusteEnviado.current={de,novas:[],chave:`evidencia-${p.id}-${uid()}`};
+      const {novas,chave}=ajusteEnviado.current;
+      if(temAnotacoes&&!novas.length){const original=await enviarArquivoOneDrive({dataUrl:originalDataUrl||dataUrl,obraId:obraAtual?.id,obraName:obraAtual?.name||"Obra",driveId:obraAtual?.oneDriveDriveId,folderId:obraAtual?.oneDriveFolderId,folders:obraAtual?.oneDriveFolders,category:"conferencia",date:conferencia.data,fileName:`ajuste-original-${agora}.jpg`});if(!original.url)throw new Error(original.error||"Falha no envio da foto original.");novas.push({id:original.item?.id||uid(),url:original.url,legenda:"Foto original da correção",path:original.path||"",tipo:"ajuste",enviadoPorId:currentUser.id,enviadoPor:currentUser.nome||"",criadoEm,anotada:false});}
+      if(novas.length<(temAnotacoes?2:1)){
       const resp=await enviarArquivoOneDrive({dataUrl,obraId:obraAtual?.id,obraName:obraAtual?.name||"Obra",driveId:obraAtual?.oneDriveDriveId,folderId:obraAtual?.oneDriveFolderId,folders:obraAtual?.oneDriveFolders,category:"conferencia",date:conferencia.data,fileName:`ajuste-${temAnotacoes?"anotado-":""}${agora}.jpg`});
       if(!resp.url)throw new Error(resp.error||"Falha no envio.");
-      novas.push({id:resp.item?.id||uid(),url:resp.url,legenda:legenda||"Foto da correção executada",path:resp.path||"",tipo:"ajuste",enviadoPorId:currentUser.id,enviadoPor:currentUser.nome||"",criadoEm,anotada:!!temAnotacoes,originalFotoId:originalId,anotadoPorId:temAnotacoes?currentUser.id:"",anotadoPor:temAnotacoes?(currentUser.nome||""):"",anotadoEm:temAnotacoes?criadoEm:""});
+      novas.push({id:resp.item?.id||uid(),url:resp.url,legenda:legenda||"Foto da correção executada",path:resp.path||"",tipo:"ajuste",enviadoPorId:currentUser.id,enviadoPor:currentUser.nome||"",criadoEm,anotada:!!temAnotacoes,originalFotoId:temAnotacoes?novas[0].id:"",anotadoPorId:temAnotacoes?currentUser.id:"",anotadoPor:temAnotacoes?(currentUser.nome||""):"",anotadoEm:temAnotacoes?criadoEm:""});
+      }
       const result=await dispatch(atual=>({
-        type:OPERATIONAL_COMMAND.CONFERENCE_FINDING_EVIDENCE_ADDED,idempotencyKey:`evidencia-${p.id}-${uid()}`,
+        type:OPERATIONAL_COMMAND.CONFERENCE_FINDING_EVIDENCE_ADDED,idempotencyKey:chave,
         expectedVersion:Number(vigenteConferencia(atual)?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",
         payload:{conferenceId:conferencia.id,findingId:p.id,resetValidation:true,fotos:novas},
       }),"Não foi possível registrar a evidência.");
       if(!result)return;
-      setFotoTecnica(null);
+      ajusteEnviado.current=null;setFotoTecnica(null);
       showToast?.("Foto enviada. A correção aguarda validação do responsável pela vistoria.");
     }catch(err){showToast?.(err.message||"Falha ao enviar a foto do ajuste.","error");}
     finally{setSubindoAjusteId("");}

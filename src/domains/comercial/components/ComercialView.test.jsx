@@ -175,3 +175,33 @@ it('painel: a fase abre o Pipeline só com ela, e Limpar filtros traz as demais'
  act(()=>botao(el,'Limpar filtros').click());
  expect(el.querySelectorAll('.pipeline-board__card')).toHaveLength(3);
 });
+
+// L22 (27/12/2026): salvar de novo depois de uma resposta perdida regrava o mesmo lead, com a mesma tarefa de primeiro contato.
+it('lead novo que perdeu a resposta é regravado com o mesmo id e nasce uma vez só',async()=>{
+ const update=vi.fn(async()=>({ok:false,reason:'Sem conexão.'}));
+ render(<Comercial data={data} update={update} dispatchCommand={vi.fn()} showToast={vi.fn()} currentUser={admin} view="com_relationships" onTab={vi.fn()}/>);
+ const botao=nome=>[...document.querySelectorAll('button')].filter(b=>b.textContent.trim()===nome).at(-1);
+ await act(async()=>botao('Novo lead').click());
+ const campo=rotulo=>document.getElementById([...document.querySelectorAll('[role="dialog"] label')].find(l=>l.textContent.trim().startsWith(rotulo)).htmlFor);
+ const digitar=(el,valor)=>act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,valor);el.dispatchEvent(new Event('input',{bubbles:true}));});
+ await digitar(campo('Nome'),'Carla');await digitar(campo('Data da próxima atividade'),'2027-01-05T09:00');
+ await act(async()=>botao('Salvar lead').click());
+ expect(document.querySelector('[role="dialog"]')).toBeTruthy();
+ update.mockResolvedValue({ok:true});
+ await act(async()=>botao('Salvar lead').click());
+ // A gravação mescla por id: com o mesmo id, o lead e a tarefa de primeiro contato existem uma vez só.
+ const gravado=update.mock.calls[0][0](data);
+ expect(update).toHaveBeenCalledTimes(2);
+ const novos=lista=>lista.filter(l=>l.nome==='Carla');
+ expect(novos(gravado.comercial.leads)).toHaveLength(1);
+ const id=novos(gravado.comercial.leads)[0].id;
+ expect(id).toBeTruthy();
+ expect(update.mock.calls[1][0](data).comercial.leads.find(l=>l.nome==='Carla').id).toBe(id);
+ expect(update.mock.calls[1][0](data).comercial.atividades.map(a=>a.id)).toEqual(gravado.comercial.atividades.map(a=>a.id));
+ expect(gravado.comercial.atividades).toHaveLength(1);
+ // A primeira tentativa já ficou no estado local: a segunda atualiza o lead e não anexa outro, nem outra tarefa.
+ const depois=update.mock.calls[1][0](gravado).comercial;
+ expect(novos(depois.leads)).toHaveLength(1);
+ expect(depois.atividades).toHaveLength(1);
+ expect(document.querySelector('[role="dialog"]')).toBeNull();
+});

@@ -6,6 +6,7 @@ import { payrollDelayWaiverScenario, waivedDelayPayrollTitle } from "../src/fixt
 import { unlinkedPayrollScenario } from "../src/fixtures/payroll-unlinked-work.js";
 import { cltPayrollExpected,cltPayrollTitleArgs,cltPayrollTitleScenario } from "../src/fixtures/clt-payroll-title.js";
 import { laborByEmployeeScenario } from "../src/fixtures/labor-by-employee.js";
+import { yearTurnFortnightExpected,yearTurnFortnightScenario } from "../src/fixtures/year-turn-fortnight.js";
 import { applyOperationalCommand,OPERATIONAL_COMMAND } from "../src/domains/sync/operational-commands.js";
 import { applyReconciliationCommand } from "./reconciliation-command.js";
 import { buildFinancialLedger,selectAccountsPayable,selectCashFlow } from "../src/domains/financeiro/ledger.js";
@@ -152,4 +153,20 @@ it("DRE do servidor reconhece os mesmos R$ 3.846,18 que a lista por profissional
   expect(rows[0].payload.moData.laborCost).toBe(240);
   expect(rows[1].payload.moData.laborCost).toBe(3606.18);
   expect(rows[2].payload.laborCost).toBe(3846.18);
+});
+
+// Mesmo cenário e valores da Folha, do motor e da Conciliação.
+describe("DRE do servidor — 2ª quinzena de dezembro com o feriado de 01/01",()=>{
+  const projetar=requests=>buildRequestedDreProjectionRows(yearTurnFortnightScenario(),requests);
+  it("a quinzena de 21/12/2026 a 05/01/2027 reconhece os R$ 500 que a Folha paga",()=>{
+    const [obra,empresa]=projetar(["o1","empresa"].map(scope=>({year:2026,month:11,period:"q2",scope})));
+    expect(obra.payload.moData.laborCost).toBe(yearTurnFortnightExpected.fortnight);
+    expect(empresa.payload.laborCost).toBe(yearTurnFortnightExpected.fortnight);
+  });
+  it("o DRE mensal não muda: dezembro R$ 300 e janeiro R$ 200",()=>{
+    const rows=projetar([[2026,11],[2027,0]].flatMap(([year,month])=>["o1","empresa","company_dre"].map(scope=>({year,month,period:"mes",scope}))));
+    const valores=rows.map(row=>row.payload.moData?.laborCost??row.payload.laborCost??row.payload.laborTotal);
+    const {december,january}=yearTurnFortnightExpected;
+    expect(valores).toEqual([december,december,december,january,january,january]);
+  });
 });

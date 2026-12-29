@@ -85,8 +85,6 @@
   [data-theme] .arcd-main .workspace-navigation__desktop { padding:var(--arcd-workspace-nav-padding); }
   [data-theme] .arcd-main thead th {
     font-weight:var(--arcd-table-header-weight) !important;
-    text-transform:none;
-    letter-spacing:normal;
   }
   [data-theme] .arcd-main :is(td,th,.purchase-money) { font-variant-numeric:tabular-nums; }
   [data-theme] .arcd-main .purchase-queue-table tbody tr:nth-child(even):not(.purchase-group-row)>td { background:var(--arcd-table-stripe-surface) !important; }

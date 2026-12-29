@@ -13,7 +13,7 @@ import { WorkspaceNavigation } from "../../../design-system/patterns/WorkspaceNa
 // docs/PLANO_REDUCAO_LEGACYAPP_SUPABASE.md, item #7.
 // ===================================================================
 
-import { createContext, lazy, Suspense, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useBreakpoint } from "../../../hooks/useBreakpoint";
 import { LoadingState, Btn, Ic, Inp, Modal, Sel, PageHero } from "../../../legacy/ui.jsx";
 import { CampoCEP } from "../../compras/LegacySupport.jsx";
@@ -217,13 +217,16 @@ export default function Comercial({data,update,dispatchCommand,showToast,current
     }finally{setSalvandoComercial("");}
   };
 
+  // O id do lead novo nasce ao abrir a ficha: salvar de novo depois de uma resposta perdida regrava o mesmo lead e a mesma tarefa.
+  const novoLeadId=useRef("");
   const executarSalvarLead=async(f,tag="lead")=>{
-    const antigo=leads.find(l=>l.id===f.id),id=f.id||uid(),now=new Date().toISOString();const hist=[...(f.historico||[])];if(!antigo)hist.push({id:uid(),data:now,tipo:"criacao",texto:`Lead criado por ${currentUser?.nome||"usuário"}`});if(tag==="perda")hist.push({id:uid(),data:now,tipo:"perda",texto:`Lead perdido: ${f.motivo}`});else if(antigo&&antigo.etapa!==f.etapa)hist.push({id:uid(),data:now,tipo:"etapa",texto:`Etapa alterada de ${comEtapaLabel(antigo.etapa)} para ${comEtapaLabel(f.etapa)}`});
+    const antigo=leads.find(l=>l.id===f.id),id=f.id||novoLeadId.current,now=new Date().toISOString();const hist=[...(f.historico||[])];if(!antigo)hist.push({id:uid(),data:now,tipo:"criacao",texto:`Lead criado por ${currentUser?.nome||"usuário"}`});if(tag==="perda")hist.push({id:uid(),data:now,tipo:"perda",texto:`Lead perdido: ${f.motivo}`});else if(antigo&&antigo.etapa!==f.etapa)hist.push({id:uid(),data:now,tipo:"etapa",texto:`Etapa alterada de ${comEtapaLabel(antigo.etapa)} para ${comEtapaLabel(f.etapa)}`});
     const novo={...f,id,orcamentoEstimado:Number(f.orcamentoEstimado||0),probabilidade:Number(f.probabilidade||0),orcamentoDisponivel:Number(f.orcamentoDisponivel||0),areaTerreno:Number(f.areaTerreno||0),areaConstrucao:Number(f.areaConstrucao||0),pavimentos:Number(f.pavimentos||0),etapaDesde:antigo?.etapa===f.etapa?antigo.etapaDesde:now,createdAt:antigo?.createdAt||now,updatedAt:now,historico:hist,status:["arquivado","perdido"].includes(f.etapa)?f.etapa:"ativo"};
-    const primeira={id:uid(),leadId:id,tipo:"primeiro_contato",titulo:f.proximaAtividade||"Primeiro contato",dataHora:f.proximaAtividadeEm,responsavelId:f.responsavelId,status:"pendente",observacoes:"Criada automaticamente",createdAt:now};
+    const primeira={id:`${id}-1`,leadId:id,tipo:"primeiro_contato",titulo:f.proximaAtividade||"Primeiro contato",dataHora:f.proximaAtividadeEm,responsavelId:f.responsavelId,status:"pendente",observacoes:"Criada automaticamente",createdAt:now};
     setSalvandoComercial(tag);
     try{
-      await persistirComercial(atual=>({leads:antigo?(atual.leads||[]).map(l=>l.id===id?novo:l):[...(atual.leads||[]),novo],...(antigo?{}:{atividades:[...(atual.atividades||[]),primeira]})}),{mensagem:tag==="perda"?"Perda registrada com histórico.":antigo?"Lead atualizado.":"Lead criado com tarefa de primeiro contato.",aoConfirmar:()=>{setLeadForm(null);setPerdaForm(null);}});
+      // Atualiza ou anexa pelo id na lista vigente: a tentativa anterior pode já ter deixado o lead e a tarefa no estado local.
+      await persistirComercial(atual=>({leads:(atual.leads||[]).some(l=>l.id===id)?atual.leads.map(l=>l.id===id?novo:l):[...(atual.leads||[]),novo],...(antigo||(atual.atividades||[]).some(a=>a.id===primeira.id)?{}:{atividades:[...(atual.atividades||[]),primeira]})}),{mensagem:tag==="perda"?"Perda registrada com histórico.":antigo?"Lead atualizado.":"Lead criado com tarefa de primeiro contato.",aoConfirmar:()=>{setLeadForm(null);setPerdaForm(null);}});
     }finally{setSalvandoComercial("");}
   };
   const salvarLead=async()=>{
@@ -298,7 +301,7 @@ export default function Comercial({data,update,dispatchCommand,showToast,current
   // Rodapé único dos diálogos: Cancelar e uma ação de gravar.
   const rodape=(fechar,tag,salvar,texto,v)=>({onClose:()=>fechar(null),footer:<><Btn v="secondary" onClick={()=>fechar(null)}>Cancelar</Btn><Btn v={v} disabled={!!salvandoComercial||subindoDocumentoComercial} loading={salvandoComercial===tag} onClick={salvar}>{texto}</Btn></>});
   const abrirLead=l=>{setLeadForm({...l});setLeadAba("geral");};
-  const novoLead=()=>abrirLead(leadVazio());
+  const novoLead=()=>{novoLeadId.current=uid();abrirLead(leadVazio());};
   const botaoNovoLead=<Btn onClick={novoLead}><Ic n="plus"/> Novo lead</Btn>;
   const novaAtividade=l=>setAtividadeForm({id:"",leadId:l.id,tipo:"followup",titulo:"",dataHora:"",responsavelId:l.responsavelId,status:"pendente",observacoes:""});
   const salvarReuniao=async f=>{

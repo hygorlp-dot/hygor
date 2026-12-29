@@ -5,7 +5,7 @@
 .purchase-dossier h4 { font-weight: var(--arcd-font-weight-semibold); }
 .purchase-dossier ul { padding-left: var(--arcd-space-4); }
 .purchase-document-key { overflow-wrap: anywhere; }
-.purchase-document-row { display: flex; flex-wrap: wrap; gap: var(--arcd-space-2); align-items: center; padding: var(--arcd-space-2) 0; }
+.purchase-document-row { display: flex; flex-wrap: wrap; gap: var(--arcd-space-2); align-items: center; }
 .purchase-document-row span { flex: 1 1 180px; overflow-wrap: anywhere; }
 .purchase-cost-scroll { max-width: 100%; overflow-x: auto; }
 .purchase-cost-scroll table { border-collapse: collapse; min-width: 780px; width: 100%; font-size: var(--arcd-type-label); }
