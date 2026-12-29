@@ -446,7 +446,7 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
     // Equipe pela mesma regra do Modo TV e do Placar (membroDaEquipe): lotação
     // histórica do cadastro na data, sem MEI e sem admissão futura.
     /** @param {any} employee @param {string} date */
-    const lotacao = (employee, date) => resolveHistoricalEmployeeObraId({ employee, date, transferEvents: data.changeLog || [], obras: data.obras || [] });
+    const lotacao = (employee, date) => resolveHistoricalEmployeeObraId(/** @type {any} */ ({ employee, date, transferEvents: data.changeLog || [], obras: data.obras || [] }));
     const hoje = today();
     const referencia = hoje < days[0] ? days[0] : hoje > days[days.length - 1] ? days[days.length - 1] : hoje;
     const activeEmps = data.employees.filter(e => membroDaEquipe(e, o.id, referencia, lotacao));
