@@ -1350,9 +1350,9 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                           </div>
                         </div>
                         {/* Mesmo valor principal do Quadro (o contrato); o devido fica na linha de baixo. */}
-                        <div className="terceiros-registry-contract__balance" data-negative={devido>0}>
+                        <div className="terceiros-registry-contract__balance">
                           <strong>{t.contractValue>0?fmt(t.contractValue):"Contrato sem valor"}</strong>
-                          <span>{fmt(devido)} devido por medições</span>
+                          <span data-warning={devido>0}>{fmt(devido)} devido por medições</span>
                         </div>
                         <span className="terceiros-registry-contract__chevron" data-expanded={exp}>
                           <Ic n="chevron" s={14}/>

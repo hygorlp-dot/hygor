@@ -315,10 +315,13 @@ it('Quadro e Cadastro destacam o mesmo valor do contrato, e o devido por mediç�
   dados.medicoesTerc=[{id:'m1',tercId:'t1',obraId:'o1',status:'aprovada',total:400,itens:[],data:'2026-11-10'}];
   await montar({data:dados});
   const destaqueQuadro=container.querySelector('.terceiros-kanban-card__header strong').textContent;
+  const tomQuadro=container.querySelector('.terceiros-kanban-card__alerts span').dataset.warning;
   await act(async()=>[...container.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith('Cadastro')).click());
   const saldo=container.querySelector('.terceiros-registry-contract__balance');
   expect(saldo.querySelector('strong').textContent).toBe(destaqueQuadro);
   expect(destaqueQuadro.replace(/\s/g,' ')).toBe('R$ 1.000,00');
   expect(saldo.querySelector('span').textContent.replace(/\s/g,' ')).toBe('R$ 400,00 devido por medições');
-  expect(saldo.dataset.negative).toBe('true');
+  // Mesmo tom de aviso do selo do Quadro (data-warning), não o de erro.
+  expect(tomQuadro).toBe('true');
+  expect(saldo.querySelector('span').dataset.warning).toBe(tomQuadro);
 });

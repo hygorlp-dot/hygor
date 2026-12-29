@@ -316,6 +316,8 @@ const SCROLL_MARGIN = 84;
 const LABEL_GRUPO = { fontSize:"var(--arcd-type-body)", fontWeight:600, color:C.subtle, marginBottom:6 };
 const fmtNum = (n,casas=2) => Number(n||0).toLocaleString("pt-BR",{maximumFractionDigits:casas});
 const semAcentoLista = v => String(v).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+// "Unit. sem BDI" fora da edição: número pt-BR com 2 casas, sem "R$", para caber na coluna (o cabeçalho diz R$).
+const semMoeda = n => fmt(n).replace(/R\$\s?/,"");
 const fmtPct = (n,casas=1) => `${Number(n||0).toLocaleString("pt-BR",{minimumFractionDigits:casas,maximumFractionDigits:casas})}%`;
 
 const FloorSection = ({ id, sectionRef, title, resumo, children }) => (
@@ -4083,7 +4085,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                     </div>
                     {colsOrc.custoUnit && (
                     <div className="budget-c-price" title={alterado?`Base: ${fmt(it.precoRef)} - editado`:"Custo unitário sem BDI"}>
-                        <CelulaTexto className={`budget-cell is-num ${alterado?"is-edited":""}`} aria-label={`Custo unitário do ${rotuloItem}${alterado?" (preço editado)":""}`} type="number" step="any" inputMode="decimal" value={String(it.precoUnit ?? "")} exibir={fmt}
+                        <CelulaTexto className={`budget-cell is-num ${alterado?"is-edited":""}`} aria-label={`Custo unitário do ${rotuloItem}${alterado?" (preço editado)":""}`} type="number" step="any" inputMode="decimal" value={String(it.precoUnit ?? "")} exibir={semMoeda}
                           onCommit={valor => updItemNumero(it.id, "precoUnit", valor)}
                           title={alterado?`Preço editado. Base da composição: ${fmt(it.precoRef)}. Duplo clique para restaurar.`:"Custo unitário sem BDI"}
                           onDoubleClick={()=>{ if(alterado) restaurarPrecoRef(it.id); }}/>
@@ -4205,7 +4207,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                   <span>Descrição</span>
                   {colsOrc.unidade && <span>Un.</span>}
                   <span className="is-num">Qtd.</span>
-                  {colsOrc.custoUnit && <span className="is-num" title="Custo unitário sem BDI (editável)">Unit. sem BDI</span>}
+                  {colsOrc.custoUnit && <span className="is-num" title="Custo unitário sem BDI (editável)">Unit. sem BDI (R$)</span>}
                   {colsOrc.bdi && <span className="is-num">BDI %</span>}
                   {verUnitBdi && <span className="is-num" title="Custo unitário com o BDI da linha aplicado">Unit. com BDI</span>}
                   {colsOrc.total && <span className="is-num" title="Quantidade × unitário com BDI">Total com BDI</span>}

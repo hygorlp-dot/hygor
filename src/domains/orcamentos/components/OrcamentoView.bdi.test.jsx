@@ -59,3 +59,16 @@ it('BDI digitado com mais de duas casas aparece inteiro na tela e no Excel compl
   expect(orcamento.some(linha=>linha[4]==='BDI (23,255%)')).toBe(true);
 });
 
+
+// Revisão B-1 (29/12/2026): "Unit. sem BDI" fora da edição mostra o número pt-BR com 2 casas, sem "R$",
+// para caber na coluna; ao focar, edita o número cru como antes.
+it('Unit. sem BDI aparece como 5.000,00 fora da edição e volta a 5000 ao editar',async()=>{
+  await montar(dados());
+  await clicar([...host.querySelectorAll('button')].find(b=>b.textContent.trim()==='Abrir'));
+  const campo=[...host.querySelectorAll('input')].find(i=>/^Custo unitário do item/.test(i.getAttribute('aria-label')||''));
+  expect(campo.value).toBe('5.000,00');
+  expect(campo.type).toBe('text');
+  act(()=>campo.focus());
+  expect(campo.value).toBe('5000');
+  expect(campo.type).toBe('number');
+});
