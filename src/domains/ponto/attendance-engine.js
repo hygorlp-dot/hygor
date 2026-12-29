@@ -47,14 +47,15 @@ export const getAtt=(data,employeeId,date)=>
 
 export const attStatus=(data,employeeId,date)=>getAtt(data,employeeId,date)?.status||null;
 
-// Cadastro inativo que nunca teve vínculo registrado: sem admissão e sem
-// desligamento. É como chegam os cadastros copiados de outra empresa (ARCD →
-// MRC, 17/12/2026) antes de "Registrar admissão". Quem está ativo ou tem
-// qualquer uma das datas não entra aqui e segue a regra das datas.
+// Cadastro inativo sem data de desligamento: não há saída registrada que diga
+// até quando a pessoa trabalhou. É como chegam os cadastros copiados de outra
+// empresa (ARCD → MRC, 17/12/2026) antes de "Registrar admissão". A data de
+// admissão não entra no critério (decisão do responsável, 29/12/2026). Quem
+// está ativo ou tem data de desligamento segue a regra das datas.
 export const hasNoRegisteredEmploymentLink=employee=>
-  employee?.active===false&&!employee.startDate&&!employee.endDate;
+  employee?.active===false&&!employee.endDate;
 
-// Sem datas no cadastro, a única evidência de trabalho é o ponto: o vínculo
+// Sem data de saída no cadastro, a única evidência de trabalho é o ponto: o vínculo
 // vale do primeiro ao último dia com marcação (status ou hora extra). Preserva
 // o custo e os feriados de quem foi inativado em versões antigas sem data de
 // saída; observação sozinha não é trabalho.
@@ -75,6 +76,7 @@ const attendanceSpan=(data,employee)=>{
 export const isEmployeeEmployedOnDate=(employee,date,data)=>{
   if(!employee)return false;
   if(hasNoRegisteredEmploymentLink(employee)){
+    if(employee.startDate&&date<employee.startDate)return false;
     const span=attendanceSpan(data,employee);
     return Boolean(span)&&date>=span.first&&date<=span.last;
   }

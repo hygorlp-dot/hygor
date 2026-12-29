@@ -247,12 +247,22 @@ describe("vínculo de quem não tem admissão nem desligamento no cadastro",()=>
     expect(quinzena.every(date=>isEmployeeEmployedOnDate(ativa,date,data))).toBe(true);
     for(const antigo of [
       {id:"a",active:true},{id:"b"},{id:"c",active:false,endDate:"2026-12-31"},
-      {id:"d",active:false,startDate:"2026-01-01"},{id:"e",active:true,status:"desligamento_agendado",endDate:"2027-01-10"},
+{id:"e",active:true,status:"desligamento_agendado",endDate:"2027-01-10"},
     ]){
       expect(hasNoRegisteredEmploymentLink(antigo)).toBe(false);
       expect(isEmployeeEmployedOnDate(antigo,"2026-12-25",data)).toBe(true);
       expect(isEmployeeEmployedOnDate(antigo,"2026-12-25")).toBe(true);
     }
+  });
+
+  it("admissão não é critério: inativo com admissão e sem data de saída também fica fora",()=>{
+    const data=withoutLinkScenario(),semSaida={id:"d",active:false,startDate:"2026-01-01",dailyRate:100};
+    expect(hasNoRegisteredEmploymentLink(semSaida)).toBe(true);
+    expect(isEmployeeEmployedOnDate(semSaida,"2026-12-25",data)).toBe(false);
+    expect(employeeRelevantInPeriod(data,semSaida,quinzena)).toBe(false);
+    const comPonto={attendance:{d:{"2025-12-30":"P","2026-12-23":"P"}}};
+    expect(isEmployeeEmployedOnDate(semSaida,"2025-12-30",comPonto)).toBe(false);
+    expect(isEmployeeEmployedOnDate(semSaida,"2026-12-23",comPonto)).toBe(true);
   });
 
   it("inativo antigo sem datas mas com ponto mantém o vínculo do primeiro ao último dia marcado",()=>{
