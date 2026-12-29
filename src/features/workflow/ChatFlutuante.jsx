@@ -59,11 +59,11 @@ function IconeChat({ size = 26 }) {
 }
 
 /** @param {import("../../domains/chat/contracts").FloatingChatProps} props */
-export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=20 }) {
-  const {isMobile}=useBreakpoint();
+export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=20, onUnread }) {
+  const {bp}=useBreakpoint();
   // O botão mora no topo, ao lado de Ajuda. Sem o topo (ex.: Modo TV), volta a flutuar.
   const [launcherTarget,setLauncherTarget]=useState(/** @type {Element | null} */ (null));
-  useLayoutEffect(()=>setLauncherTarget(document.querySelector('[data-chat-launcher-slot]')),[isMobile]);
+  useLayoutEffect(()=>setLauncherTarget(document.querySelector('[data-chat-launcher-slot]')),[bp]);
   const [aberto, setAberto] = useState(false);
   const [gestaoAberta, setGestaoAberta] = useState(false);
   const [mensagens, setMensagens] = useState(/** @type {ChatMessage[]} */ ([]));
@@ -74,6 +74,8 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [naoLidas, setNaoLidas] = useState(0);
+  // O topo do celular guarda o Chat em "Mais opções" e mostra ali o aviso de mensagem não lida.
+  useEffect(()=>{onUnread?.(naoLidas);},[naoLidas,onUnread]);
   const [temMencaoNaoLida, setTemMencaoNaoLida] = useState(false);
   const [mencaoParaAbrirId, setMencaoParaAbrirId] = useState(/** @type {string | null} */ (null));
   const [mencaoDestacadaId, setMencaoDestacadaId] = useState(/** @type {string | null} */ (null));
@@ -255,7 +257,9 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
         <div onKeyDown={e => {
           if (e.key !== "Escape" || e.defaultPrevented) return;
           setAberto(false);
-          /** @type {HTMLElement | null} */ (document.querySelector(".arcd-chat-launcher"))?.focus();
+          const lancador=/** @type {HTMLElement | null} */ (document.querySelector(".arcd-chat-launcher"));
+          // No celular o botão fica dentro de "Mais opções": com o menu fechado, o foco volta ao botão do menu.
+          (/** @type {HTMLElement | null} */ (lancador?.closest("details:not([open])")?.querySelector("summary"))||lancador)?.focus();
         }} style={{
           width: "min(360px, calc(100vw - 32px))", height: "min(520px, calc(100dvh - var(--chat-bottom) - 88px))",
           background: WA.bg, borderRadius: "var(--arcd-box-radius)", overflow: "hidden", marginBottom: "var(--arcd-space-3)",

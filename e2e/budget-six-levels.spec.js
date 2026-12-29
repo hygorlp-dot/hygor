@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {validateNoPhysicalDeletes} from '../server/section-authorizations.js';
 import {buildFinancialLedger,selectDRE} from '../src/domains/financeiro/ledger.js';
 import {budgetStageLevel} from '../src/domains/orcamentos/tree.js';
+import {selectWorkspaceArea} from './helpers/workspace-navigation.js';
 
 async function setup(page){
  const user={id:'budget-local',nome:'Engenharia local',email:'budget@local.test',role:'engenheiro',obraId:'w',active:true};
@@ -36,7 +37,7 @@ async function setup(page){
  await open();return {state:()=>state,writes,errors,open};
 }
 async function menu(page,code,action){await page.getByRole('button',{name:'Mais ações da etapa '+code,exact:true}).click();await page.getByRole('menuitem',{name:action,exact:true}).click();}
-async function tools(page){if(page.viewportSize().width<1100)await page.getByRole('combobox',{name:'Áreas do orçamento',exact:true}).selectOption('ferramentas');else{await page.locator('summary').filter({hasText:'Análises e ferramentas'}).click();await page.getByRole('button',{name:'Ferramentas do orçamento',exact:true}).click();}}
+async function tools(page){await selectWorkspaceArea(page,'Áreas do orçamento','Ferramentas do orçamento');}
 async function spreadsheet(page,invalid=false){
  const book=new ExcelJS.Workbook(),sheet=book.addWorksheet('Orçamento');sheet.addRow(['Tipo','Ordem','Código','Descrição','Unidade','Quantidade','Preço']);
  for(let i=0;i<6;i++)sheet.addRow([i?'Nível '+(i+1):'Nível',Array(i+1).fill('1').join('.'),'','Importada '+(i+1),'','','']);

@@ -4,7 +4,8 @@ import {setWorkContextObra,useActiveWorkContextScreen,useWorkContextObra} from '
 import './work-context-stamp.css';
 
 const T=UI_TEXT.workScope;
-const text=(label,value)=><p className="work-context-stamp" data-testid="work-context-stamp"><span>{label}</span><strong title={value}>{value}</strong></p>;
+// `resumo`: só o texto, para a linha da obra sob o título do celular (a troca fica na folha do título).
+const text=(label,value,resumo)=>resumo?<small data-testid="work-context-summary" title={value}>{value}</small>:<p className="work-context-stamp" data-testid="work-context-stamp"><span>{label}</span><strong title={value}>{value}</strong></p>;
 const options=list=>list.map(obra=><option key={obra.id} value={obra.id}>{obra.name}</option>);
 
 // Carimbo no topo: a obra em foco é escolhida uma vez e as telas que seguem o
@@ -14,12 +15,12 @@ const options=list=>list.map(obra=><option key={obra.id} value={obra.id}>{obra.n
 // Quem é vinculado a uma obra escolhe entre ela e "Todas", onde a tela aceita.
 // O topo oferece só as obras que a tela aceita (allowedIds) e, quando a tela
 // pede, as concluídas que ela ainda deixa escolher (archivedIds).
-export function WorkContextStamp({obras=[],todasObras=obras,obraUsuario=''}){
+export function WorkContextStamp({obras=[],todasObras=obras,obraUsuario='',resumo=false}){
   const stamped=useWorkContextObra();
   const tela=useActiveWorkContextScreen();
   if(!tela)return null;
   const nome=id=>todasObras.find(obra=>obra.id===id)?.name||'';
-  if(tela.mode==='company')return text(T.title,obraUsuario&&nome(obraUsuario)?T.access(nome(obraUsuario)):T.company);
+  if(tela.mode==='company')return text(T.title,obraUsuario&&nome(obraUsuario)?T.access(nome(obraUsuario)):T.company,resumo);
   const mesma=(lista,obra)=>lista?.some(id=>String(id)===String(obra.id));
   // Ids comparados como texto: algumas telas registram ids numéricos.
   const aceita=obra=>!tela.allowedIds||mesma(tela.allowedIds,obra);
@@ -35,9 +36,10 @@ export function WorkContextStamp({obras=[],todasObras=obras,obraUsuario=''}){
   // Só fixa o nome dentro da obra ou quando a tela não aceita "Todas" e só há uma
   // obra. Com a tela em "Todas" o topo diz isso e deixa voltar a uma obra.
   const fixa=tela.mode==='locked'?tela.obraId:!todas&&opcoes.length===1?opcoes[0].id:'';
-  if(fixa)return nome(fixa)?text('Obra',nome(fixa)):null;
+  if(fixa)return nome(fixa)?text('Obra',nome(fixa),resumo):null;
   const value=daTela?tela.obraId:tem(stamped)?stamped:'';
   // Obra da tela fora da lista do topo (por exemplo, pausada): aparece como opção para o topo não mentir.
+  if(resumo)return text('',nome(value)||(todas?todasRotulo:'Escolha a obra'),true);
   const extra=value&&!tem(value)&&nome(value);
   return <label className="work-context-stamp" data-testid="work-context-stamp">
     <span>{T.focus}</span>

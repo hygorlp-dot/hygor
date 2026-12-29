@@ -1,4 +1,5 @@
 import {expect,test} from "@playwright/test";
+import {openScreen} from "./helpers/workspace-navigation.js";
 import {readFileSync} from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import {buildDreCashManagement} from "../src/domains/conciliacao/cash-allocations.js";
@@ -32,7 +33,7 @@ async function enter(page,{failFirst=false,prepare,workView=false}={}){
   await page.getByRole("button",{name:"Acessar central MARCELL"}).click();
   if(page.viewportSize().width<1100){
     await page.getByRole("button",{name:"Abrir Visão gerencial · Gestão",exact:true}).click();
-    await page.getByRole('combobox',{name:'Telas de Visão gerencial',exact:true}).selectOption('dre');
+    await openScreen(page,'DRE obras');
   }else{
     const sidebar=page.locator(".arcd-sidebar"),group=sidebar.locator(".nav-grp-hd").filter({hasText:/^Visão gerencial/});
     const body=group.locator("xpath=following-sibling::*[contains(@class,'nav-body')][1]");

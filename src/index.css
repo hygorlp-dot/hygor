@@ -1138,15 +1138,6 @@ canvas {
   }
 }
 
-.arcd-mobile-nav .mobile-subnav button {
-  min-height: 40px;
-  border-width: 0 0 2px !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  font-weight: 500;
-  text-transform: none;
-}
-
 .arcd-mobile-nav .mobile-primary-nav > button {
   min-width: 0;
   min-height: 56px;
@@ -1205,63 +1196,14 @@ canvas {
     padding-left: var(--arcd-space-2) !important;
   }
 
-  .app-header-context {
-    min-width: 0;
-    gap: var(--arcd-space-2) !important;
-    overflow: hidden;
-  }
-
   .app-header-actions {
     min-width: 0;
     flex-shrink: 0;
     gap: var(--arcd-space-1) !important;
   }
 
-  .app-breadcrumb {
-    min-width: 0;
-    overflow: hidden;
-  }
-
-  .app-breadcrumb span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .mobile-primary-nav {
     padding-bottom: calc(8px + env(safe-area-inset-bottom));
-  }
-
-  .mobile-subnav {
-    overscroll-behavior-x: contain;
-    padding-right: var(--arcd-space-2) !important;
-    padding-left: var(--arcd-space-2) !important;
-    -webkit-overflow-scrolling: touch;
-  }
-}
-
-@media (max-width: 419px) {
-  .app-user-badge {
-    display: none !important;
-  }
-
-  .app-header-context {
-    gap: var(--arcd-space-1) !important;
-  }
-
-  .app-breadcrumb span:last-child {
-    display: none;
-  }
-
-  .app-quick-label {
-    display: none;
-  }
-
-  .app-quick-point {
-    width: 44px;
-    height: 44px;
-    justify-content: center;
-    padding: 0 !important;
   }
 }
 
@@ -2943,18 +2885,6 @@ canvas {
     padding: var(--arcd-space-2) var(--arcd-space-2) !important;
   }
 
-  .arcd-topbar .app-header-context {
-    flex: 1 1 auto;
-  }
-
-  .arcd-topbar .app-breadcrumb {
-    flex: 1 1 auto;
-  }
-
-  .arcd-topbar .app-breadcrumb > span {
-    max-width: min(34vw, 145px);
-  }
-
   .arcd-main {
     width: 100%;
     padding: var(--arcd-space-2) !important;
@@ -3021,8 +2951,7 @@ canvas {
     scrollbar-width: none;
   }
 
-  .arcd-mobile-nav .mobile-primary-nav::-webkit-scrollbar,
-  .arcd-mobile-nav .mobile-subnav::-webkit-scrollbar {
+  .arcd-mobile-nav .mobile-primary-nav::-webkit-scrollbar {
     display: none;
   }
 
@@ -3033,17 +2962,6 @@ canvas {
     scroll-snap-align: start;
     font-size:var(--arcd-type-caption);
     letter-spacing: .15px;
-  }
-
-  .arcd-mobile-nav .mobile-subnav {
-    gap: var(--arcd-space-half) !important;
-    padding: var(--arcd-space-1) var(--arcd-space-2) var(--arcd-space-half) !important;
-  }
-
-  .arcd-mobile-nav .mobile-subnav button {
-    min-height: 38px;
-    padding: var(--arcd-space-1) var(--arcd-space-3);
-    font-size:var(--arcd-type-caption) !important;
   }
 
   /* Na vistoria, a prancheta de ações é a navegação da tarefa. Manter duas
@@ -3131,8 +3049,7 @@ canvas {
   text-transform: none !important;
 }
 
-.arcd-mobile-nav .mobile-primary-nav > button,
-.arcd-mobile-nav .mobile-subnav > button {
+.arcd-mobile-nav .mobile-primary-nav > button {
   font-family: var(--arcd-font-sans);
   font-weight: 600;
   text-transform: none;
@@ -3141,11 +3058,6 @@ canvas {
 .arcd-mobile-nav .mobile-primary-nav > button {
   font-size:var(--arcd-type-caption);
   letter-spacing: 0;
-}
-
-.arcd-mobile-nav .mobile-subnav > button {
-  font-size:var(--arcd-type-caption) !important;
-  letter-spacing: 0 !important;
 }
 
 /* Navegação mobile é uma régua operacional, não um arco-íris por módulo.
@@ -3157,41 +3069,12 @@ canvas {
   border-top-color: var(--arcd-action-primary);
 }
 
-.arcd-mobile-nav .mobile-subnav > button[data-active="true"] {
-  --ic-color: var(--arcd-action-primary) !important;
-  background: transparent !important;
-  color: var(--arcd-action-primary) !important;
-  border-bottom-color: var(--arcd-action-primary) !important;
-}
-
-.arcd-mobile-nav .mobile-primary-nav > button:focus-visible,
-.arcd-mobile-nav .mobile-subnav > button:focus-visible {
+.arcd-mobile-nav .mobile-primary-nav > button:focus-visible {
   outline: 2px solid var(--arcd-focus-ring) !important;
   outline-offset: -2px;
 }
 
 @media(max-width:560px){
-  .arcd-topbar .app-user-badge {
-    display: none !important;
-  }
-
-  .arcd-topbar .app-save-status {
-    width: 32px;
-    min-width: 32px;
-    height: 32px;
-    min-height: 32px;
-    justify-content: center;
-    padding: 0;
-  }
-
-  .arcd-topbar .app-save-status-label {
-    display: none;
-  }
-
-  .arcd-topbar .app-header-actions {
-    flex: 0 0 auto;
-  }
-
   .cub-chart > div > div:first-child {
     align-items: stretch !important;
   }
@@ -3317,14 +3200,6 @@ canvas {
 @media(max-width:420px){.purchase-request-summary{grid-template-columns:1fr}.purchase-request-item-main{grid-template-columns:1fr}.purchase-request-item-main>*{grid-column:1!important}.purchase-request-result{grid-template-columns:1fr}.purchase-request-result strong{text-align:left}}
 
 @media(max-width:390px){
-  .arcd-topbar .arcd-brand-word {
-    display: none;
-  }
-
-  .arcd-topbar .arcd-brand-mark {
-    gap: 0 !important;
-  }
-
   .page-hero > div:last-child {
     grid-template-columns: 1fr !important;
   }
@@ -5310,10 +5185,6 @@ body.no-scroll .arcd-mobile-nav { visibility:hidden; pointer-events:none; }
 @media(max-width:1099px) {.dashboard-tech-motion {padding-inline:var(--arcd-space-half);}}
 @media(max-width:767px) {.dashboard-tech-motion {padding-inline:var(--arcd-space-1);scroll-padding-bottom:160px;}}
 
-@media(max-width:1099px) {
-  .arcd-app-shell[data-tab="home"] .app-header-inner {flex-wrap:wrap;}
-  .arcd-app-shell[data-tab="home"] .app-header-actions {min-width:0;max-width:100%;flex-shrink:1;flex-wrap:wrap;justify-content:flex-end;}
-}
 
 .ponto-employee-name{display:block;white-space:normal;overflow-wrap:anywhere;text-align:left;color:var(--arcd-text-primary);font-weight:var(--arcd-font-weight-medium)}
 .ponto-employee-name:hover{text-decoration:underline;text-underline-offset:.2em}

@@ -1,3 +1,4 @@
+import {selectWorkspaceArea} from './helpers/workspace-navigation.js';
 import {confirmReportIdentity} from './report-identity-helper.js';
 import { expect, test } from "@playwright/test";
 import ExcelJS from "exceljs";
@@ -114,12 +115,8 @@ async function abrirOrcamento(page) {
 
 async function abrirComposicoesProprias(page) {
   await abrirOrcamento(page);
-  const areas = page.getByRole("combobox", { name:"Áreas do orçamento", exact:true });
-  if (await areas.isVisible()) {
-    await areas.selectOption({ label:"Composições próprias" });
-  } else {
-    await page.getByRole("button", { name:"Composições próprias", exact:true }).click();
-  }
+  // A mesma faixa de botões em toda largura.
+  await selectWorkspaceArea(page, "Áreas do orçamento", "Composições próprias");
 }
 
 // Conteúdo que o app escreveu na janela de exportação.
@@ -129,7 +126,7 @@ async function conteudoDaJanela(page, disparar) {
   return janela;
 }
 
-async function abrirFerramentas(page){if(page.viewportSize().width<1100)await page.getByRole('combobox',{name:'Áreas do orçamento',exact:true}).selectOption('ferramentas');else{await page.locator('summary').filter({hasText:'Análises e ferramentas'}).click();await page.getByRole('button',{name:'Ferramentas do orçamento',exact:true}).click();}}
+async function abrirFerramentas(page){await selectWorkspaceArea(page,'Áreas do orçamento','Ferramentas do orçamento');}
 
 test.describe("ações críticas", () => {
   test.setTimeout(90_000);
@@ -294,9 +291,7 @@ test.describe("ações críticas", () => {
 
   test("PDF da memória de fundação imprime sapatas e totais em A3 paisagem", async ({ page }, testInfo) => {
     await abrirOrcamento(page);
-    const areas = page.getByRole("combobox", { name:"Áreas do orçamento", exact:true });
-    if (await areas.isVisible()) await areas.selectOption("memoria");
-    else await page.getByRole("button", { name:"Memória de cálculo", exact:true }).click();
+    await selectWorkspaceArea(page, "Áreas do orçamento", "Memória de cálculo");
     await page.locator("summary").filter({hasText:"Dimensões, armaduras e conferência das sapatas"}).click();
     const printButton = page.getByRole("button", {name:/^PDF \/ imprimir$/i});
     await expect(printButton).toHaveAttribute("title", /A3 paisagem/);
@@ -333,8 +328,7 @@ test.describe("ações críticas", () => {
 
   test("Curva ABC abre sem base analítica e consolida pelo orçamento", async ({ page }) => {
     await abrirOrcamento(page);
-    if(page.viewportSize().width<1100)await page.getByRole('combobox',{name:'Áreas do orçamento',exact:true}).selectOption({label:'Insumos e Curva ABC'});
-    else await page.getByRole("button", { name:"Insumos e Curva ABC",exact:true }).click();
+    await selectWorkspaceArea(page,'Áreas do orçamento','Insumos e Curva ABC');
     await expect(page.getByText(/Curva calculada pelos itens do orçamento/)).toBeVisible();
   });
 

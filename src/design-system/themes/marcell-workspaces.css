@@ -104,13 +104,7 @@
   .works-card-open { grid-column: 2; }
   .arcd-main[data-workspace] .works-card-footer { grid-column: 3; padding-top: 0 !important; border-top: 0 !important; gap: var(--arcd-space-1); }
 }
-@media screen {
-  .workflow-tabs__mobile { display: none; }
-}
 @media screen and (max-width:767px) {
-  .arcd-main[data-workspace] .workflow-tabs__mobile { display: block; width: 100%; }
-  .arcd-main[data-workspace] .workflow-tabs > :is(nav,details) { display: none; }
-  .arcd-main[data-workspace] .workflow-tabs { display: block; }
   .arcd-main[data-workspace] .budget-bar { padding: var(--arcd-space-2) var(--arcd-space-2); }
 }
 @media screen and (max-width:767px) {
@@ -404,33 +398,35 @@
 .app-save-status-dot{width:.5rem;height:.5rem;border-radius:50%;flex-shrink:0;background:var(--save-status-color)}
 .app-save-status[data-state="saving"] .app-save-status-dot{box-shadow:0 0 0 .25rem color-mix(in srgb,var(--save-status-color) 15%,transparent)}
 .app-save-status-label{font-size:var(--arcd-type-label)}
-/* Rótulo curto dos botões de ícone do topo e texto curto do salvamento: só aparecem no celular. */
+/* Rótulo dos botões de ícone do topo: só dentro de "Mais opções", no celular. */
 .app-header-action__label,.app-save-status-short{display:none}
-@media screen and (max-width:560px){
- /* Botões do topo com ícone e rótulo curto embaixo (Aparência, Ajuda, Chat, Ponto), alvo de 44 px. */
- [data-theme] .arcd-topbar .app-header-actions :is(.app-theme-button,.app-help-button,.arcd-chat-launcher,.app-quick-point){flex-direction:column;justify-content:center;gap:var(--arcd-space-half);width:auto;min-width:var(--arcd-touch-target-min);height:var(--arcd-touch-target-min);min-height:var(--arcd-touch-target-min);padding-inline:var(--arcd-space-1)}
- [data-theme] .arcd-topbar .app-header-actions :is(.app-header-action__label,.app-help-button__label,.app-quick-label){display:block;font-size:var(--arcd-type-caption);font-weight:var(--arcd-button-weight);line-height:1}
- [data-theme] .arcd-topbar .app-header-actions :is(.app-theme-button,.app-help-button,.arcd-chat-launcher,.app-quick-point) svg{width:var(--arcd-space-4);height:var(--arcd-space-4)}
- /* Salvamento escrito em texto curto ("Salvo 21:16"); o texto completo continua para o leitor de tela. */
- [data-theme] .arcd-topbar .app-save-status{position:relative;width:auto;min-width:0;height:var(--arcd-touch-target-min);min-height:var(--arcd-touch-target-min);gap:var(--arcd-space-1);padding-inline:var(--arcd-space-1)}
- [data-theme] .arcd-topbar .app-save-status-short{display:inline;font-size:var(--arcd-type-caption);color:var(--arcd-text-secondary);font-variant-numeric:tabular-nums}
- [data-theme] .arcd-topbar .app-save-status-label{display:inline;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-}
-/* Até 379 px os botões do topo encostam mais; até 359 px a marca sai do topo (continua no acesso),
-   para marca e botões caberem numa linha só. A marca tem estilo inline, por isso !important. */
-@media screen and (max-width:379px){
- [data-theme] .arcd-topbar .app-header-actions{gap:var(--arcd-space-half) !important}
-}
-@media screen and (max-width:359px){
- [data-theme] .arcd-topbar .app-header-context>.arcd-brand-mark{display:none !important}
-}
-.workspace-mobile-navigation{flex:1 0 100%;min-width:0}
-.workspace-mobile-navigation>.workspace-module-select{width:100%;min-height:var(--arcd-touch-target-min)}
+/* Topo do celular e do tablet em uma linha (27/12/2026): o título diz a tela e, embaixo, a obra em foco, e abre
+   a troca de tela e de obra. Ponto e Ajuda ficam à vista; Chat e Aparência abrem em "Mais opções". */
+[data-theme] .arcd-topbar[data-compact] .app-header-title{flex:1 1 0;display:flex;flex-wrap:wrap;justify-content:flex-start;align-content:center;align-items:center;gap:0 var(--arcd-space-1);min-width:6rem;height:auto;min-height:var(--arcd-touch-target-min);padding:0 var(--arcd-space-2);text-align:start}
+.app-header-title>strong{min-width:0;max-width:calc(100% - var(--arcd-space-5));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--arcd-type-control-touch);font-weight:var(--arcd-font-weight-semibold)}
+.app-header-title>svg{width:var(--arcd-space-4);height:var(--arcd-space-4);color:var(--arcd-text-secondary)}
+.app-header-title>small{flex:0 0 100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--arcd-type-caption);font-weight:var(--arcd-font-weight-regular);color:var(--arcd-text-secondary)}
+.app-header-title__context{display:grid;gap:var(--arcd-space-3);margin-top:var(--arcd-space-4)}
+.arcd-mobile-more-menu__heading{margin:var(--arcd-space-2) var(--arcd-space-3) 0;font-size:var(--arcd-type-caption);font-weight:var(--arcd-font-weight-semibold);color:var(--arcd-text-secondary)}
+[data-theme] .arcd-topbar[data-compact] .app-header-actions{flex:none;flex-wrap:nowrap;gap:0 !important}
+[data-theme] .arcd-topbar[data-compact] .app-header-actions>:is(.app-help-button,.app-quick-point),
+[data-theme] .arcd-topbar[data-compact] .app-header-more>summary{width:var(--arcd-touch-target-min);min-width:var(--arcd-touch-target-min);height:var(--arcd-touch-target-min);min-height:var(--arcd-touch-target-min);padding:0;border-color:transparent;background:transparent;box-shadow:none}
+[data-theme] .arcd-topbar[data-compact] .app-header-actions>:is(.app-help-button,.app-quick-point) svg{width:var(--arcd-icon-size-lg);height:var(--arcd-icon-size-lg)}
+.arcd-topbar[data-compact] :is(.app-quick-label,.app-help-button__label){display:none}
+.arcd-topbar[data-compact] .app-quick-point__dot{top:var(--arcd-space-2) !important;right:var(--arcd-space-2) !important}
+/* Aviso de mensagem não lida no botão "Mais opções"; o nome do botão diz quantas são. */
+.app-header-more--unread>summary::after{content:"";position:absolute;top:var(--arcd-space-2);right:var(--arcd-space-2);width:var(--arcd-space-2);height:var(--arcd-space-2);border-radius:50%;background:var(--arcd-danger-text)}
+.app-header-more>div{min-width:12rem}
+.app-header-more>div>p{margin:0;padding:var(--arcd-space-2) var(--arcd-space-3);border-top:var(--arcd-border-width) solid var(--arcd-border-default);color:var(--arcd-text-secondary);font-size:var(--arcd-type-caption)}
+[data-theme] .app-header-more :is(.app-theme-button,.arcd-chat-launcher){justify-content:flex-start;gap:var(--arcd-space-2);width:100%;height:auto;min-height:var(--arcd-touch-target-min);padding-inline:var(--arcd-space-3);border-color:transparent;background:transparent}
+.app-header-more .app-header-action__label{display:inline}
+.app-header-more .arcd-chat-launcher__count{position:static;margin-inline-start:auto}
+/* Salvo fica só com o ponto (o horário está em "Mais opções"); o que não está salvo aparece escrito no topo. */
+[data-theme] .arcd-topbar[data-compact] .app-save-status{min-width:0;padding-inline:var(--arcd-space-1)}
+[data-theme] .arcd-topbar[data-compact] .app-save-status-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.arcd-topbar[data-compact] .app-save-status:not([data-tone="success"]) .app-save-status-short{display:inline;font-size:var(--arcd-type-caption);color:var(--arcd-text-secondary)}
 body.no-scroll .app-header-chat-slot{display:none}
 @media screen and (max-width:767px){
- .app-header-chat-slot{display:flex;align-items:center}
- .arcd-topbar{--arcd-header-actions-gap:6px}
- .arcd-topbar .app-header-context{min-width:0;flex:1}
  .arcd-main[data-workspace="fin"] details>summary,
  .arcd-main[data-workspace="cmp"] details>summary{min-height:44px;align-content:center}
 }
@@ -454,9 +450,6 @@ body.no-scroll .app-header-chat-slot{display:none}
   .workspace-navigation__group { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .workspace-navigation__group-label { font-size: var(--arcd-type-caption); color: var(--arcd-text-secondary); }
   .workspace-navigation__group > div { display: flex; flex-wrap: wrap; gap: 4px; }
-  .workspace-navigation__group button { padding: 8px 12px; font-size: var(--arcd-type-label); color: var(--arcd-text-secondary); }
-  .workspace-navigation__group button[aria-current="page"] { border-color: var(--arcd-border-default); background: var(--arcd-surface-card); color: var(--arcd-text-primary); }
-  .workspace-navigation__group button:hover { background: var(--arcd-surface-muted); color: var(--arcd-text-primary); }
   .financial-navigation .workspace-navigation__desktop { align-items: flex-end; }
 }
 @media screen and (max-width: 1099px) {

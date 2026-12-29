@@ -4,7 +4,7 @@ import {PURCHASE_HELP,FINANCE_HELP,WORK_HELP} from './help-topics.js';
 // edite o guia dela aqui, sem acrescentar textos por fora. Trechos iguais em mais de
 // um guia ficam nas constantes abaixo. Depois, execute npm run manual:generate.
 export {PURCHASE_HELP,FINANCE_HELP,WORK_HELP};
-export const HELP_REVIEWED_AT = '26/12/2026';
+export const HELP_REVIEWED_AT = '27/12/2026';
 export const HELP_INTERFACE_GUIDE = [
  ['Achar na cotação o insumo criado em Cadastros','Em Compras, em Adicionar cotação, use Pesquisar no catálogo: digite parte do nome ou o código do insumo cadastrado em Cadastros, em Insumos, e selecione-o. Ele ocupa a primeira linha de item ainda vazia ou cria outra. Insumos inativos não aparecem.'],
  ['Quando o aparelho de ponto fala com o MARCELL','A batida é enviada na hora em que é registrada. Parado, o aplicativo verifica o cadastro e a Fila do aparelho a cada hora, de segunda a sexta, das 7h às 18h. Por isso, em Ponto eletrônico (app), Aparelhos da obra, à noite e no fim de semana é normal aparecer Sem contato há algumas horas. Em horário de trabalho, confira a internet do aparelho.'],
@@ -46,11 +46,12 @@ export const HELP_INTERFACE_GUIDE = [
  ['Usar a barra de comandos','A barra reúne Escopo (obra do topo), busca, Visualização, Filtros e as ações da tela, como Exportar para Excel, que acompanha o recorte da consulta. Em Compras, Visualização fica dentro de Filtros e Exportar fica junto da contagem de registros; os indicadores abaixo dela filtram prioridades; Vence em até 3 dias inclui hoje. Em Financeiro, a barra muda conforme a área: Hoje, Pagamentos, Caixa por conta ou Documentos. Clique no nome de um registro para abrir a ficha; use a próxima ação para operar.'],
  ['Reconhecer o padrão das telas','O cabeçalho mostra a finalidade da tela e as ações principais. Confira a obra, o período e os filtros antes de usar a lista. Tabelas largas têm sua própria rolagem.'],
  ['Escolher a aparência','Use o botão Alterar aparência, com ícone de paleta no cabeçalho, para escolher MARCELL Preciso (padrão, claro), MARCELL Noite (escuro) ou MARCELL Vidro (translúcido) e ajustar a densidade. Compacta aproxima títulos e controles; Confortável aumenta textos e espaçamentos. Impressão e PDF saem sempre claros. A preferência fica neste navegador; a troca mantém seus filtros e dados.'],
- ['Encontrar consultas e opções adicionais','No computador, Consultas e cadastros em Compras e Mais áreas no Financeiro abrem opções complementares. Clique novamente ou use Escape para recolher o menu. No celular, use o seletor de áreas do módulo.'],
- ['Acessar outros módulos no celular','Use Mais, na barra inferior, para abrir Mais módulos, ver sua conta e usar Sair do sistema. O seletor abaixo dos botões do cabeçalho mostra a tela atual e troca de área dentro do módulo. Fechar menu ou Escape retorna à tela atual.'],
+ ['Encontrar consultas e opções adicionais','No computador, Consultas e cadastros em Compras e Mais áreas no Financeiro abrem opções complementares. Clique novamente ou use Escape para recolher o menu. No celular, toque em Mais, na ponta da faixa de abas.'],
+ ['Acessar outros módulos no celular','Use Mais, na barra inferior, para abrir Mais módulos, ver sua conta e usar Sair do sistema. Fechar menu ou Escape retorna à tela atual.'],
+ ['Trocar de tela e de obra no celular','O topo mostra a tela e, embaixo, a obra em foco. Toque no título para trocar de tela, de obra ou de empresa. Ao lado ficam Ponto (relógio), Ajuda e ⋯ (Mais opções), com Chat e Aparência; um ponto vermelho no ⋯ avisa de mensagem não lida.'],
  ['Usar os filtros','Mantenha a obra e o período corretos. O botão Filtros abre as opções adicionais, preservando os valores ao recolher. Limpar filtros remove o recorte informado na lista.'],
  ['Avisos de resultado e motivo de botão indisponível','O aviso que aparece depois de salvar some sozinho; o de erro fica mais tempo. Dispensar aviso (X) ou Esc o tira antes. Botão indisponível mostra o motivo ao passar o mouse, chegar com Tab ou tocar nele.'],
- ['Conferir o salvamento','No celular, o salvamento aparece no cabeçalho como Salvo 21:16; confira antes de sair da tela. Após falha, use Resolver salvamento no aviso da página ou no formulário aberto e aguarde a confirmação; não é preciso fazer outra edição. Sem conexão, mantenha a aba aberta até reconectar. Em aviso de sessão, acesso ou conflito, siga o motivo e copie as edições antes de sair. Para pagamentos e recebimentos, use Retomar trabalho salvo.'],
+ ['Conferir o salvamento','No celular, o ponto verde no topo indica tudo salvo; se não, o topo escreve o motivo. Confira antes de sair da tela. Após falha, use Resolver salvamento no aviso da página ou no formulário aberto e aguarde a confirmação; não é preciso fazer outra edição. Sem conexão, mantenha a aba aberta até reconectar. Em aviso de sessão, acesso ou conflito, siga o motivo e copie as edições antes de sair. Para pagamentos e recebimentos, use Retomar trabalho salvo.'],
  ['Consultar cuidados da ajuda','Na ajuda da tela, abra Cuidados, permissões e recuperação para conferir restrições e como retomar uma tentativa. Abrir ou fechar essa orientação preserva a tela e não grava registros.'],
  ['Falha de carregamento ou conexão','Se aparecer Sem conexão para abrir esta tela, restabeleça a rede: Recarregar fica habilitado ao reconectar e não envia confirmações. Depois de recarregar, confira o resultado da ação e reabra os rascunhos já salvos antes de repetir. Se a falha persistir, use Copiar diagnóstico e peça ajuda.'],
 ];
@@ -187,8 +188,8 @@ export const HELP_GUIDES = [
   purpose:'Antecipar caixa, custo final e necessidade de equipe, conferir indicadores e preparar o relatório para a diretoria.',
   before:'Use perfil administrador ou financeiro e confira a obra e a data de referência.',
   steps:[
-   'Em Financeiro, abra Mais áreas e escolha Previsões gerenciais. No celular, use Áreas do financeiro.',
-   'Escolha Caixa de 13 semanas, Custo final por obra, Previsão de mão de obra, Indicadores da obra, Relatório para diretoria ou Indicadores contábeis. No celular, use Consulta de previsões. O relatório abre no Resumo do CEO; a obra é a da Obra em foco, no topo, e Referência guarda a data.',
+   'Em Financeiro, abra Mais áreas e escolha Previsões gerenciais.',
+   'Escolha Caixa de 13 semanas, Custo final por obra, Previsão de mão de obra, Indicadores da obra, Relatório para diretoria ou Indicadores contábeis. O relatório abre no Resumo do CEO; a obra é a da Obra em foco, no topo, e Referência guarda a data.',
    'Confira as fontes, preencha as premissas e consulte a memória antes de interpretar o resultado.',
    'Exporte o CSV para guardar o cenário. Em Relatório para diretoria, abra Exportar relatório e escolha Exportar relatório executivo CSV ou Preparar apresentação / PDF.',
    'Para rentabilidade, liquidez e endividamento da empresa inteira, escolha Indicadores contábeis e, em Obra em foco, no topo, Todas as obras. Importe e confira o balancete em Bases e conferência.',
@@ -511,7 +512,7 @@ export const HELP_GUIDES = [
   purpose:'Relacionar os insumos de maior impacto do orçamento aos prazos da obra.',
   before:'Confira a obra, o orçamento com insumos vinculados e o cronograma. A aprovação da proposta exige administrador ou engenheiro auditor.',
   steps:[
-   'Escolha a obra em Obra em foco, no topo. No celular, use Áreas de Marcos e Curva A para escolher a consulta.',
+   'Escolha a obra em Obra em foco, no topo, e a consulta nas abas.',
    'Em Visão geral, use Gerar proposta da Curva A, revise e, se o seu perfil permitir, use Aprovar proposta e confirme obra, valor e itens A.',
    'Escolha o Perfil de fornecimento e use Gerar planos dos itens A depois da aprovação.',
    'Depois de gerar os planos, consulte Materiais A, Linha do tempo e Detalhe para conferir necessidade, prazo sugerido e data combinada. Em Materiais A, use Buscar material, Ordenar por e Só atrasados, sem pedido.',
@@ -1020,7 +1021,7 @@ export const HELP_GUIDES = [
   purpose:'Organizar a rotina de documentos, pagamentos, caixa e resultado.',
   before:'Escolha a obra no topo e confira Escopo e o período.',
   steps:[
-   'Use Hoje, Caixa por conta, Documentos ou Pagamentos para a rotina. No computador, abra Mais áreas para análises, notas fiscais e fechamento; no celular, escolha pelo seletor Áreas do financeiro.',
+   'Use Hoje, Caixa por conta, Documentos ou Pagamentos para a rotina. Abra Mais áreas (Mais, no celular) para análises, notas fiscais e fechamento.',
    'Abra uma pendência e confira o documento ou lançamento de origem.',
    'Realize a ação autorizada e confira a confirmação e a situação atual.',
   ],
@@ -1471,7 +1472,7 @@ export const HELP_GUIDES = [
   purpose:'Manter as preferências pessoais e os parâmetros da empresa, um assunto por vez.',
   before:'Saiba qual assunto quer mudar. Ajustes que valem para toda a empresa exigem administrador.',
   steps:[
-   'Escolha o assunto em Assuntos dos ajustes: Preferências pessoais, Dados da empresa, Tributação, Liberações do ponto, Feriados ou Backup. No celular, o mesmo seletor aparece como lista.',
+   'Escolha o assunto em Assuntos dos ajustes: Preferências pessoais, Dados da empresa, Tributação, Liberações do ponto, Feriados ou Backup. No celular, deslize a faixa de abas.',
    'Confira os valores atuais antes de editar. Cada assunto tem um só botão principal, como Salvar dados da empresa ou Salvar alíquotas.',
    'Salve e aguarde a confirmação na tela.',
    'Usuários e a chave de IA têm tela própria: em Preferências pessoais, no quadro Ajustes em outras telas, use Usuários e permissões para abrir a Central do administrador ou Integração de IA para configurar a chave.',
@@ -1755,7 +1756,7 @@ export const HELP_GUIDES = [
    'Cadastre ou revise nome, contato, origem e responsável.',
    'Registre a próxima ação e acompanhe a qualificação.',
    comRelationshipsPasso5,
-   'Na ficha, escolha Áreas do lead no celular para acessar Visão geral, Contratos e as demais áreas. Trocar de área conserva o preenchimento da ficha.',
+   'Na ficha, use as abas para acessar Visão geral, Contratos e as demais áreas. Trocar de área conserva o preenchimento da ficha.',
   ],
   result:'O possível cliente possui contato e acompanhamento definidos.',
   attention:comRelationshipsAttention,
@@ -2377,7 +2378,7 @@ export const HELP_GUIDES = [
    'Confira primeiro Avanço físico, fase, previsão de término e a data de atualização. Se a previsão já passou na data dos dados, aparece Prazo previsto vencido há, com os dias. Sem informação, o avanço não aparece como zero. Estimativa pelo cronograma é identificada e pode ser diferente de uma medição confirmada. Se a fase não estiver informada, solicite a conferência à equipe. Use Ver diário e fotos para abrir os registros diários.',
    'Depois leia Pagamentos do contrato: Você tem a pagar mostra o saldo da cobrança emitida, o vencimento, quanto você já pagou e o contato do Financeiro. Se o vencimento já passou na data da posição, o cartão mostra Você tem um pagamento vencido e Vencido há, com o número de dias. Use Ver contrato e pagamentos para consultar as medições. Quem pode baixar documentos e ver custos encontra logo abaixo Baixar prestação de contas.',
    'No fim, confira Custo da obra (o que a obra já consumiu, pago ou não), Você pagou à construtora (parcelas do contrato já pagas) e Saldo do caixa da obra (entradas menos saídas do caixa).',
-   'As abas estão agrupadas em Evolução da obra e Custos e compras. Escolha a área desejada. No celular, use Páginas do portal. Administração e equipe só aparece depois de liberada.',
+   'As abas estão agrupadas em Evolução da obra e Custos e compras. Escolha a área desejada. No celular, deslize a faixa e toque em Mais para documentos, contrato e conta. Administração e equipe só aparece depois de liberada.',
    'Use Atualizar consulta para buscar os dados atuais. Use Ajuda para consultar as orientações sem sair da tela.',
   ],
   result:'O conteúdo corresponde à obra e às permissões do seu acesso. O tema MARCELL Vidro usa painéis translúcidos; a residência ao fundo é ilustrativa e não altera as fotos dos diários.',
@@ -2503,7 +2504,7 @@ export const HELP_GUIDES = [
    'Abra Administração e equipe em Custos e compras. Escolha Mês da consulta; mês em andamento considera os registros até a data indicada.',
    'Confira Administração a emitir, Taxa do contrato e Já emitido como administração. Abra Como chegamos ao valor para conferir a base. O valor a emitir é uma estimativa; a consulta não cria cobrança.',
    'Leia Custos da equipe para repasse. Já no custo da obra contém encargos e provisões. Os complementos somam somente a diferença que ainda falta para a reserva do mês, sem repetir a mesma reserva.',
-   'Em Detalhes da equipe, escolha Folha detalhada, Provisionamentos ou Folha de ponto. Use Buscar funcionário ou função e Ver detalhes no nome desejado. No celular, use o seletor Detalhes da equipe.',
+   'Em Detalhes da equipe, escolha Folha detalhada, Provisionamentos ou Folha de ponto. Use Buscar funcionário ou função e Ver detalhes no nome desejado.',
    'Na Folha detalhada, confira remuneração, benefícios, encargos, custo, reserva adicional e repasse previsto. Líquido de folha fechada só aparece quando houver fechamento e rateio para a obra; não confirma pagamento.',
    'Em Provisionamentos, confira 13º, férias e adicional de um terço, FGTS, multa e outras reservas. No mês em andamento os valores podem mudar. Funcionário sem reserva ou sem base precisa de conferência no ERP.',
    'Na Folha de ponto, confira os dias, a situação, os horários e as horas extras vinculados à obra. Horário vazio não é jornada cumprida.',

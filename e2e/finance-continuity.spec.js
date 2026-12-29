@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
-import {openFinanceModule,selectFinanceArea} from '../scripts/finance-browser-navigation.mjs';
+import {openFinanceModule,selectFinanceArea} from './helpers/finance-navigation.js';
+import {compactShell,openAppearance,selectWorkspaceArea} from './helpers/workspace-navigation.js';
 import {applyOperationalCommand} from '../src/domains/sync/operational-commands.js';
 import {createHash} from 'node:crypto';
 import {movementDocumentFilePath} from '../src/domains/conciliacao/movement-documents.js';
@@ -52,6 +53,9 @@ async function enter(page,{failInvoice=false,failClosing=false,prepare,mode='',r
  await page.goto('/',{waitUntil:'domcontentloaded'});await page.locator('#login-email').fill(user.email);await page.locator('#login-senha').fill('isolated');await page.getByRole('button',{name:'Acessar central MARCELL',exact:true}).click();await openFinanceModule(page);
  return {state:()=>state,commands,closing,errors,writes,documentCalls};
 }
+
+// Aparência: popover no computador; abaixo de 1100 px, diálogo aberto por "Mais opções".
+const appearancePanel=page=>compactShell(page)?page.getByRole('dialog',{name:'Alterar aparência',exact:true}):page.locator('.theme-menu');
 
 test('WF05 documento, obrigação e banco preservam a origem sem gravar',async({page})=>{
  const app=await enter(page);await selectFinanceArea(page,'Documentos');await page.getByLabel('Competência ou mês de emissão').fill('2026-09');await page.getByLabel('Pesquisar documento ou fornecedor').fill('123');
@@ -158,11 +162,8 @@ test('carteira unificada leva Betufrio, locação revisada e folha provisória a
  }});
  await selectFinanceArea(page,'Hoje');
  const label='Planejamento de pagamentos e recebimentos';
- async function choose(view){
-  const mobile=page.getByRole('combobox',{name:label,exact:true});
-  if(await mobile.isVisible())await mobile.selectOption({label:view});
-  else await page.getByRole('navigation',{name:label,exact:true}).getByRole('button',{name:view,exact:true}).click();
- }
+ // A mesma faixa de botões em toda largura (o helper confere que a caixa de seleção não volta).
+ const choose=view=>selectWorkspaceArea(page,label,view);
  const search=page.getByRole('searchbox',{name:'Buscar compromisso'});
  await expect(page.getByText(/Inclui .*100,00 de folha provisória/)).toBeVisible();
  await search.fill('betufrio');await expect(page.locator('.finance-today tbody tr')).toHaveCount(1);
@@ -187,11 +188,11 @@ test('carteira unificada leva Betufrio, locação revisada e folha provisória a
  await page.getByRole('button',{name:'Voltar à fila'}).click();
  await expect(page.getByText('Lembretes para conferir',{exact:true})).toBeVisible();
  for(const theme of ['marcell','noite']){
-  await page.getByRole('button',{name:'Alterar aparência',exact:true}).click();
-  const control=page.locator('.theme-menu').getByLabel('Tema',{exact:true});
+  await openAppearance(page);
+  const control=appearancePanel(page).getByLabel('Tema',{exact:true});
   if(await control.locator('option[value="'+theme+'"]').count())await control.selectOption(theme);
   else await control.selectOption({label:theme==='marcell'?'MARCELL Preciso':'MARCELL Noite'});
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');await expect(appearancePanel(page)).toBeHidden();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1)).toBe(false);
   await page.screenshot({path:info.outputPath('carteira-'+theme+'.png')});
  }
@@ -256,9 +257,9 @@ test('Documentos do movimento registra comprovante, nota e rubrica sem editar o 
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await page.screenshot({path:info.outputPath('documentos-preciso.png'),animations:'disabled'});
  await dialog.getByRole('button',{name:'Fechar',exact:true}).click();
- await page.getByRole('button',{name:'Alterar aparência',exact:true}).click();
- await page.locator('.theme-menu').getByLabel('Tema',{exact:true}).selectOption('noite');
- await page.keyboard.press('Escape');
+ await openAppearance(page);
+ await appearancePanel(page).getByLabel('Tema',{exact:true}).selectOption('noite');
+ await page.keyboard.press('Escape');await expect(appearancePanel(page)).toBeHidden();
  await expect(page.locator('html')).toHaveAttribute('data-theme','noite');
  await page.getByRole('button',{name:'Documentos do movimento',exact:true}).click();
  await expect(dialog.getByText('Conferi os documentos originais.',{exact:true})).toBeVisible();

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { openFinanceModule } from "../scripts/finance-browser-navigation.mjs";
+import { openFinanceModule } from "./helpers/finance-navigation.js";
 import { registrarPagamentoEConciliar } from "../src/domains/conciliacao/mutations.js";
 import { applyOperationalCommand, OPERATIONAL_COMMAND as CMD } from "../src/domains/sync/operational-commands.js";
 import { buildFinancialLedger, selectAccountsReceivable, selectDRE } from "../src/domains/financeiro/ledger.js";

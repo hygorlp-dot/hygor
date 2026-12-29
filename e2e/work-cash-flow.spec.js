@@ -1,5 +1,5 @@
 import {expect,test} from "@playwright/test";
-import {openFinanceModule} from "../scripts/finance-browser-navigation.mjs";
+import {openFinanceModule} from "./helpers/finance-navigation.js";
 import {applyReconciliationCommand} from "../server/reconciliation-command.js";
 import {authorizeReconciliationCommand} from "../server/reconciliation-policy.js";
 import {applyOperationalCommand} from "../src/domains/sync/operational-commands.js";

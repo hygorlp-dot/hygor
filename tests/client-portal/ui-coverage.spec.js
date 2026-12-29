@@ -80,10 +80,10 @@ for (const width of [390, 1440]) {
     for (const entry of PORTAL_PAGES) {
       const path = portalProjectPath('obra-local', entry.path);
       await page.goto(path, { waitUntil: 'domcontentloaded' });
-      const navigation = width === 390
-        ? page.getByRole('combobox', { name: 'Páginas do portal' })
-        : page.getByRole('navigation', { name: 'Páginas do portal' });
+      // A mesma faixa de abas em toda largura; a caixa de seleção do celular não existe mais.
+      const navigation = page.getByRole('navigation', { name: 'Páginas do portal' });
       await expect(navigation).toBeVisible();
+      await expect(page.getByRole('combobox', { name: 'Páginas do portal' })).toHaveCount(0);
       const content = page.getByRole('main');
       await expect(content).toBeVisible();
       const forbidden = await content.getByText('Área indisponível', { exact: true }).isVisible();

@@ -1,6 +1,6 @@
 import {projectDataForUser} from "../server/data-projection.js";
 import {test,expect} from '@playwright/test';
-import {openFinanceModule,selectFinanceArea} from '../scripts/finance-browser-navigation.mjs';
+import {openFinanceModule,selectFinanceArea} from './helpers/finance-navigation.js';
 import {applyOperationalCommand} from '../src/domains/sync/operational-commands.js';
 const user={id:'wf5',nome:'Operação de teste',email:'wf5@local.test',role:'admin',active:true};
 const long='Fornecedor de materiais e serviços para a obra com identificação extensa e informações para conferência '.repeat(3);

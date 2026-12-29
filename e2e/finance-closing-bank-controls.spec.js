@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openScreen,selectWorkspaceArea} from './helpers/workspace-navigation.js';
 import {profile} from '../scripts/fixtures/workflow-priorities-data.mjs';
 import {projectDataForUser} from '../server/data-projection.js';
 import {applyOperationalCommand} from '../src/domains/sync/operational-commands.js';
@@ -69,13 +70,13 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440
   await expect(bank).toContainText('Saldo final informado pelo banco no OFX');
   if(width===390){
     await page.getByRole('button',{name:'Abrir Financeiro',exact:true}).click();
-    await page.getByRole('combobox',{name:'Telas de Financeiro',exact:true}).selectOption({label:'Gestão financeira'});
+    await openScreen(page,'Gestão financeira');
   }else{
     const financial=page.getByRole('button',{name:'Gestão financeira',exact:true});
     if(!await financial.isVisible())await page.getByRole('button',{name:/^Financeiro/}).click();
     await financial.click();
   }
-  if(width===390)await page.getByRole('combobox',{name:'Áreas do financeiro'}).selectOption({label:'Fechamento'});
+  if(width===390)await selectWorkspaceArea(page,'Áreas do financeiro','Fechamento');
   else {
     await page.getByText('Mais áreas',{exact:true}).click();
     await page.getByRole('button',{name:'Fechamento',exact:true}).click();

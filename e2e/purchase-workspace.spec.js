@@ -8,7 +8,8 @@ import {baseSc0002,comandoSc0002,COTACAO_ID,cotacaoSc0002,fornecedorId,marcarInd
 import {readFileSync} from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import ExcelJS from "exceljs";
-import {openFinanceModule,selectFinanceArea} from '../scripts/finance-browser-navigation.mjs';
+import {openFinanceModule,selectFinanceArea} from './helpers/finance-navigation.js';
+import {chooseWork,expectWork,openScreen,selectWorkspaceArea,withWorkContext,workspaceAreaTab} from './helpers/workspace-navigation.js';
 import {buildWorkDreCostEvidence} from '../server/work-dre-cost-evidence.js';
 import {buildRequestedDreProjectionRows} from '../server/dre-projection.js';
 
@@ -93,15 +94,13 @@ async function enter(page,{role="admin",workId,failFirstRequest=false,loseReques
   return {state:()=>state,commands,errors};
 }
 const navigate=async(page,name)=>{
-  const selector=page.getByRole("combobox",{name:"Fluxo de compras",exact:true});
-  if(await selector.isVisible()){
-    const option=selector.getByRole("option").filter({hasText:new RegExp(`^${name}`)}).first();
-    await selector.selectOption(await option.getAttribute("value"));
-  }else await page.getByRole("navigation",{name:"Fluxo de compras"}).getByRole("button",{name:new RegExp(`^${name}`)}).click();
+  // A mesma faixa de abas em toda largura; a caixa de seleção do celular não existe mais.
+  await expect(page.getByRole("combobox",{name:"Fluxo de compras",exact:true})).toHaveCount(0);
+  await page.getByRole("navigation",{name:"Fluxo de compras"}).getByRole("button",{name:new RegExp(`^${name}`)}).click();
 };
 // A obra de Compras é escolhida no topo (Obra em foco); a nota Escopo, na barra de comandos, diz qual vale.
-const topo=page=>page.getByTestId("work-context-stamp").locator("select");
-const selectWork=page=>topo(page).selectOption("a");
+// Abaixo de 1100 px o carimbo fica na folha do título; os helpers tratam as duas larguras.
+const selectWork=page=>chooseWork(page,"a");
 // Itens e ações de SC e PC só existem no detalhe (RF02): a lista mostra uma linha por documento.
 const abrirDocumento=async(page,artigo,codigo)=>{
   if(!await artigo.isVisible())await page.getByRole("button",{name:new RegExp(` · ${codigo} Ver detalhes$`)}).click();
@@ -517,7 +516,7 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440
   await page.addInitScript(value=>localStorage.setItem('arcd-theme',value),theme);
   await page.route('https://**/*',route=>route.abort());
   const app=await enter(page,{role:'compras',prepare:prepareNegotiation,loseQuoteReply:theme==='noite'});
-  await topo(page).selectOption('');
+  await chooseWork(page,'');
   await navigate(page,'Solicitar');
   const negotiation=page.locator('[id="purchase-record-negotiation-cement"]');
   await expect(negotiation.getByText(/30 UN · 2 obras/)).toBeVisible();
@@ -853,16 +852,12 @@ for(const [width,theme] of [[390,"marcell"],[390,"noite"],[1440,"marcell"],[1440
   });
 }
 const openSuppliers=async page=>{
-  const mobile=page.getByRole("combobox",{name:"Telas de Compras e suprimentos",exact:true});
-  if(page.viewportSize().width<1100)await mobile.selectOption({label:"Fornecedores"});
+  if(page.viewportSize().width<1100)await openScreen(page,"Fornecedores");
   else await page.locator(".arcd-sidebar .nav-item").filter({hasText:/^Fornecedores$/}).click();
   await expect(page.getByRole("heading",{name:"Ranking geral",exact:true})).toBeVisible();
 };
 const openTool=async(page,name)=>{
-  const selector=page.getByRole('combobox',{name:'Fluxo de compras',exact:true});
-  if(await selector.isVisible())return navigate(page,name);
-  const tools=page.locator('details.purchase-tools');
-  await tools.locator('summary').click();await tools.getByRole('button',{name,exact:true}).click();
+  await selectWorkspaceArea(page,'Fluxo de compras',name);
 };
 
 function prepareLinkedPurchase(state){
@@ -934,8 +929,8 @@ for(const [width,theme] of [[390,"marcell"],[390,"noite"],[1440,"marcell"],[1440
 for(const width of [390,1440])test(`WF03/WF04 vínculos, recorte e recebimento parcial em ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:1000});
  const app=await enter(page,{role:width===390?'compras':'admin',prepare:prepareLinkedPurchase});await selectWork(page);await navigate(page,'Cotar');
- if(width<768)await expect(page.getByRole('combobox',{name:'Fluxo de compras',exact:true}).getByRole('option',{name:'Pedidos (2)',exact:true})).toHaveCount(1);
- else await expect(page.getByRole('navigation',{name:'Fluxo de compras',exact:true}).getByRole('button',{name:/^Pedidos(?: \d+)?$/}).locator('small')).toHaveText('2');
+ await expect(workspaceAreaTab(page,'Fluxo de compras','Pedidos')).toHaveAccessibleName('Pedidos 2');
+ await expect(page.getByRole('navigation',{name:'Fluxo de compras',exact:true}).getByRole('button',{name:/^Pedidos(?: \d+)?$/}).locator('small')).toHaveText('2');
  await page.getByLabel('Buscar cotações',{exact:true}).fill('SC-001');
  await page.getByLabel('Situação da cotação',{exact:true}).selectOption('aberta');
  if(!await page.getByLabel('Data inicial',{exact:true}).isVisible())await page.getByRole('button',{name:/^Filtros/}).click();
@@ -1071,9 +1066,7 @@ const contractsFixture=state=>{
  state.pedidos[0].itens[0].contratoId="supply";state.pedidos[0].itens[0].contratoItemId="supply-item";
 };
 async function openContracts(page){
- const selector=page.getByRole("combobox",{name:"Fluxo de compras",exact:true});
- if(await selector.isVisible())await selector.selectOption({label:"Contratos e medições"});
- else {await page.locator(".purchase-tools summary").click();await page.getByRole("button",{name:"Contratos e medições",exact:true}).click();}
+ await selectWorkspaceArea(page,"Fluxo de compras","Contratos e medições");
 }
 for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440,'noite']])test(`contratos e medições: origem única e operação existente em ${width}px · ${theme}`,async({page},info)=>{
  await page.setViewportSize({width,height:width===390?844:900});
@@ -1116,7 +1109,7 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440
  await hub.getByRole("button",{name:"Registrar medição neste contrato",exact:true}).click();await expect(page.getByRole("heading",{name:"Terceirizados",exact:true})).toBeVisible();await expect(page.getByRole("dialog")).toBeVisible();await expect(page.getByRole("dialog").getByLabel("Data da medição",{exact:true})).toBeVisible();expect(app.state().medicoesTerc).toHaveLength(2);expect(app.state().pagsTerceiros).toHaveLength(1);expect(app.commands).toEqual([]);await page.keyboard.press("Escape");
  await page.getByRole("button",{name:"Voltar a Contratos e medições",exact:true}).click();await expect(hub).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);expect(app.errors).toEqual([]);
  await hub.scrollIntoViewIfNeeded();await page.screenshot({path:`artifacts/compras/contracts-${width}.png`});
- await topo(page).selectOption('b');await hub.getByRole("tab",{name:"Serviços e medições",exact:true}).click();await expect(hub).toContainText("Serviço de outra obra");await expect(hub).not.toContainText("Serviço elétrico QA");expect(app.commands).toEqual([]);
+ await chooseWork(page,'b');await hub.getByRole("tab",{name:"Serviços e medições",exact:true}).click();await expect(hub).toContainText("Serviço de outra obra");await expect(hub).not.toContainText("Serviço elétrico QA");expect(app.commands).toEqual([]);
 });
 // Desde 18/12/2026 Suprimentos lança contratos de terceirizados; medições continuam com a Engenharia.
 test("contratos e medições: Suprimentos consulta serviços e lança contrato, sem registrar medição",async({page})=>{
@@ -1156,9 +1149,7 @@ for(const width of [390,1440])test(`retornos, comparação e referência histór
  await expect(dossier).toHaveCount(0);expect(app.commands).toEqual([]);expect(app.errors).toEqual([]);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await page.screenshot({path:`artifacts/compras/roadmap-cotacao-${width}.png`,fullPage:true});
- const flowSelector=page.getByRole("combobox",{name:"Fluxo de compras",exact:true});
- if(await flowSelector.isVisible())await flowSelector.selectOption({label:"Preços por material"});
- else {await page.locator(".purchase-tools summary").click();await page.getByRole("button",{name:"Preços por material",exact:true}).click();}
+ await selectWorkspaceArea(page,"Fluxo de compras","Preços por material");
  await page.getByLabel("Material do histórico",{exact:true}).selectOption("cement");
  const download=page.waitForEvent("download");await page.getByRole("button",{name:"Exportar histórico filtrado para Excel",exact:true}).click();expect((await download).suggestedFilename()).toBe("historico-precos-material.xlsx");
  expect(app.commands).toEqual([]);expect(app.errors).toEqual([]);
@@ -1171,7 +1162,7 @@ test("fila por obra, múltiplas palavras, aprovação e retorno preservam o cont
   await page.getByRole("button",{name:"Comparar propostas · COT-001",exact:true}).click();
   await expect(page.getByRole("button",{name:"Adicionar cotação",exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Voltar à fila",exact:true}).click();
-  await expect(topo(page)).toHaveValue('a');
+  await expectWork(page,'a');
   await expect(page.getByLabel("Buscar na fila")).toHaveValue("central cimento");
   await page.getByRole("button",{name:"Limpar busca",exact:true}).click();
   await expect(page.getByLabel("Buscar na fila")).toHaveValue("");
@@ -1179,10 +1170,10 @@ test("fila por obra, múltiplas palavras, aprovação e retorno preservam o cont
   const filtros=queue.getByRole('button',{name:/^Filtros/});
   if(await filtros.isVisible())await filtros.click();
   await queue.getByLabel('Etapa do fluxo').selectOption('aprovacoes');
-  await expect(topo(page)).toHaveValue('a');
+  await expectWork(page,'a');
   await expect(page.locator(".purchase-queue-table tbody tr")).toHaveCount(1);
   await navigate(page,"Receber");
-  await expect(topo(page)).toHaveValue('a');
+  await expectWork(page,'a');
   await expect(page.locator(".purchase-queue-table tbody tr")).toHaveCount(1);
   await navigate(page,"Aprovações");
   await page.getByRole("button",{name:"Ver aprovação · SC-002"}).click();
@@ -1190,7 +1181,7 @@ test("fila por obra, múltiplas palavras, aprovação e retorno preservam o cont
   await expect(approval.getByText("Aguardando configuração",{exact:true})).toBeVisible();
   await approval.getByRole("button",{name:"Voltar à fila",exact:true}).click();
   await expect(page.getByRole("button",{name:"Consultar SC-002",exact:true})).toBeFocused();
-  await expect(topo(page)).toHaveValue('a');
+  await expectWork(page,'a');
   expect(app.commands).toEqual([]);
   expect(app.errors).toEqual([]);
 });
@@ -1451,15 +1442,12 @@ test("engenharia consulta propostas sem ganhar ações de decisão de Compras",a
 for(const width of [390,768,1280,1440])test(`layout, teclado e filtros em ${width}px`,async({page})=>{
   await page.setViewportSize({width,height:1000});const app=await enter(page);await selectWork(page);
   await expect(page.getByRole("button",{name:"Receber materiais · PC-001"})).toBeVisible();
-  if(width<768){
-    const selector=page.getByRole("combobox",{name:"Fluxo de compras",exact:true});
-    await expect(selector).toBeInViewport();
-    await expect(selector.locator('optgroup[label="Áreas de trabalho"] option')).toHaveCount(7);
-  }else{
-    await expect(page.getByRole("navigation",{name:"Fluxo de compras"}).getByRole("button")).toHaveCount(7);
-    for(const button of await page.getByRole("navigation",{name:"Fluxo de compras"}).getByRole("button").all()){
-      await button.scrollIntoViewIfNeeded();await expect(button).toBeInViewport();
-    }
+  // Em toda largura a mesma faixa com as 7 áreas de trabalho; no celular ela rola para o lado.
+  await expect(page.getByRole("combobox",{name:"Fluxo de compras",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("navigation",{name:"Fluxo de compras"})).toBeInViewport();
+  await expect(page.getByRole("navigation",{name:"Fluxo de compras"}).getByRole("button")).toHaveCount(7);
+  for(const button of await page.getByRole("navigation",{name:"Fluxo de compras"}).getByRole("button").all()){
+    await button.scrollIntoViewIfNeeded();await expect(button).toBeInViewport();
   }
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1);
   expect(overflow,"a página não deve transbordar horizontalmente").toBe(false);
@@ -1502,7 +1490,7 @@ test("comparativo por obra ordena por risco, abre a obra escolhida e explica a f
   await expect(page.getByText("2 de 2 obras sem orçamento de controle")).toBeVisible();
 
   await page.getByRole("button",{name:"Abrir compras de Residencial Horizonte",exact:true}).click();
-  await expect(topo(page)).toHaveValue('b');
+  await expectWork(page,'b');
   await expect(page.locator(".purchase-work-table")).toHaveCount(0);
   await expect(page.locator(".purchase-queue-table tbody tr")).toHaveCount(1);
   await expect(page.locator(".purchase-queue-table tbody tr").first()).toContainText("PC-003");
@@ -1514,7 +1502,8 @@ test("comparativo por obra ordena por risco, abre a obra escolhida e explica a f
     await openTool(page,"Orçado x comprado");
     // O menu fecha ao escolher e não cobre o conteúdo; o botão mostra onde você está.
     if(await tools.isVisible()){
-      await expect(tools.locator("summary")).toHaveText("Consultas e cadastros · Orçado x comprado");
+      // O resumo tem o nome curto (celular) e o completo (computador e leitor de tela).
+      await expect(tools.locator("summary span:not(.workspace-navigation__short)")).toHaveText("Consultas e cadastros · Orçado x comprado");
       await expect.poll(()=>tools.evaluate(element=>element.open)).toBe(false);
     }
   };
@@ -1522,11 +1511,11 @@ test("comparativo por obra ordena por risco, abre a obra escolhida e explica a f
   await expect(page.getByRole("status").filter({hasText:"Sem orçamento de controle."})).toBeVisible();
 
   // Em "Todas as obras" o orçado × comprado vira o comparativo, não um beco sem saída.
-  await topo(page).selectOption('');
+  await chooseWork(page,'');
   await openOrcado();
   await expect(page.getByRole("heading",{name:"Orçado × comprado por obra"})).toBeVisible();
   await page.getByRole("button",{name:"Abrir compras de Residencial Alameda",exact:true}).click();
-  await expect(topo(page)).toHaveValue('a');
+  await expectWork(page,'a');
   await expect(page.getByRole("status").filter({hasText:"Sem orçamento de controle."})).toBeVisible();
   expect(app.errors).toEqual([]);
 });
@@ -1578,7 +1567,7 @@ test("cabeçalho compacto mostra a primeira linha da fila em 1000 px e o menu n�
   const app=await enter(page);
   await selectWork(page);
   // Obra e ações ficam na barra de comandos, logo abaixo do título.
-  await expect(topo(page)).toHaveValue("a");await expect(page.getByRole("group",{name:"Comandos de Compras"}).locator("#cmp-escopo")).toContainText("Residencial Alameda");
+  await expectWork(page,"a");await expect(page.getByRole("group",{name:"Comandos de Compras"}).locator("#cmp-escopo")).toContainText("Residencial Alameda");
   const primeira=page.locator(".purchase-queue-table tbody tr").first();
   await expect(primeira).toBeVisible();
   const caixa=await primeira.boundingBox();
@@ -1767,7 +1756,7 @@ test("'Chegou' na tela da obra abre o mesmo recebimento de Compras, preenchido e
   const app=await enter(page);
   if(page.viewportSize().width<1100){
     await page.getByRole('button',{name:'Abrir Obras e projetos',exact:true}).click();
-    await page.getByRole('combobox',{name:'Telas de Obras e projetos',exact:true}).selectOption({label:'Obras'});
+    await openScreen(page,'Obras');
   }else{
     const sidebar=page.locator(".arcd-sidebar");
     const grupo=sidebar.locator(".nav-grp-hd").filter({hasText:/^Obras e projetos/});
@@ -2024,7 +2013,7 @@ for(const theme of ['marcell','noite'])test(`Curva e preços explica vínculos a
     state.obras.push({id:'c',name:'Obra sem orçamento',status:'active'});
     state.orcamentos.push({id:'draft-b',obraId:'b',nome:'Rascunho Horizonte',status:'rascunho',etapas:[],itens:[]});
   }});
-  await page.getByRole('combobox',{name:'Telas de Compras e suprimentos'}).selectOption({label:'Curva e preços'});
+  await openScreen(page,'Curva e preços');
   await expect(page.getByText('O que falta em cada obra',{exact:true})).toBeInViewport();
   const work=page.getByRole('listitem').filter({hasText:'Residencial Horizonte'});
   const withoutBudget=page.getByRole('listitem').filter({hasText:'Obra sem orçamento'});
@@ -2034,11 +2023,11 @@ for(const theme of ['marcell','noite'])test(`Curva e preços explica vínculos a
   await page.screenshot({path:info.outputPath('vinculos-curva.png')});
   await withoutBudget.getByRole('button',{name:'Abrir Orçamento',exact:true}).click();
   await expect(page.locator('.arcd-app-shell')).toHaveAttribute('data-tab','orc');
-  await expect(page.getByRole('combobox',{name:'Obra em foco'}).locator('option:checked')).toHaveText('Obra sem orçamento');
+  await withWorkContext(page,carimbo=>expect(carimbo.getByRole('combobox',{name:'Obra em foco'}).locator('option:checked')).toHaveText('Obra sem orçamento'));
   await page.getByRole('navigation',{name:'Retornar ao contexto anterior'}).getByRole('button').click();
   await work.getByRole('button',{name:'Abrir Planejamento',exact:true}).click();
   await expect(page.locator('.arcd-app-shell')).toHaveAttribute('data-tab','plan');
-  await expect(page.getByRole('combobox',{name:'Obra em foco'}).locator('option:checked')).toHaveText('Residencial Horizonte');
+  await withWorkContext(page,carimbo=>expect(carimbo.getByRole('combobox',{name:'Obra em foco'}).locator('option:checked')).toHaveText('Residencial Horizonte'));
   expect(app.commands).toEqual([]);
   expect(app.errors).toEqual([]);
 });
@@ -2085,9 +2074,7 @@ for(const width of [390,1280])test(`painel 'Uso da equipe' conta lançamentos, a
     state.notasFiscais=[{id:"nf-solta",obraId:"b",numero:"901",emissao:"2026-10-21",vencimento:"2026-11-21",valorBruto:640,status:"recebida",criadoPor:"Compradora QA"}];
   }});
   const tools=page.locator("details.purchase-tools");
-  const selector=page.getByRole("combobox",{name:"Fluxo de compras",exact:true});
-  if(await selector.isVisible())await selector.selectOption({label:"Mapa gerencial"});
-  else {await tools.locator("summary").click();await tools.getByRole("button",{name:"Mapa gerencial",exact:true}).click();}
+  await selectWorkspaceArea(page,"Fluxo de compras","Mapa gerencial");
   const painel=page.locator(".compras-management-map");
   await painel.getByRole("tab",{name:"Uso da equipe"}).click();
   const uso=painel.locator(".purchase-adoption");

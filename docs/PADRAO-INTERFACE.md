@@ -81,7 +81,7 @@ Ajuda revisada para importação de planilha/PDF, anexos do diário, câmera/gal
 
 ## Atalhos do RH — 01/11/2026
 
-Pendências do RH retoma o painel existente e usa os mesmos Button, Badge, campos e FlowTabs do sistema. A alteração de composição das abas pertence ao componente compartilhado: listas longas quebram em linhas no desktop; no celular permanece o seletor de áreas. Não criar versões locais para resolver o mesmo problema em cada módulo.
+Pendências do RH retoma o painel existente e usa os mesmos Button, Badge, campos e FlowTabs do sistema. A alteração de composição das abas pertence ao componente compartilhado. Desde 27/12/2026 a faixa de abas é a mesma no desktop e no celular (ver Navegação no celular). Não criar versões locais para resolver o mesmo problema em cada módulo.
 
 Toda alteração de linguagem visual deve valer para toda a ERP pela base comum. Tipografia, cores, espaçamentos e dimensões vêm dos tokens; estados e apresentação vêm dos controles. Composições e textos de uma tarefa podem pertencer ao domínio, sem redefinir o padrão visual. A regra também está em AGENTS.md.
 
@@ -187,7 +187,7 @@ A recuperação de falhas da fila geral usa `src/domains/sync/SaveRecovery.jsx` 
 
 Compras e Financeiro usam WorkspaceHeading e WorkspaceCommandBar, em src/design-system/patterns/WorkspaceCommandBar.jsx. O título e a navegação formam a identificação da área. A barra seguinte reúne escopo, consulta e ações; indicadores resumidos e resultados precedem a lista. Não repetir obra, exportação ou ação principal em outra faixa. Nenhum comando deve ser duplicado apenas para adaptar o celular.
 
-Submenus de áreas, abas e filtros de visão seguem o mesmo contrato em `src/design-system/patterns/submenus.css`. A seleção usa um filete inferior na cor do texto, com contagens tabulares e foco visível. Altura, tipografia e espaçamentos vêm da densidade compartilhada. No celular, os seletores existentes conservam sua função e as faixas horizontais têm altura de toque. Mudanças nesse padrão devem chegar a todas as implementações do mesmo controle.
+Submenus de áreas, abas e filtros de visão seguem o mesmo contrato em `src/design-system/patterns/submenus.css`. A seleção usa um filete inferior na cor do texto, com contagens tabulares e foco visível. Altura, tipografia e espaçamentos vêm da densidade compartilhada. No celular, `FlowTabs` e `WorkspaceNavigation` mostram a mesma faixa de abas, numa linha que rola para o lado, com altura de toque; o `TabRow` ainda usa o seletor. Mudanças nesse padrão devem chegar a todas as implementações do mesmo controle.
 
 Use `TabRow`, `TabsList`, `FlowTabs` ou `WorkspaceNavigation` conforme a navegação da tela. Grupos de filtros de visão que precisam de marcação própria usam `mrc-submenu`. Ajuste a posição do grupo em um contêiner da página e faça alterações visuais dos submenus no CSS compartilhado. O comando `npm run design:check`, também executado pelo lint, exige a regra comum e barra novas exceções nos seletores e elementos cobertos. O inventário `scripts/submenu-legacy.json` identifica regras anteriores e permite sua remoção. Preserve o inventário ao alterar a regra comum.
 
@@ -333,3 +333,13 @@ Aceite e cotação do fornecedor compartilham o cabeçalho de página e a aprese
 A pagar e A receber usam a mesma composição de tabela. A receita compartilhada `data-column-layout="queue"`, em `src/design-system/data/styles.css`, mantém as colunas Registro / obra, Vencimento, Saldo em aberto e Próxima ação estáveis entre consultas, sem depender do tamanho dos textos. As colunas opcionais continuam ocultáveis. A receita é explícita e não modifica matrizes ou outras tabelas com dimensionamento próprio.
 
 Na próxima ação, o botão precede a orientação. No celular, a lista conserva os cartões com a ação identificada pelo texto e os controles da escala comum; as proporções da tabela não se aplicam aos cartões. Não substituir rótulos por ícones nem criar tamanhos próprios por direção financeira.
+
+## Navegação no celular — 27/12/2026
+
+Decisão do responsável em 27/12/2026 (alternativa A da proposta em `C:/dev/mrc-ops/proposta-celular`). Vale abaixo de 1100 px para o topo e abaixo de 768 px para a faixa de abas. O computador não muda.
+
+- **Um controle por nível.** Topo: onde estou. Faixa de abas: áreas da tela. Barra inferior: setores. Não empilhar caixas de seleção para navegar.
+- **Topo em uma linha** (`MobileTitle` e `HeaderMore`, em `src/mobile/`, montados pelo shell). O título mostra a tela e, embaixo, a obra em foco (`WorkContextStamp resumo`). Tocar no título abre a folha com as telas do setor, o carimbo da Obra em foco e, quando existem, a empresa e a troca de perfil; escolher fecha a folha e o foco volta ao título. À direita ficam Ponto e Ajuda, só com ícone e nome acessível, e "Mais opções" (`RecordMore`), com Chat, Aparência e o horário do salvamento. Mensagem não lida aparece como ponto no botão e no nome dele. Salvo é só o ponto verde; o que não está salvo aparece escrito no topo.
+- **Faixa de abas** (`FlowTabs` e `WorkspaceNavigation`): os mesmos botões do computador, com contagem, numa linha que rola para o lado. `useScrollEdges` esmaece a borda com abas escondidas e traz a aba atual para a vista. As áreas menos usadas (`tools`) abrem em "Mais", presa na ponta da faixa; com uma delas aberta, o resumo mostra o nome dela. Não recriar caixa de seleção para áreas nem versão por módulo: o CSS fica em `patterns/submenus.css`.
+- Alvos de toque de 44 px, foco visível, Escape recolhe "Mais" e devolve o foco. Conferir em 390 × 844 e 320 × 568, nos temas Preciso e Noite, sem rolagem lateral da página.
+- Fora desta etapa: ação principal fixa acima da barra inferior, obra dita uma vez (Escopo e título da página), seta de voltar e abas dentro da obra, e o seletor do `TabRow`.
