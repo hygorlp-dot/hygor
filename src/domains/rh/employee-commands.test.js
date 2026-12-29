@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { resolveHistoricalEmployeeObraId } from "../ponto/permissions.js";
+import { needsInitialEmployeeLink } from "./employee-commands.js";
+import { employeeRelevantInPeriod, getAtt, getHolidayPayRule, getPayrollHolidays, getQ, isEmployeeEmployedOnDate, prIsWeekdayIso } from "../ponto/attendance-engine.js";
+import { createLaborCostEngine } from "../financeiro/labor-cost-engine.js";
+import { withoutLinkAdmittedScenario, withoutLinkExpected, withoutLinkScenario } from "../../fixtures/employee-without-link.js";
 import {
   applyEmployeeCommand,
   EMPLOYEE_COMMAND,
@@ -214,5 +218,31 @@ describe("desligamento de cadastro legado sem admissão conhecida", () => {
   });
   it("mantém a proteção de edição concorrente",()=>{
     expect(applyEmployeeCommand(state(),command(terminated(),2),now).reason).toMatch(/alterado por outra pessoa/);
+  });
+});
+
+// Cadastro sem vínculo registrado (29/12/2026): mesma fixture da Folha, do motor e do DRE do servidor.
+describe("Registrar admissão devolve o cadastro copiado ao ponto e ao custo", () => {
+  const quinzena = getQ(2026, 11).q2;
+  const custo = data => createLaborCostEngine({ getPayrollHolidays, getHolidayPayRule, getAttendance:getAtt, isEmployeeEmployedOnDate, isWeekdayIso:prIsWeekdayIso })
+    .calculateLaborCostByEmployee(data, quinzena).get("copiado") || 0;
+
+  it("antes não aparece nem custa; depois conta a partir da admissão, sem o feriado anterior", () => {
+    const data = withoutLinkScenario();
+    const [before] = data.employees;
+    expect(needsInitialEmployeeLink(before)).toBe(true);
+    expect(employeeRelevantInPeriod(data, before, quinzena)).toBe(false);
+    expect(custo(data)).toBe(0);
+
+    const result = applyEmployeeCommand(data, command({
+      ...before, active:true, status:"ativo", startDate:"2027-01-04", obra:"o1",
+    }, 1), "2027-01-04T11:00:00.000Z");
+    expect(result.ok, result.reason).toBe(true);
+    const admitted = result.data.employees[0];
+    expect(admitted).toMatchObject({ active:true, status:"ativo", startDate:"2027-01-04", endDate:"" });
+    const after = { ...result.data, attendance:withoutLinkAdmittedScenario().attendance };
+    expect(employeeRelevantInPeriod(after, admitted, quinzena)).toBe(true);
+    expect(quinzena.filter(date => isEmployeeEmployedOnDate(admitted, date, after))).toEqual(["2027-01-04", "2027-01-05"]);
+    expect(custo(after)).toBe(withoutLinkExpected.afterAdmission.copiado);
   });
 });

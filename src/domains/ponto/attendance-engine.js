@@ -47,8 +47,37 @@ export const getAtt=(data,employeeId,date)=>
 
 export const attStatus=(data,employeeId,date)=>getAtt(data,employeeId,date)?.status||null;
 
-export const isEmployeeEmployedOnDate=(employee,date)=>{
+// Cadastro inativo que nunca teve vínculo registrado: sem admissão e sem
+// desligamento. É como chegam os cadastros copiados de outra empresa (ARCD →
+// MRC, 17/12/2026) antes de "Registrar admissão". Quem está ativo ou tem
+// qualquer uma das datas não entra aqui e segue a regra das datas.
+export const hasNoRegisteredEmploymentLink=employee=>
+  employee?.active===false&&!employee.startDate&&!employee.endDate;
+
+// Sem datas no cadastro, a única evidência de trabalho é o ponto: o vínculo
+// vale do primeiro ao último dia com marcação (status ou hora extra). Preserva
+// o custo e os feriados de quem foi inativado em versões antigas sem data de
+// saída; observação sozinha não é trabalho.
+const attendanceSpan=(data,employee)=>{
+  let first="",last="";
+  for(const [date,raw] of Object.entries(data?.attendance?.[employee.id]||{})){
+    const record=normalizeAttendanceRecord(raw);
+    if(!record?.status&&!(Number(record?.ot||0)>0))continue;
+    if(!first||date<first)first=date;
+    if(!last||date>last)last=date;
+  }
+  return first?{first,last}:null;
+};
+
+// Fonte única do vínculo no dia (tela, Folha, motor de custo e DRE). Passe
+// `data` sempre que houver: sem ele, o cadastro sem vínculo registrado não
+// está empregado em dia nenhum.
+export const isEmployeeEmployedOnDate=(employee,date,data)=>{
   if(!employee)return false;
+  if(hasNoRegisteredEmploymentLink(employee)){
+    const span=attendanceSpan(data,employee);
+    return Boolean(span)&&date>=span.first&&date<=span.last;
+  }
   if(employee.startDate&&date<employee.startDate)return false;
   if(employee.endDate&&date>employee.endDate)return false;
   return true;
@@ -66,12 +95,12 @@ const employeeHasRecordInPeriod=(data,employee,days)=>
 
 export const employeeRelevantInPeriod=(data,employee,days)=>{
   if(!employee)return false;
-  return (days||[]).some(date=>isEmployeeEmployedOnDate(employee,date))
+  return (days||[]).some(date=>isEmployeeEmployedOnDate(employee,date,data))
     || employeeHasRecordInPeriod(data,employee,days);
 };
 
 export const employeeRelevantOnDate=(data,employee,date)=>
-  isEmployeeEmployedOnDate(employee,date)||Boolean(getAtt(data,employee?.id,date));
+  isEmployeeEmployedOnDate(employee,date,data)||Boolean(getAtt(data,employee?.id,date));
 
 const dateAtNoon=(year,monthIndex,day)=>new Date(year,monthIndex,day,12,0,0);
 const iso=date=>toLocalISODate(date);
@@ -262,7 +291,7 @@ export const getHolidayPayRule=(data,employee,holidayIso,holidays)=>{
       amount:missedBefore||missedAfter?0:Number(employee.dailyRate||0),
     };
   }
-  const employed=week.filter(date=>isEmployeeEmployedOnDate(employee,date));
+  const employed=week.filter(date=>isEmployeeEmployedOnDate(employee,date,data));
   const statusOn=date=>getAtt(data,employee.id,date)?.status||null;
   // O ponto lançado em feriado não conta como falta.
   const workdays=employed.filter(date=>!calendar.includes(date));
@@ -382,7 +411,7 @@ export const getObraAttendanceSummary=(data,date)=>{
   const employees=(data?.employees||[]).filter(employee=>employee.active!==false);
   return obras.map(obra=>{
     const team=employees.filter(employee=>
-      employee.obra===obra.id&&isEmployeeEmployedOnDate(employee,date));
+      employee.obra===obra.id&&isEmployeeEmployedOnDate(employee,date,data));
     const registeredEmployees=team.filter(employee=>
       isValidAttendanceStatus(getAttendanceStatusForDate(data,employee.id,date)));
     const missingEmployees=team.filter(employee=>

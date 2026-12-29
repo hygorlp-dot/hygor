@@ -60,7 +60,7 @@ export function calcFrequenciaMensalFuncionario(data, employee, meses = 12) {
     const dias = getDays(year, month).filter(prIsWeekdayIso);
     let presentes = 0, meiodia = 0, faltas = 0, semRegistro = 0, diasNoVinculo = 0;
     dias.forEach(dia => {
-      if (!isEmployeeEmployedOnDate(employee, dia)) return;
+      if (!isEmployeeEmployedOnDate(employee, dia, data)) return;
       diasNoVinculo++;
       const st = attStatus(data, employee.id, dia);
       if (st === "P") presentes++;
@@ -93,7 +93,7 @@ export function calcRankingFrequencia(data, meses = 3) {
   return (data.employees || []).map(emp => {
     let presentes = 0, meiodia = 0, faltas = 0, diasNoVinculo = 0;
     janela.forEach(dia => {
-      if (!isEmployeeEmployedOnDate(emp, dia)) return;
+      if (!isEmployeeEmployedOnDate(emp, dia, data)) return;
       diasNoVinculo++;
       const st = attStatus(data, emp.id, dia);
       if (st === "P") presentes++;
