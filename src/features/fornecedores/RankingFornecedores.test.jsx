@@ -81,14 +81,6 @@ it('CNPJ já cadastrado não oferece salvar: leva ao cadastro existente',async()
 
 const render=(dados,dispatch=vi.fn(async()=>({ok:true})))=>act(async()=>root.render(<RankingFornecedores data={dados} showToast={()=>{}} currentUser={{id:'u1',role:'admin'}} dispatchCommand={dispatch}/>));
 
-it('todos inativos: o vazio diz isso e mostra os inativos',async()=>{
-  await render({...data,fornecedores:[data.fornecedores[1]]});
-  const estado=container.querySelector('.arcd-feedback-state[data-state="empty"]');
-  expect(estado.textContent).toContain('Nenhum fornecedor ativo');
-  await act(async()=>[...estado.querySelectorAll('button')].find(b=>b.textContent==='Mostrar inativos').click());
-  expect(container.textContent).toContain('Fornecedor Inativo');
-});
-
 it('Editar na linha abre o cadastro; nome vazio mostra o erro no campo e não grava',async()=>{
   const dispatch=vi.fn(async()=>({ok:true}));
   await render(data,dispatch);
@@ -208,4 +200,31 @@ it('a nota acima dos indicadores diz o recorte local; o topo diz que a tela é d
 it('para o usuário vinculado a uma obra, a nota diz o acesso dele, sem "filtro desta tela"',async()=>{
   await act(async()=>root.render(<RankingFornecedores data={data} showToast={()=>{}} currentUser={{id:'u2',role:'engenheiro',obraId:'o1'}} dispatchCommand={async()=>({ok:true})}/>));
   expect(container.querySelector('#fornecedores-escopo').textContent).toBe('Escopo: Seu acesso · obra Obra Alfa · Últimos 12 meses');
+});
+
+it('sem cadastro, o vazio oferece Novo fornecedor, o mesmo nome da ação principal, e esconde como a nota é calculada',async()=>{
+  await act(async()=>root.render(<RankingFornecedores data={{...data,fornecedores:[]}} showToast={()=>{}} currentUser={{id:'u1',role:'admin'}} dispatchCommand={async()=>({ok:true})}/>));
+  const estado=container.querySelector('.arcd-feedback-state[data-state="empty"]');
+  expect(estado.querySelector('h3').textContent).toBe('Nenhum fornecedor cadastrado');
+  expect([...estado.querySelectorAll('button')].map(b=>b.textContent.trim())).toEqual(['Novo fornecedor']);
+  expect(container.textContent).not.toContain('Cadastrar fornecedor');
+  expect(container.textContent).not.toContain('Como a nota é calculada');
+});
+
+it('com cadastros escondidos pelo filtro Situação, o vazio diz que são os filtros e mostra os inativos',async()=>{
+  await act(async()=>root.render(<RankingFornecedores data={{...data,fornecedores:[data.fornecedores[1]]}} showToast={()=>{}} currentUser={{id:'u1',role:'admin'}} dispatchCommand={async()=>({ok:true})}/>));
+  const estado=container.querySelector('.arcd-feedback-state[data-state="empty"]');
+  expect(estado.querySelector('h3').textContent).toBe('Nenhum fornecedor com estes filtros');
+  expect(estado.textContent).not.toContain('cadastrado');
+  expect(estado.textContent).toContain('1 fornecedor está inativo, e Situação mostra só os ativos.');
+  await act(async()=>[...estado.querySelectorAll('button')].find(b=>b.textContent==='Mostrar inativos').click());
+  expect(container.textContent).toContain('Fornecedor Inativo');
+});
+
+it('Como a nota é calculada só aparece quando algum fornecedor tem nota',async()=>{
+  await act(async()=>root.render(<RankingFornecedores data={data} showToast={()=>{}} currentUser={{id:'u1',role:'admin'}} dispatchCommand={async()=>({ok:true})}/>));
+  expect(container.textContent).not.toContain('Como a nota é calculada');
+  const comNota={...data,pedidos:[{...data.pedidos[0],status:'recebido',itens:[{qtd:2,qtdRecebida:2,preco:50}]}]};
+  await act(async()=>root.render(<RankingFornecedores data={comNota} showToast={()=>{}} currentUser={{id:'u1',role:'admin'}} dispatchCommand={async()=>({ok:true})}/>));
+  expect(container.textContent).toContain('Como a nota é calculada');
 });
