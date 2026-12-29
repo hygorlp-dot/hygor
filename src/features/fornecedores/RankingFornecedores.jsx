@@ -14,7 +14,7 @@ import { MobileRecordList } from "../../design-system/data/MobileRecordList.jsx"
 import { RecordListPagination } from "../../design-system/data/RecordListPagination.jsx";
 import { useRecordPage } from "../../design-system/data/useRecordPage.js";
 import { RecordAction } from "../../design-system/primitives/RecordAction.jsx";
-import { FornecedorEditorPilot, comandoFornecedor } from "../../domains/compras/LegacySupport.jsx";
+import { ModalFornecedor, comandoFornecedor } from "../../domains/compras/LegacySupport.jsx";
 import { STATUS_PEDIDO, statusPedido, totalPedido } from "../../domains/compras/calculations";
 import { supplierOrderEvidence, supplierQuoteSamples } from "../../domains/compras/supplier-ranking-evidence.js";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
@@ -238,6 +238,6 @@ export function RankingFornecedores({data,showToast,currentUser,dispatchCommand}
       </section>
       <div className="supplier-detail-actions"><DesignSystemButton variant="quiet" onClick={()=>editar(selecionado.fornecedor)}><Ic n="edit"/> Editar cadastro</DesignSystemButton></div>
     </DesignSystemDialog>}
-    {fornModal&&<FornecedorEditorPilot form={fornModal} setForm={setFornModal} busy={enviando==="fornecedor"} onSave={f=>enviar("fornecedor",()=>salvarForn(f))}/>}
+    {fornModal&&<ModalFornecedor form={fornModal} setForm={setFornModal} busy={enviando==="fornecedor"} onSave={f=>enviar("fornecedor",()=>salvarForn(f))}/>}
   </div>;
 }
