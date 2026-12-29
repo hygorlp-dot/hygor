@@ -5102,7 +5102,7 @@ Use o botão Alterar aparência, com ícone de paleta no cabeçalho, para escolh
 
 ### Encontrar consultas e opções adicionais
 
-No computador, Consultas e cadastros em Compras e Mais áreas no Financeiro abrem opções complementares. Clique novamente ou use Escape para recolher o menu. No celular, toque em Mais, na ponta da faixa de abas.
+No computador, Consultas e cadastros em Compras e Mais áreas no Financeiro abrem opções complementares. Clique novamente ou use Escape para recolher o menu. No celular, toque em Mais, na faixa de abas.
 
 ### Acessar outros módulos no celular
 
@@ -5110,7 +5110,7 @@ Use Mais, na barra inferior, para abrir Mais módulos, ver sua conta e usar Sair
 
 ### Trocar de tela e de obra no celular
 
-O topo mostra a tela e, embaixo, a obra em foco. Toque no título para trocar de tela, de obra ou de empresa. Ao lado ficam Ponto (relógio), Ajuda e ⋯ (Mais opções), com Chat e Aparência; um ponto vermelho no ⋯ avisa de mensagem não lida.
+Toque no título, no topo, para trocar de tela, de obra ou de empresa. Chat e Aparência ficam em ⋯ (Mais opções); o ponto vermelho ali avisa de mensagem não lida.
 
 ### Usar os filtros
 
@@ -5122,7 +5122,7 @@ O aviso que aparece depois de salvar some sozinho; o de erro fica mais tempo. Di
 
 ### Conferir o salvamento
 
-No celular, o ponto verde no topo indica tudo salvo; se não, o topo escreve o motivo. Confira antes de sair da tela. Após falha, use Resolver salvamento no aviso da página ou no formulário aberto e aguarde a confirmação; não é preciso fazer outra edição. Sem conexão, mantenha a aba aberta até reconectar. Em aviso de sessão, acesso ou conflito, siga o motivo e copie as edições antes de sair. Para pagamentos e recebimentos, use Retomar trabalho salvo.
+No celular, o ponto verde no topo indica tudo salvo; confira antes de sair da tela. Após falha, use Resolver salvamento no aviso da página ou no formulário aberto e aguarde a confirmação; não é preciso fazer outra edição. Sem conexão, mantenha a aba aberta até reconectar. Em aviso de sessão, acesso ou conflito, siga o motivo e copie as edições antes de sair. Para pagamentos e recebimentos, use Retomar trabalho salvo.
 
 ### Consultar cuidados da ajuda
 

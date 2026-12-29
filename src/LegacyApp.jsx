@@ -179,7 +179,7 @@ import { reconciliationCategories } from "./domains/conciliacao/categories.js";
 
 import { gerarRelatorioCaixaObraPDF } from "./reports/work-cash-report.js";
 import { SAVE_QUEUE_STATE } from "./domains/sync/save-queue";
-import { SaveStatus, saveStatusText } from "./features/shell/SaveStatus.jsx";
+import { SaveStatus } from "./features/shell/SaveStatus.jsx";
 import { MobileTitle } from "./mobile/MobileTitle.jsx";
 import { HeaderMore } from "./mobile/HeaderMore.jsx";
 import { useWatermarkSpace } from "./features/shell/use-watermark-space.js";
@@ -943,7 +943,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
   // Telas do setor atual (e, em Obras, as obras ativas) para a folha que o título do celular abre.
   const obraNoMenu=tab==="obras"&&obrasMenuEngenharia.some(obra=>obra.id===obraAberta);
   const telasDoGrupo=isDesktop?[]:[
-    ...(activeGroup?.tabs||[]).map((id,index)=>({id,label:TAB_META[id]?.label||id,heading:index?undefined:"Telas",active:!obraNoMenu&&menuTabFor(tab,activeGroup.tabs)===id})),
+    ...(activeGroup?.tabs||[]).map(id=>({id,label:TAB_META[id]?.label||id,active:!obraNoMenu&&menuTabFor(tab,activeGroup.tabs)===id})),
     ...(activeGroup?.id==="eng_grp"?obrasMenuEngenharia.map((obra,index)=>({id:`obra:${obra.id}`,label:obra.name,heading:index?undefined:"Obras ativas",active:tab==="obras"&&obraAberta===obra.id})):[]),
   ];
 
@@ -1012,7 +1012,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
               {isDesktop ? <ThemeMenu /> : <>{salvamento}{pontoRapido}</>}
               <HelpButton pageId={tab} allowedTabs={allowedTabs}/>
               {isDesktop ? <><div className="app-header-chat-slot" data-chat-launcher-slot/>{salvamento}{pontoRapido}</>
-                : <HeaderMore unread={chatNaoLidas} status={saveStatusText(estadoSalvar,{lastSavedAt:ultimaSync,recoveryAvailable}).label}/>}
+                : <HeaderMore unread={chatNaoLidas}/>}
             </div>
           </div>
         </header>

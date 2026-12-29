@@ -63,15 +63,14 @@ it("trocar a obra na folha do título fecha a folha", async () => {
   await waitFor(() => !document.querySelector("[role=dialog]"));
 });
 
-it("Mais opções traz o espaço do Chat, Aparência e o salvamento por extenso", () => {
-  const container = render(<ThemeProvider><HeaderMore status="Salvo às 12:00" /></ThemeProvider>);
+it("Mais opções traz o espaço do Chat e Aparência", () => {
+  const container = render(<ThemeProvider><HeaderMore /></ThemeProvider>);
   const menu = container.querySelector("details.app-header-more");
   expect(menu.querySelector("summary").getAttribute("aria-label")).toBe("Mais opções");
   expect(menu.classList.contains("app-header-more--unread")).toBe(false);
   expect(menu.querySelector("[data-chat-launcher-slot]")).not.toBeNull();
   const aparencia = menu.querySelector('button[aria-label="Alterar aparência"]');
   expect(aparencia.textContent).toBe("Aparência");
-  expect(menu.textContent).toContain("Salvo às 12:00");
 
   // Aparência abre num diálogo, porque o botão some com o menu fechado.
   act(() => { menu.open = true; });
@@ -83,10 +82,10 @@ it("Mais opções traz o espaço do Chat, Aparência e o salvamento por extenso"
 });
 
 it("com mensagem não lida, Mais opções mostra o aviso e o nome diz quantas são", () => {
-  const container = render(<ThemeProvider><HeaderMore unread={1} status="Salvo às 12:00" /></ThemeProvider>);
+  const container = render(<ThemeProvider><HeaderMore unread={1} /></ThemeProvider>);
   const menu = container.querySelector("details.app-header-more");
   expect(menu.classList.contains("app-header-more--unread")).toBe(true);
   expect(menu.querySelector("summary").getAttribute("aria-label")).toBe("Mais opções · 1 mensagem não lida");
-  act(() => mounted.at(-1).root.render(<ThemeProvider><HeaderMore unread={3} status="Salvo às 12:00" /></ThemeProvider>));
+  act(() => mounted.at(-1).root.render(<ThemeProvider><HeaderMore unread={3} /></ThemeProvider>));
   expect(menu.querySelector("summary").getAttribute("aria-label")).toBe("Mais opções · 3 mensagens não lidas");
 });

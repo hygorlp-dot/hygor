@@ -413,12 +413,10 @@
 .arcd-topbar[data-compact] .app-quick-point__dot{top:var(--arcd-space-2) !important;right:var(--arcd-space-2) !important}
 /* Aviso de mensagem não lida no botão "Mais opções"; o nome do botão diz quantas são. */
 .app-header-more--unread>summary::after{content:"";position:absolute;top:var(--arcd-space-2);right:var(--arcd-space-2);width:var(--arcd-space-2);height:var(--arcd-space-2);border-radius:50%;background:var(--arcd-danger-text)}
-.app-header-more>div{min-width:12rem}
-.app-header-more>div>p{margin:0;padding:var(--arcd-space-2) var(--arcd-space-3);border-top:var(--arcd-border-width) solid var(--arcd-border-default);color:var(--arcd-text-secondary);font-size:var(--arcd-type-caption)}
 [data-theme] .app-header-more :is(.app-theme-button,.arcd-chat-launcher){justify-content:flex-start;gap:var(--arcd-space-2);width:100%;height:auto;min-height:var(--arcd-touch-target-min);padding-inline:var(--arcd-space-3);border-color:transparent;background:transparent}
 .app-header-more .app-header-action__label{display:inline}
 .app-header-more .arcd-chat-launcher__count{position:static;margin-inline-start:auto}
-/* Salvo fica só com o ponto (o horário está em "Mais opções"); o que não está salvo aparece escrito no topo. */
+/* Salvo fica só com o ponto (o horário está no nome do indicador); o que não está salvo aparece escrito no topo. */
 [data-theme] .arcd-topbar[data-compact] .app-save-status{min-width:0;padding-inline:var(--arcd-space-1)}
 [data-theme] .arcd-topbar[data-compact] .app-save-status-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .arcd-topbar[data-compact] .app-save-status:not([data-tone="success"]) .app-save-status-short{display:inline;font-size:var(--arcd-type-caption);color:var(--arcd-text-secondary)}
