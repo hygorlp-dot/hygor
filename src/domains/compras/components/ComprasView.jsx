@@ -2456,7 +2456,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
         layout={filaLayout} onLayoutChange={setFilaLayout} onMove={podeProcessar?(key,stage)=>moverCardKanban(key,({solicitacoes:'demanda',cotacoes:'cotacao',aprovacoes:'aprovacoes',pedidos:'pedido',recebimentos:'entrega'})[stage]):undefined}
         supplierName={nomeForn} supplierChargeLink={linkCobrancaDoGrupo}
         exportButton={linhas=>botaoExportar(aba,[planilhaFila(linhas)],`Exportar para Excel os ${contar(linhas.length,"registro","registros")} da lista`)}
-        emptyAction={<Button variant="secondary" onClick={abrirNovaSolicitacao}>Começar uma solicitação</Button>}
+        emptyAction={<Button variant="secondary" onClick={abrirNovaSolicitacao}>Nova solicitação</Button>}
         afterMetrics={porObra&&porObra.linhas.length>1?<PurchasesByWork model={porObra} onOpenWork={id=>abrirObra(id,"fila")}/>:null}/>}
 
       {aba==="mapa"&&<div className="compras-management-map" style={{display:"flex",flexDirection:"column",gap:"var(--arcd-space-2)"}}>

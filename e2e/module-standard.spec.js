@@ -47,7 +47,7 @@ test('Conciliação: botão de importação abre o seletor pelo teclado',async({
 });
 
 test('Fundamentos: ajustes centrais alcançam título e ação sem editar o módulo',async({page})=>{
- const errors=await enter(page,'cmp');const title=page.getByRole('heading',{name:'Compras',exact:true});const action=page.getByRole('button',{name:'Nova solicitação',exact:true});
+ const errors=await enter(page,'cmp');const title=page.getByRole('heading',{name:'Compras',exact:true});const action=page.getByRole('button',{name:'Nova solicitação',exact:true}).first();
  await expect(title).toHaveCSS('font-size','24px');
  await page.evaluate(()=>{
   const root=document.documentElement;

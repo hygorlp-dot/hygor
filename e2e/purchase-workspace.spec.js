@@ -171,7 +171,7 @@ for(const width of [390,1440])for(const theme of ['marcell','noite']){
   await page.addInitScript(value=>localStorage.setItem('arcd-theme',value),theme);
   const app=await enter(page,{prepare:state=>{state.solicitacoesCompra=[];state.orcamentos[0].etapas.push({id:"structure",nome:"ESTRUTURA",parentId:""},{id:"roof",nome:"COBERTURA",parentId:""});}});
   await selectWork(page);
-  await page.getByRole('button',{name:'Nova solicitação',exact:true}).click();
+  await page.getByRole('button',{name:'Nova solicitação',exact:true}).first().click();
   const form=page.getByRole('dialog',{name:'Solicitar materiais para Compras'});
   await form.getByLabel('Data necessária na obra *').fill('2026-10-31');
   await form.getByRole('button',{name:'Entrada assistida'}).click();
@@ -277,7 +277,7 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[768,'noite'],[1440,'m
   const dre=()=>buildRequestedDreProjectionRows(app.state(),scopes).map(row=>row.payload.totalCustos);
   const noOverflow=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   await selectWork(page);
-  await page.getByRole('button',{name:'Nova solicitação',exact:true}).click();
+  await page.getByRole('button',{name:'Nova solicitação',exact:true}).first().click();
   const requestForm=page.getByRole('dialog',{name:'Solicitar materiais para Compras'});
   await requestForm.getByLabel('Data necessária na obra *').fill('2026-10-31');
   await requestForm.getByRole('button',{name:'Entrada assistida'}).click();
@@ -1316,7 +1316,7 @@ for (const width of [390, 1440]) for (const theme of ["marcell", "noite"]) test(
 
 test("solicitação mantém preenchimento após falha e salva conversão e etapa ao tentar novamente",async({page})=>{
   const app=await enter(page,{failFirstRequest:true});await selectWork(page);
-  await page.getByRole("button",{name:"Nova solicitação",exact:true}).click();
+  await page.getByRole("button",{name:"Nova solicitação",exact:true}).first().click();
   const dialog=page.getByRole("dialog");
   await dialog.getByLabel("Data necessária na obra *").fill("2026-10-29");
   await dialog.getByRole("button",{name:"Adicionar somente a esta solicitação"}).click();
@@ -1357,7 +1357,7 @@ test("pedido salva rascunho, encontra material por palavras e confirma persistê
 
 test("catálogo reutiliza o material existente sem criar uma cópia",async({page})=>{
   const app=await enter(page);await selectWork(page);
-  await page.getByRole("button",{name:"Nova solicitação",exact:true}).click();
+  await page.getByRole("button",{name:"Nova solicitação",exact:true}).first().click();
   const dialog=page.getByRole("dialog");
   await dialog.getByLabel("Data necessária na obra *").fill("2026-10-29");
   await dialog.getByLabel("Pesquisar no catálogo").fill("ii cimento");
@@ -1461,7 +1461,7 @@ for(const width of [390,768,1280,1440])test(`layout, teclado e filtros em ${widt
 
 test("formulários no celular cabem na tela e protegem alterações ao sair",async({page})=>{
   await page.setViewportSize({width:390,height:844});const app=await enter(page);await selectWork(page);
-  await page.getByRole("button",{name:"Nova solicitação",exact:true}).click();
+  await page.getByRole("button",{name:"Nova solicitação",exact:true}).first().click();
   let dialog=page.getByRole("dialog");
   await dialog.getByRole("button",{name:"Adicionar somente a esta solicitação"}).click();
   await dialog.getByLabel("Descrição *").fill("Material de teste");
@@ -2246,7 +2246,7 @@ for(const [width,theme] of [[390,'marcell'],[390,'noite'],[1440,'marcell'],[1440
   const external=[];
   await page.route(/\/api\/(?:ai-agent|microsoft\/onedrive)$/,route=>{external.push(route.request().url());return route.abort();});
   await selectWork(page);
-  const openForm=page.getByRole('button',{name:'Nova solicitação',exact:true});
+  const openForm=page.getByRole('button',{name:'Nova solicitação',exact:true}).first();
   const dialog=page.getByRole('dialog',{name:'Solicitar materiais para Compras',exact:true});
   const source='Cimento CP II; 7; UN\nEntregar ao almoxarifado';
   const openImport=async()=>{
@@ -2314,7 +2314,7 @@ for(const width of [390,1440])test(`pedido colado: texto, print, revisão e recu
  let uploads=0;const analyses=[];
  await page.route('**/api/ai-agent',route=>{analyses.push(route.request().postDataJSON());return route.fulfill({json:{reply:JSON.stringify({obraId:'b',necessidade:'2026-10-30',itens:[{descricao:'CIMENTO CP II',quantidade:7,unidade:'UN'}],observacao:'Entregar no almoxarifado',alertas:[]})}});});
  await page.route('**/api/microsoft/onedrive',route=>{uploads++;return route.fulfill({status:uploads===1?503:200,json:uploads===1?{error:'Drive indisponível'}:{url:'https://example.test/print.png',item:{id:'qa-print'},path:'Compras/print.png'}});});
- await page.getByRole('button',{name:'Nova solicitação',exact:true}).click();const dialog=page.getByRole('dialog');
+ await page.getByRole('button',{name:'Nova solicitação',exact:true}).first().click();const dialog=page.getByRole('dialog');
  await dialog.getByLabel('Data necessária na obra *').fill('2026-10-29');
  await dialog.getByRole('button',{name:'Entrada assistida',exact:true}).click();
  const text=dialog.getByLabel('Texto do pedido ou print colado');
@@ -2353,7 +2353,7 @@ for(const width of [390,1440])test(`pedido colado: texto, print, revisão e recu
 test('pedido colado: falha de IA mantém texto e dados ausentes impedem formalização',async({page})=>{
  const app=await enter(page);await selectWork(page);let attempts=0;
  await page.route('**/api/ai-agent',route=>{attempts++;return route.fulfill({status:attempts===1?503:200,json:attempts===1?{error:'IA temporariamente indisponível'}:{reply:JSON.stringify({itens:[{descricao:'AREIA',quantidade:null,unidade:''}],alertas:['Conferir quantidade e unidade']})}});});
- await page.getByRole('button',{name:'Nova solicitação',exact:true}).click();const dialog=page.getByRole('dialog');
+ await page.getByRole('button',{name:'Nova solicitação',exact:true}).first().click();const dialog=page.getByRole('dialog');
  await dialog.getByLabel('Data necessária na obra *').fill('2026-10-29');
  await dialog.getByRole('button',{name:'Entrada assistida',exact:true}).click();
  const text=dialog.getByLabel('Texto do pedido ou print colado');await text.fill('Preciso de areia');

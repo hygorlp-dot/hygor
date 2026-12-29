@@ -623,7 +623,7 @@ export const HELP_GUIDES = [
   before:'Confirme a obra e o material necessário.',
   steps:[
    'Na Fila de trabalho, abra Filtros e escolha Tabela ou Kanban em Visualização. Na Tabela sem agrupamento, clique em Registro / obra ou Prazo para mudar a ordem. Busca, obra, etapa e prazo valem para as duas. A obra vem do topo (Obra em foco) e vale também para Financeiro, Estoque, Planejamento e Diário de obra; Escopo, acima da fila, diz a obra da tela.',
-   'Sem compras na fila, use Começar uma solicitação: é o primeiro passo de toda compra. Antes, confira o estoque e os pedidos em aberto.',
+   'Sem compras na fila, use Nova solicitação: é o primeiro passo de toda compra. Antes, confira o estoque e os pedidos em aberto.',
    'Clique no código para abrir a ficha rápida e use a Próxima ação para continuar. Analisar solicitação leva à solicitação em Solicitar; confira o número destacado antes de agir.',
    'Compare as propostas e condições, registre a decisão e acompanhe o pedido. Aprovações pendentes ficam sinalizadas, sem impedir o andamento.',
    'Registre a entrega física para dar entrada no estoque. Vincule a nota e registre os pagamentos reais quando ocorrerem; essas etapas podem acontecer em outra ordem.',
@@ -761,8 +761,8 @@ export const HELP_GUIDES = [
    'Confira contatos, identificação e informações disponíveis.',
    'Consulte as avaliações e o histórico para apoiar a escolha na compra.',
    obrasPasso9,
-   'No celular, use Buscar fornecedor e abra Obra, período e situação para alterar o recorte; o Escopo repete o recorte e a Obra em foco não muda. No ranking, confira o período e a quantidade de pedidos. Toque no nome do fornecedor para ver a nota, as propostas e os documentos de frete da amostra. Em Pedidos da amostra, expanda um pedido para conferir o valor, a cotação vinculada, o prazo cotado e as remessas recebidas com data prevista. Use Abrir pedido, quando disponível, para consultar os itens e os recebimentos na ficha de Compras. Abra Como a nota é calculada para consultar os critérios. Uma nota com poucos registros tem uma base limitada.',
-   'Sem nenhum cadastro, o ranking mostra Nenhum fornecedor cadastrado; use Cadastrar fornecedor. Se todos estiverem inativos, use Mostrar inativos. Para ver ativos e inativos juntos, use Situação; os inativos aparecem sem posição. Se o CNPJ já estiver cadastrado, use Abrir cadastro existente; o sistema não aceita dois cadastros com o mesmo CNPJ. Se a busca não achar ninguém, use Limpar busca. Obra e Período mudam as notas, não quais fornecedores aparecem.',
+   'No celular, use Buscar fornecedor e abra Obra, período e situação para alterar o recorte; o Escopo repete o recorte e a Obra em foco não muda. No ranking, confira o período e a quantidade de pedidos. Toque no nome do fornecedor para ver a nota, as propostas e os documentos de frete da amostra. Em Pedidos da amostra, expanda um pedido para conferir o valor, a cotação vinculada, o prazo cotado e as remessas recebidas com data prevista. Use Abrir pedido, quando disponível, para consultar os itens e os recebimentos na ficha de Compras. Quando algum fornecedor tiver nota, abra Como a nota é calculada para consultar os critérios. Uma nota com poucos registros tem uma base limitada.',
+   'Sem nenhum cadastro, o ranking mostra Nenhum fornecedor cadastrado; use Novo fornecedor. Se todos estiverem inativos, aparece Nenhum fornecedor com estes filtros; use Mostrar inativos. Para ver ativos e inativos juntos, use Situação; os inativos aparecem sem posição. Se o CNPJ já estiver cadastrado, use Abrir cadastro existente; o sistema não aceita dois cadastros com o mesmo CNPJ. Se a busca não achar ninguém, use Limpar busca. Obra e Período mudam as notas, não quais fornecedores aparecem.',
   ],
   result:'Você encontrou o fornecedor correto e seus dados de contato.',
   attention:'O histórico apoia a decisão; confira também preço, prazo e condições da proposta atual.',
@@ -773,7 +773,7 @@ export const HELP_GUIDES = [
   purpose:'Comparar consumo previsto, compras e histórico de preços.',
   before:'Selecione a obra e os materiais que quer analisar.',
   steps:[
-   'Com o filtro Obra, classe ABC, prazos, indicadores e economia são só dessa obra; a quantidade de todas as obras aparece ao lado. O Escopo, acima dos indicadores, repete o filtro; ele não muda a Obra em foco.',
+   'Com o filtro Obra, classe ABC, prazos, indicadores e economia são só dessa obra; a quantidade de todas as obras aparece ao lado. O Escopo, acima dos indicadores, repete o filtro; ele não muda a Obra em foco. Sem material na curva, os filtros não aparecem e o Escopo mostra o que a tela abrange.',
    'Escolha a consulta de curva, preços ou alertas.',
    'Se a curva estiver vazia por causa de uma só obra, o aviso Nenhum material na curva diz o que falta nela. Com várias obras, abra O que falta em cada obra e confira cada uma. Use Abrir Orçamento ou Abrir Planejamento para consultar a obra, se seu perfil permitir.',
    'Localize o material e confira unidade, período e fornecedor. Compare registros equivalentes e consulte a origem quando houver diferença.',

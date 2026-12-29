@@ -107,10 +107,11 @@ it('filtro salvo antigo pelo nome vira o id quando o nome é único; nome repeti
   expect(kpi('Compra atrasada')).toBe('1');
 });
 
-it('a nota de escopo aparece também com a curva vazia',async()=>{
+it('com a curva vazia, sem filtros na tela, a nota diz o que a tela mostra e não fala em filtro',async()=>{
   await abrir({obras:[{id:'o1',name:'Obra Alfa'}]});
   expect(container.textContent).toContain('Nenhum material na curva');
-  expect(escopo().textContent).toBe('Escopo: Todas as obras · filtro desta tela; a Obra em foco não muda');
+  expect(container.querySelector('select')).toBeNull();
+  expect(escopo().textContent).toBe('Escopo: Todas as obras · A Obra em foco não filtra esta tela');
 });
 
 it('as obras com o mesmo nome são filtradas pelo id, sem misturar as duas',async()=>{
