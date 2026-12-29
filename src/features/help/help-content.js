@@ -4,7 +4,7 @@ import {PURCHASE_HELP,FINANCE_HELP,WORK_HELP} from './help-topics.js';
 // edite o guia dela aqui, sem acrescentar textos por fora. Trechos iguais em mais de
 // um guia ficam nas constantes abaixo. Depois, execute npm run manual:generate.
 export {PURCHASE_HELP,FINANCE_HELP,WORK_HELP};
-export const HELP_REVIEWED_AT = '28/12/2026';
+export const HELP_REVIEWED_AT = '29/12/2026';
 export const HELP_INTERFACE_GUIDE = [
  ['Achar na cotação o insumo criado em Cadastros','Em Compras, em Adicionar cotação, use Pesquisar no catálogo: digite parte do nome ou o código do insumo cadastrado em Cadastros, em Insumos, e selecione-o. Ele ocupa a primeira linha de item ainda vazia ou cria outra. Insumos inativos não aparecem.'],
  ['Quando o aparelho de ponto fala com o MARCELL','A batida é enviada na hora em que é registrada. Parado, o aplicativo verifica o cadastro e a Fila do aparelho a cada hora, de segunda a sexta, das 7h às 18h. Por isso, em Ponto eletrônico (app), Aparelhos da obra, à noite e no fim de semana é normal aparecer Sem contato há algumas horas. Em horário de trabalho, confira a internet do aparelho.'],
@@ -468,7 +468,7 @@ export const HELP_GUIDES = [
    'Use Novo orçamento para cadastrar. Ao vincular a obra, Cliente, Local / Endereço e Área construída vêm dela; confira os valores e a base de preços. Em Copiar de outra obra, confira a obra e o orçamento de origem. Itens sem etapa entram em Sem etapa — conferir: mova cada um para a etapa correta antes de aprovar.',
    'Cadastre até seis níveis de etapas.',
    'Para incluir um serviço, use + Adicionar item na barra da planilha e escolha a Etapa que recebe o item, ou use Mais ações da etapa → Adicionar item, que já traz a etapa escolhida.',
-   'Revise unidade, quantidade, composição e preço. Unit. sem BDI é o custo que você digita; Unit. com BDI e Total com BDI são calculados com o BDI (Benefícios e Despesas Indiretas) da linha. Use Ver composição, junto ao total, para conferir custo direto, BDI e valor por metro quadrado.',
+   'Revise unidade, quantidade, composição e preço. Unit. sem BDI é o custo que você digita; fora da edição, ele aparece em reais, como os demais valores, e ao clicar volta ao número para editar; Unit. com BDI e Total com BDI são calculados com o BDI (Benefícios e Despesas Indiretas) da linha. Use Ver composição, junto ao total, para conferir custo direto, BDI e valor por metro quadrado.',
    'Use Buscar itens por código ou descrição para localizar um item; os totais continuam sendo do orçamento completo. No celular, esses comandos ficam em Opções da planilha.',
    'Em Análises e ferramentas, abra Conferência do orçamento inteiro. Use Tipo de ocorrência para ver A medir, A cotar ou Fora do escopo e selecione a ocorrência para revisar a linha.',
    'Em uma versão editável, use Excluir do escopo somente depois de confirmar que o serviço não faz parte da obra. Informe o Motivo da exclusão. Fora do escopo mostra o responsável e permite Reincluir no escopo. Enquanto houver serviços a medir ou a cotar, o valor aparece como Total parcial na tela, no PDF e no Excel.',
@@ -889,7 +889,7 @@ export const HELP_GUIDES = [
    'Localize ou cadastre o contrato conforme sua permissão.',
    'Confira escopo, valores, itens e documentos.',
    'Acompanhe medições e saldos no contrato correto. Custo semanal só aparece quando há contrato pago por semana. Vincular e conferir exige nota fiscal e medição da mesma obra, inclusive nos rateios.',
-   'No celular, a consulta começa pela lista de contratos. Use os filtros de contratos também no Kanban. Abra Aprovações pendentes para revisar a fila. Saldo das etapas usa os valores das etapas cadastradas; se houver divergência com o contrato, confira a origem antes de corrigir o cadastro.',
+   'No Quadro e no Cadastro, o valor em destaque do contrato é o valor contratado; logo abaixo, no Cadastro, aparece o valor devido por medições ainda não pagas. No celular, a consulta começa pela lista de contratos. Use os filtros de contratos também no Kanban. Abra Aprovações pendentes para revisar a fila. Saldo das etapas usa os valores das etapas cadastradas; se houver divergência com o contrato, confira a origem antes de corrigir o cadastro.',
    'Os perfis Administração, Engenharia, RH, Financeiro e Suprimentos podem lançar contratos. Use Novo contrato, escolha a obra, preencha o prestador, o tipo de contrato e os valores e salve. Para o mesmo prestador em outra obra, use Outra obra no cartão do contrato. Suprimentos não lança medições nem pagamentos: as medições ficam com a Engenharia, e a aprovação e o pagamento, com o Financeiro.',
    'Digite o percentual com ponto ou vírgula, ou ajuste a barra deslizante. A tela mostra até duas casas decimais, mas o cálculo usa a precisão completa.',
    'No quadro, mover para Concluído ou Paralisado pede confirmação e tira o contrato dos ativos.',
@@ -1312,6 +1312,7 @@ export const HELP_GUIDES = [
    'Em Relatório de compras, use De e Até para filtrar pela data do pedido. Use Obra e Quem pagou para refinar a consulta. Total pago inclui pagamentos parciais; Saldo a pagar é o restante.',
    'Quando houver impressão ou exportação, confira a prévia antes de compartilhar.',
    'Em Painel analítico, Mão de obra com VT/VR soma a mão de obra própria, com encargos e provisões, e os benefícios VT/VR (vale-transporte e vale-refeição) do período. Não inclui materiais, terceirizados nem equipamentos: para o custo completo da obra, use o DRE obras. A lista por profissional usa o mesmo cálculo, sem VT/VR, e soma esse valor: depois dos dez maiores vêm Outros profissionais e Histórico arquivado.',
+   'Os trabalhadores de cada obra seguem a lotação do cadastro na data, com as transferências, como no Modo TV; MEI fica fora, porque não registra ponto. Dias sem ponto soma, por pessoa da equipe, os dias corridos do mês até hoje sem registro, sem contar feriados. Por isso não é o mesmo número do Dashboard, que mostra quantas pessoas estão sem ponto hoje.',
   ],
   result:'Você consulta ou exporta os dados da obra e do mês escolhidos em cada relatório.',
   attention:'Confira a obra e o período antes de comparar totais de relatórios diferentes. VT/VR é vale-transporte e vale-refeição.',
