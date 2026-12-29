@@ -2,6 +2,8 @@ import React,{act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import MedicoesView from './MedicoesView.jsx';
+import {WorkflowContext} from '../../../features/workflow/WorkflowNavigation.jsx';
+import {sessionContext} from '../../../lib/session-context.js';
 
 let root,container;
 beforeEach(()=>vi.stubGlobal('matchMedia',vi.fn(()=>({matches:false,addEventListener:vi.fn(),removeEventListener:vi.fn()}))));
@@ -265,4 +267,37 @@ it('a prévia de gerar parcelas conta só as novas, soma só o valor delas e ger
   act(()=>document.querySelector('[role=dialog] input[type=checkbox]').click());
   expect(document.querySelector('[role=dialog]').textContent).toMatch(/Total a gerar: R\$\s?1\.500,00[\s\S]*3 parcelas novas/);
   expect(botao('Gerar 3 parcelas').disabled).toBe(false);
+});
+
+// Crítica Impeccable 4: escopo único, atalho para o valor do contrato e "Recebimentos confirmados".
+const semContrato={id:'o',name:'Obra A',contractType:'fixed_labor',billingType:'mensal_fixo'};
+const comFluxo=(navigate,role,obra=semContrato)=>{
+  container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  act(()=>root.render(<WorkflowContext.Provider value={{navigate,intent:null,scopes:{}}}><MedicoesView data={{obras:[obra],medicoes:[],medicoesObra:[]}} currentUser={{id:'u',role}} showToast={()=>{}}/></WorkflowContext.Provider>));
+};
+const botaoTexto=texto=>[...container.querySelectorAll('button')].find(b=>b.textContent.trim()===texto);
+it('Escopo diz a obra e que o seletor local troca a Obra em foco; o quadro não repete o nome',()=>{
+  mount(semContrato);
+  expect(container.querySelector('#medicoes-escopo')?.textContent).toBe('Escopo: Obra A · segue a Obra em foco. Trocar aqui também troca a Obra em foco');
+  expect(container.querySelector('.mrc-kpi-strip').getAttribute('aria-describedby')).toBe('medicoes-escopo');
+  expect(container.querySelector('.mrc-box').textContent).not.toContain('Obra A');
+  expect(kpi('Recebido').querySelector('.mrc-kpi__detail').textContent).toBe('Recebimentos confirmados');
+});
+it('sem valor de contrato, o administrador abre o cadastro da obra já em edição',()=>{
+  sessionContext.removeItem('arcd_editar_obra');
+  const navigate=vi.fn();
+  comFluxo(navigate,'admin');
+  act(()=>botaoTexto('Informar valor do contrato').click());
+  expect(navigate).toHaveBeenCalledWith('obras',{obraId:'o'});
+  expect(sessionContext.getItem('arcd_editar_obra')).toBe('o');
+  sessionContext.removeItem('arcd_editar_obra');
+});
+it('quem não edita obras não recebe o atalho do valor do contrato',()=>{
+  comFluxo(vi.fn(),'financeiro');
+  expect(botaoTexto('Informar valor do contrato')).toBeUndefined();
+  expect(kpi('Falta receber do contrato').textContent).toContain('Informe o valor no cadastro da obra');
+});
+it('com contrato informado não há atalho para informar o valor',()=>{
+  comFluxo(vi.fn(),'admin',{...semContrato,contractValue:1000});
+  expect(botaoTexto('Informar valor do contrato')).toBeUndefined();
 });
