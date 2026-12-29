@@ -1,7 +1,11 @@
 import {test,expect} from '@playwright/test';
 import {DEFAULT_THEME} from '../src/design-system/themes/themeRegistry.js';
 import {data,profile} from '../scripts/fixtures/workflow-priorities-data.mjs';
-import {openFinanceModule,selectFinanceArea} from '../scripts/finance-browser-navigation.mjs';
+import {openFinanceModule,selectFinanceArea} from './helpers/finance-navigation.js';
+import {compactShell,openAppearance} from './helpers/workspace-navigation.js';
+
+// Aparência: popover no computador; abaixo de 1100 px, diálogo aberto por "Mais opções".
+const appearancePanel=page=>compactShell(page)?page.getByRole('dialog',{name:'Alterar aparência',exact:true}):page.locator('.theme-menu');
 
 async function enter(page){
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -22,10 +26,10 @@ async function purchases(page){
   await expect(page.locator('.purchase-workspace')).toBeVisible();
 }
 async function appearance(page,theme,density='comfortable'){
-  await page.getByRole('button',{name:'Alterar aparência',exact:true}).click();
-  await page.locator('.theme-menu').getByLabel('Tema',{exact:true}).selectOption(theme);
-  await page.locator('.theme-menu').getByLabel('Densidade',{exact:true}).selectOption(density);
-  await page.keyboard.press('Escape');
+  await openAppearance(page);
+  await appearancePanel(page).getByLabel('Tema',{exact:true}).selectOption(theme);
+  await appearancePanel(page).getByLabel('Densidade',{exact:true}).selectOption(density);
+  await page.keyboard.press('Escape');await expect(appearancePanel(page)).toBeHidden();
   await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
 }
 async function fits(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1)).toBe(false);}

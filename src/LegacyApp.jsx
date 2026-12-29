@@ -17,7 +17,6 @@ import { ObraDetalhe } from './features/obra/ObraDetalhe.jsx';
 import { Dashboard, DashboardEngenheiro } from './features/dashboard/Dashboard.jsx';
 import { DEFAULT, normalizeData } from './domains/data/normalize-data.js';
 import G from './features/shell/legacy-global.css?inline';
-import { BrandMark } from './features/shell/BrandMark.jsx';
 import { DesktopSidebar } from './features/shell/DesktopSidebar.jsx';
 import {DREEmpresa} from './features/dre/DreEmpresa.jsx';
 export {CATS_DESP} from './features/dre/DreEmpresa.jsx';
@@ -50,7 +49,6 @@ import PaymentReversalDialog from './features/financeiro/PaymentReversalDialog.j
 import PendingOperations from './features/workflow/PendingOperations.jsx';
 import {useQueuePreferences} from './features/workflow/useQueuePreferences.js';
 import {SidebarResize, useSidebarWidth} from './design-system/patterns/SidebarResize.jsx';
-import {SelectControl} from './design-system/primitives/Select.jsx';
 import {RecordAction} from './design-system/primitives/RecordAction.jsx';
 import {ChoiceControl} from './design-system/primitives/ChoiceControl.jsx';
 import {Button as StandardButton} from './components/ui/button.jsx';
@@ -181,6 +179,8 @@ import { reconciliationCategories } from "./domains/conciliacao/categories.js";
 import { gerarRelatorioCaixaObraPDF } from "./reports/work-cash-report.js";
 import { SAVE_QUEUE_STATE } from "./domains/sync/save-queue";
 import { SaveStatus } from "./features/shell/SaveStatus.jsx";
+import { MobileTitle } from "./mobile/MobileTitle.jsx";
+import { HeaderMore } from "./mobile/HeaderMore.jsx";
 import { useWatermarkSpace } from "./features/shell/use-watermark-space.js";
 import { useWorkspaceSaving } from "./features/workflow/use-workspace-saving.js";
 import { OPERATIONAL_COMMAND } from "./domains/sync/operational-commands";
@@ -776,6 +776,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
     setWorkContextObra(propria);
   },[currentUser?.obraId,obrasMenuEngenharia]);
 
+  const [chatNaoLidas,setChatNaoLidas]=useState(0);
   const hasSubTabs   = activeGroup?.tabs.length > 1 ||
     (activeGroup?.id==="eng_grp" && obrasMenuEngenharia.length>0);
 
@@ -788,7 +789,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
   const [sidebarResizing, setSidebarResizing] = useState(false);
   const SIDEBAR_W = sidebarCompacta ? 68 : sidebarWidth;
   // No desktop a navegação vira sidebar → não há barra inferior ocupando espaço
-  const navHeight  = isDesktop ? 0 : (hasSubTabs&&!operationalWorkspace ? 132 : 80);
+  const navHeight  = isDesktop ? 0 : 80;
   // Em monitor ultrawide (21:9, 34"), esticar o conteúdo até a borda deixa a
   // linha de texto longa demais e os cards deformados. O teto de 1440px mantém
   // a leitura confortável e centraliza o conteúdo, sem deixar a tela "vazia":
@@ -870,8 +871,9 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
     attendanceQueueRef.current?.destroy();attendanceQueueRef.current=null;
     return true;
   };
+  // A folha do título do celular é onde ficam a empresa e o perfil: ela não conta como edição aberta.
   const podeTrocarContexto=()=>{
-    if(hasWorkspaceEditor()||document.querySelector('.arcd-modal-panel,[role="dialog"]')||saveQueueRef.current?.hasPending()||isProtectingEdits()||hasMemoryEdits()||operationalInFlightRef.current||attendanceCommandInFlightRef.current||attendanceQueueRef.current?.hasPending()||recoveryAvailable){
+    if(hasWorkspaceEditor()||document.querySelector('.arcd-modal-panel,[role="dialog"]:not(:has(.app-header-title__context))')||saveQueueRef.current?.hasPending()||isProtectingEdits()||hasMemoryEdits()||operationalInFlightRef.current||attendanceCommandInFlightRef.current||attendanceQueueRef.current?.hasPending()||recoveryAvailable){
       showToast('Conclua a edição e resolva os envios pendentes antes de continuar.','error');return false;
     }
     return true;
@@ -915,6 +917,35 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
     onSessionEnded();
   };
 
+  // Peças do topo usadas nas duas composições (computador e celular).
+  const contextoDoTopo=<>
+    {currentUser.companyIsolationEnabled&&<CompanySelector companyId={activeCompany()} canSwitch={podeTrocarEmpresa} busy={switchingCompany} onChange={escolherEmpresa}/>}
+    {currentUser.financeAccess===true&&<StandardButton variant="secondary" size="sm" onClick={trocarPerfil} disabled={switchingCompany}>
+      {currentUser.role==="financeiro"?"Voltar a Compras":"Entrar em Financeiro"}
+    </StandardButton>}
+    <WorkContextStamp obras={obrasDoTopo} todasObras={data?.obras||[]} obraUsuario={currentUser?.obraId||""}/>
+  </>;
+  const salvamento=<SaveStatus state={estadoSalvar} lastSavedAt={ultimaSync} recoveryAvailable={recoveryAvailable}/>;
+  const pontoRapido=allowedTabs.includes("ponto") && (
+    <Button variant="secondary"
+      className="app-quick-point"
+      aria-label="Abrir Ponto"
+      aria-current={tab==="ponto"?"page":undefined}
+      onClick={() => irPara("ponto")}
+    >
+      <Ic n="clock" s={13}/> <span className="app-quick-label">Ponto</span>
+      {pontoPending && tab!=="ponto" && (
+        <span className="app-quick-point__dot" style={{ position:"absolute", top:-4, right:-4, width:9, height:9, background:C.red, borderRadius:"var(--arcd-radius-pill)", border:`2px solid ${C.bg}` }}/>
+      )}
+    </Button>
+  );
+  // Telas do setor atual (e, em Obras, as obras ativas) para a folha que o título do celular abre.
+  const obraNoMenu=tab==="obras"&&obrasMenuEngenharia.some(obra=>obra.id===obraAberta);
+  const telasDoGrupo=isDesktop?[]:[
+    ...(activeGroup?.tabs||[]).map(id=>({id,label:TAB_META[id]?.label||id,active:!obraNoMenu&&menuTabFor(tab,activeGroup.tabs)===id})),
+    ...(activeGroup?.id==="eng_grp"?obrasMenuEngenharia.map((obra,index)=>({id:`obra:${obra.id}`,label:obra.name,heading:index?undefined:"Obras ativas",active:tab==="obras"&&obraAberta===obra.id})):[]),
+  ];
+
   return (
     <SaveRecoveryContext.Provider value={recoveryContext}>
       <style>{G}</style>
@@ -947,17 +978,17 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
         {/* A navegação acompanha a página; somente um conflito de salvamento
             mantém o aviso visível até a resolução. */}
         <div className="app-header-region" style={{ position:conflito?"sticky":"relative", top:conflito?0:undefined, zIndex:50 }}>
-        <header className="no-print arcd-topbar" style={{
+        <header className="no-print arcd-topbar" data-compact={isDesktop?undefined:true} style={{
           background:"var(--arcd-surface-card)",
           borderBottom:`var(--arcd-border-width) solid var(--arcd-border-default)`,
           boxShadow:"none",
         }}>
           <div className="app-header-inner" style={{ maxWidth:maxConteudo, margin:"0 auto", padding: isDesktop ? "var(--arcd-space-3) var(--arcd-space-5)" : "var(--arcd-space-2) var(--arcd-space-3)", display:"flex", justifyContent:"space-between", alignItems:"center", gap:"var(--arcd-space-2)" }}>
-            <div className="app-header-context" style={{ display:"flex", alignItems:"center", gap:"var(--arcd-space-3)" }}>
+            {/* Celular: uma linha só. O título diz a tela e a obra, e abre a troca de tela, de obra e de empresa. */}
+            {isDesktop ? <div className="app-header-context" style={{ display:"flex", alignItems:"center", gap:"var(--arcd-space-3)" }}>
               {/* No desktop a marca vive na sidebar - repetir aqui é ruído */}
-              {!isDesktop && <BrandMark compact/>}
               {/* Breadcrumb */}
-              {(isDesktop||!operationalWorkspace)&&<div className="app-breadcrumb" style={{ display:"flex", alignItems:"center", gap:"var(--arcd-space-1)" }}>
+              <div className="app-breadcrumb" style={{ display:"flex", alignItems:"center", gap:"var(--arcd-space-1)" }}>
                 <span style={{ fontSize:"var(--arcd-type-label)", color:activeGroup?.color, fontWeight:600, textTransform:"uppercase", letterSpacing:.8 }}>
                   {activeGroup?.label}
                 </span>
@@ -969,51 +1000,19 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
                     </span>
                   </>
                 )}
-              </div>}
-              {currentUser.companyIsolationEnabled&&<CompanySelector companyId={activeCompany()} canSwitch={podeTrocarEmpresa} busy={switchingCompany} onChange={escolherEmpresa}/>}
-              {currentUser.financeAccess===true&&<StandardButton variant="secondary" size="sm" onClick={trocarPerfil} disabled={switchingCompany}>
-                {currentUser.role==="financeiro"?"Voltar a Compras":"Entrar em Financeiro"}
-              </StandardButton>}
-              <WorkContextStamp obras={obrasDoTopo} todasObras={data?.obras||[]} obraUsuario={currentUser?.obraId||""}/>
-            </div>
-
-            {/* Usuário logado + ponto rápido */}
-            <div className="app-header-actions" style={{ display:"flex", alignItems:"center", gap:"var(--arcd-header-actions-gap,8px)" }}>
-              <ThemeMenu />
-              <HelpButton pageId={tab} allowedTabs={allowedTabs}/>
-              <div className="app-header-chat-slot" data-chat-launcher-slot/>
-              <SaveStatus state={estadoSalvar} lastSavedAt={ultimaSync} recoveryAvailable={recoveryAvailable}/>
-              {/* Badge do usuário - no desktop já aparece no rodapé da sidebar */}
-              <div className="app-user-badge" style={{ display: isDesktop ? "none" : "flex", alignItems:"center", gap:"var(--arcd-space-1)", padding:"var(--arcd-space-1) var(--arcd-space-2)", background:"var(--arcd-surface-card)", borderRadius:"var(--arcd-box-radius)", border:`var(--arcd-border-width) solid var(--arcd-border-default)` }}>
-                <div style={{ width:7, height:7, borderRadius:"var(--arcd-radius-pill)", background:ROLES.find(r=>r.v===currentUser?.role)?.color||C.yellow, flexShrink:0 }}/>
-                <p style={{ fontSize:"var(--arcd-type-label)", fontWeight:600, color:"var(--arcd-text-primary)", maxWidth:80, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{currentUser?.nome}</p>
-                <button type="button" onClick={sairDoSistema} aria-label="Sair do sistema" style={{
-                  background:"transparent", border:0, color:"var(--arcd-text-secondary)", fontSize:"var(--arcd-type-control)",
-                  cursor:"pointer", lineHeight:1, padding:"0 var(--arcd-space-half)",
-                }} title="Sair do sistema"><Ic n="logout" s={14}/></button>
               </div>
+              {contextoDoTopo}
+            </div> : <MobileTitle title={TAB_META[tab]?.label||activeGroup?.label} group={activeGroup?.label} items={telasDoGrupo}
+              onNavigate={id=>id.startsWith("obra:")?irPara("obras",id.slice(5)):irPara(id)}
+              summary={<WorkContextStamp resumo obras={obrasDoTopo} todasObras={data?.obras||[]} obraUsuario={currentUser?.obraId||""}/>}>{contextoDoTopo}</MobileTitle>}
 
-              {/* Ponto rápido */}
-              {allowedTabs.includes("ponto") && (
-                <Button variant="secondary"
-                  className="app-quick-point"
-                  aria-label="Abrir Ponto"
-                  aria-current={tab==="ponto"?"page":undefined}
-                  onClick={() => irPara("ponto")}
-                >
-                  <Ic n="clock" s={13}/> <span className="app-quick-label">Ponto</span>
-                  {pontoPending && tab!=="ponto" && (
-                    <span style={{ position:"absolute", top:-4, right:-4, width:9, height:9, background:C.red, borderRadius:"var(--arcd-radius-pill)", border:`2px solid ${C.bg}` }}/>
-                  )}
-                </Button>
-              )}
+            {/* Ações do topo. No celular ficam Ponto e Ajuda; Chat e Aparência abrem em "Mais opções". */}
+            <div className="app-header-actions" style={{ display:"flex", alignItems:"center", gap:"var(--arcd-header-actions-gap,8px)" }}>
+              {isDesktop ? <ThemeMenu /> : <>{salvamento}{pontoRapido}</>}
+              <HelpButton pageId={tab} allowedTabs={allowedTabs}/>
+              {isDesktop ? <><div className="app-header-chat-slot" data-chat-launcher-slot/>{salvamento}{pontoRapido}</>
+                : <HeaderMore unread={chatNaoLidas}/>}
             </div>
-            {!isDesktop&&operationalWorkspace&&<div className="workspace-mobile-navigation">
-              <SelectControl key={activeGroup?.id} className="workspace-module-select" aria-label={activeGroup?`Telas de ${activeGroup.label}`:"Telas disponíveis"} value={tab==="obras"&&obrasMenuEngenharia.some(obra=>obra.id===obraAberta)?`obra:${obraAberta}`:menuTabFor(tab,activeGroup?.tabs)} onChange={event=>event.target.value.startsWith("obra:")?irPara("obras",event.target.value.slice(5)):irPara(event.target.value)}>
-                {activeGroup?.tabs.map(id=><option key={id} value={id}>{TAB_META[id]?.label||id}</option>)}
-                {activeGroup?.id==="eng_grp"&&obrasMenuEngenharia.length>0&&<optgroup label="Obras ativas">{obrasMenuEngenharia.map(obra=><option key={obra.id} value={`obra:${obra.id}`}>{obra.name}</option>)}</optgroup>}
-              </SelectControl>
-            </div>}
           </div>
         </header>
 
@@ -1105,58 +1104,6 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
         }}>
           <div style={{ maxWidth:maxConteudo, margin:"0 auto" }}>
 
-            {/* Sub-tabs (só aparece quando grupo tem >1 aba) */}
-            {hasSubTabs&&!operationalWorkspace && (
-              <div className="mobile-subnav" style={{
-                display:"flex", gap:"var(--arcd-space-1)", overflowX:"auto", padding:"var(--arcd-space-2) var(--arcd-space-3) var(--arcd-space-1)",
-                borderBottom:`var(--arcd-border-width) solid var(--arcd-border-subtle)`,
-                scrollbarWidth:"none",
-              }}>
-                {activeGroup?.tabs.map(tabId => {
-                  const meta = TAB_META[tabId];
-                  const isActive = menuTabFor(tab,activeGroup.tabs) === tabId;
-                  return (
-                    <button key={tabId} data-active={isActive} onClick={() => irPara(tabId)} style={{
-                      flexShrink:0,
-                      background: isActive ? `${activeGroup.color}22` : "transparent",
-                      color: isActive ? activeGroup.color : "var(--arcd-text-secondary)",
-                      border: `1.5px solid ${isActive ? activeGroup.color : C.line}`,
-                      borderRadius:"var(--arcd-radius-pill)", padding:"var(--arcd-space-1) var(--arcd-space-3)",
-                      fontFamily:"var(--arcd-font-sans)", fontWeight:600, fontSize:"var(--arcd-type-control)",
-                      letterSpacing:.5, cursor:"pointer", whiteSpace:"nowrap",
-                      display:"flex", alignItems:"center", gap:"var(--arcd-space-1)",
-                      transition:"all .15s ease",
-                      "--ic-color": isActive ? activeGroup.color : C.muted,
-                    }}>
-                      <Ic n={meta.icon} s={12}/>
-                      {meta.label}
-                      {isActive && <span style={{ width:5, height:5, background:activeGroup.color, borderRadius:"var(--arcd-radius-pill)", flexShrink:0 }}/>}
-                    </button>
-                  );
-                })}
-                {activeGroup?.id==="eng_grp" && obrasMenuEngenharia.map(obra => {
-                  const isActive = tab==="obras" && obraAberta===obra.id;
-                  return (
-                    <button key={obra.id} data-active={isActive} onClick={() => irPara("obras", obra.id)} style={{
-                      flexShrink:0,
-                      background: isActive ? `${activeGroup.color}22` : "transparent",
-                      color: isActive ? activeGroup.color : "var(--arcd-text-secondary)",
-                      border: `1.5px solid ${isActive ? activeGroup.color : C.line}`,
-                      borderRadius:"var(--arcd-radius-pill)", padding:"var(--arcd-space-1) var(--arcd-space-3)",
-                      fontFamily:"var(--arcd-font-sans)", fontWeight:600, fontSize:"var(--arcd-type-control)",
-                      letterSpacing:.5, cursor:"pointer", whiteSpace:"nowrap",
-                      display:"flex", alignItems:"center", gap:"var(--arcd-space-1)",
-                      transition:"all .15s ease",
-                      "--ic-color": isActive ? activeGroup.color : C.muted,
-                    }}>
-                      <Ic n="building" s={12}/>
-                      {obra.name}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
             {/* Quatro setores prioritários + Mais. O setor atual permanece
                 visível e o restante abre em um painel acessível. */}
             <Suspense fallback={<div className="mobile-primary-nav-loading" aria-hidden="true"/>}>
@@ -1180,7 +1127,7 @@ function CompanyWorkspace({session,onProfileChanged,onCompanyChanged,onSessionEn
         <BuscaGlobal indice={indiceBusca} allowedTabs={allowedTabs} onIr={irPara} onFechar={()=>setBuscaAberta(false)}/>
       )}
       {currentUser && tab!=="tv" && (
-        <ChatFlutuante currentUser={currentUser} usuarios={data?.usuarios||[]} showToast={showToast} bottomOffset={isDesktop||tab==="conferencia"?20:`calc(${navHeight+12}px + env(safe-area-inset-bottom))`}/>
+        <ChatFlutuante onUnread={setChatNaoLidas} currentUser={currentUser} usuarios={data?.usuarios||[]} showToast={showToast} bottomOffset={isDesktop||tab==="conferencia"?20:`calc(${navHeight+12}px + env(safe-area-inset-bottom))`}/>
       )}
     </SaveRecoveryContext.Provider>
   );

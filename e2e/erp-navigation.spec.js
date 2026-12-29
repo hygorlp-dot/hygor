@@ -1,5 +1,5 @@
 import {expect,test} from "@playwright/test";
-import {selectWorkspaceArea} from './helpers/workspace-navigation.js';
+import {closeTitleSheet,openHeaderMore,openTitleSheet,screenOptions,selectWorkspaceArea,titleButton,workspaceAreaTab} from './helpers/workspace-navigation.js';
 
 const tokenValue=(element,token,property)=>element.evaluate((node,{name,property})=>{
   const probe=document.createElement("span");
@@ -88,7 +88,12 @@ test('Ajuda mostra somente guias das áreas disponíveis ao perfil',async({page}
 });
 
 async function expectModule(page,label){
-  if(page.viewportSize().width<1100)await expect(page.getByRole('combobox',{name:`Telas de ${label}`,exact:true})).toBeVisible();
+  // Abaixo de 1100 px o título do topo abre a folha do setor (o nome do setor é o título da folha) com as telas dele.
+  if(page.viewportSize().width<1100){
+    await expect(titleButton(page)).toBeVisible();await expect(page.getByRole('combobox',{name:`Telas de ${label}`,exact:true})).toHaveCount(0);
+    const sheet=await openTitleSheet(page);await expect(page.getByRole('dialog',{name:label,exact:true})).toBeVisible();
+    await expect(sheet.locator('.arcd-mobile-more-menu__item[aria-current="page"]')).toHaveCount(1);await closeTitleSheet(page);
+  }
   else await expect(page.locator('.app-breadcrumb')).toContainText(label);
 }
 
@@ -369,6 +374,8 @@ test("chat fica acima da navegação e cabe na tela em modo paisagem",async({pag
   test.skip(page.viewportSize().width>=1100,"O limite de altura cobre a navegação do celular.");
   const app=await enter(page,"rh");
   await page.setViewportSize({width:844,height:390});
+  // Abaixo de 1100 px o Chat fica dentro de "Mais opções".
+  await openHeaderMore(page);
   await page.getByRole("button",{name:"Abrir chat da equipe",exact:true}).click();
   const panel=page.locator(".arcd-team-chat > div").first();
   await expect(panel).toBeVisible();
@@ -386,8 +393,8 @@ test("fluxos internos e atalho do DRE preservam competência e pagamentos",async
     await search.locator("xpath=../..").getByRole("button").filter({hasText:label}).first().click();
   }
   await open("Compras");
-  if(page.viewportSize().width<1100)await expect(page.getByRole('combobox',{name:'Fluxo de compras',exact:true}).getByRole('option',{name:/^Pagamentos/})).toHaveCount(1);
-  else await expect(page.getByRole("navigation",{name:"Fluxo de compras"}).getByRole("button",{name:/^Pagamentos/})).toBeVisible();
+  if(page.viewportSize().width<1100){await expect(page.getByRole('combobox',{name:'Fluxo de compras',exact:true})).toHaveCount(0);await expect(workspaceAreaTab(page,'Fluxo de compras','Pagamentos')).toHaveCount(1);}
+  await expect(page.getByRole("navigation",{name:"Fluxo de compras"}).getByRole("button",{name:/^Pagamentos/})).toBeVisible();
   await page.getByRole("region",{name:"Integração com o DRE"}).locator("summary").click();
   await page.getByLabel("Competência do DRE").fill("2026-09");
   const requests=[];page.on("request",request=>{if(request.url().endsWith("/api/data")){const body=request.postDataJSON();if(body.action==="financial-dre-report")requests.push(body);}});
@@ -396,7 +403,11 @@ test("fluxos internos e atalho do DRE preservam competência e pagamentos",async
   await expect(integration).toContainText("Não foi possível consultar o DRE");
   expect(requests.at(-1)).toMatchObject({year:2026,month:8,period:"mes",obraId:""});
   await integration.getByRole("button",{name:"Abrir DRE neste recorte",exact:true}).click();
-  if(page.viewportSize().width<1100)await expect(page.getByRole('combobox',{name:'Telas de Visão gerencial',exact:true})).toHaveValue('dre');
+  if(page.viewportSize().width<1100){
+    await expect(titleButton(page)).toContainText('DRE obras');
+    expect((await screenOptions(page)).filter(option=>option.current).map(option=>option.label)).toEqual(['DRE obras']);
+    await expect(page.getByRole('dialog',{name:'Visão gerencial',exact:true})).toHaveCount(0);
+  }
   else await expect(page.locator(".app-breadcrumb")).toContainText("DRE obras");
   await expect.poll(()=>requests.filter(body=>body.year===2026&&body.month===8).length).toBeGreaterThan(1);
   await open("Folha");

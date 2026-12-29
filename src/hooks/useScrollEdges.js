@@ -12,6 +12,12 @@ export function useScrollEdges(ref,deps=[]){
       faixa.toggleAttribute("data-more-start",faixa.scrollLeft>1);
       faixa.toggleAttribute("data-more-end",faixa.scrollLeft+faixa.clientWidth<faixa.scrollWidth-1);
     };
+    // A aba atual escondida pela rolagem volta para a vista, sem mexer na rolagem da página.
+    const atual=faixa.querySelector('[aria-current="page"]');
+    if(atual){
+      const a=atual.getBoundingClientRect(),f=faixa.getBoundingClientRect();
+      if(a.left<f.left||a.right>f.right)faixa.scrollLeft+=a.left-f.left-(f.width-a.width)/2;
+    }
     marcar();
     faixa.addEventListener("scroll",marcar,{passive:true});
     // Observa a faixa e cada item: rótulo ou contador que muda de largura também reavalia as bordas.

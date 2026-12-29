@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { data as fixture, profile } from '../scripts/fixtures/workflow-priorities-data.mjs';
+import { openScreen, screenOptions, selectWorkspaceArea, titleButton } from './helpers/workspace-navigation.js';
 
 const projection = faturamento => ({ faturamento, recebido: 0, totalCustos: 0, lucroBruto: faturamento });
 
@@ -182,11 +183,8 @@ for (const width of [390, 1440]) test.describe(`${width}px`, () => {
 
   test('Ajustes conserva a edição ao trocar de assunto', async ({ page }) => {
     const check = await enter(page, 'config');
-    const choose = async label => {
-      const select = page.getByRole('combobox', { name: 'Assuntos dos ajustes' });
-      if (await select.isVisible()) await select.selectOption({ label });
-      else await page.getByRole('navigation', { name: 'Assuntos dos ajustes' }).getByRole('button', { name: label, exact: true }).click();
-    };
+    // A mesma faixa de botões em toda largura (o helper confere que a caixa de seleção não volta).
+    const choose = label => selectWorkspaceArea(page, 'Assuntos dos ajustes', label);
     await check('ajustes-preferencias');
     await choose('Dados da empresa');
     const company = page.getByRole('textbox', { name: 'Empresa', exact: true });
@@ -239,10 +237,15 @@ for (const width of [390, 1440]) test.describe(`${width}px`, () => {
       await expect(page.getByRole('region',{name:'Resultados de equipamentos na frota'})).toContainText('1–6 de 24');
       await more.click();
       await dialog.getByRole('button',{name:'Comercial',exact:true}).click();
-      await expect(page.getByRole('combobox',{name:'Telas de Comercial',exact:true})).toBeVisible();
+      // O título do topo abre a folha com as telas do setor no lugar da caixa "Telas de …".
+      await expect(dialog).toBeHidden();await expect(page.locator('.arcd-app-shell[data-tab^="com_"]')).toBeVisible();
+      await expect(titleButton(page)).toBeVisible();await expect(page.getByRole('combobox',{name:'Telas de Comercial',exact:true})).toHaveCount(0);
+      const commercial=await screenOptions(page);
+      expect(commercial.map(option=>option.label)).toEqual(expect.arrayContaining(['Comercial da empresa','Pipeline','Gestão comercial']));expect(commercial.filter(option=>option.current)).toHaveLength(1);
       await more.click();
       await dialog.getByRole('button',{name:'Equipamentos e locações',exact:true}).click();
-      await page.getByRole('combobox',{name:'Telas de Equipamentos e locações',exact:true}).selectOption({label:'Equipamentos'});
+      await expect(dialog).toBeHidden();
+      await openScreen(page,'Equipamentos');
     }
     await expect(page.locator('.arcd-app-shell[data-tab="equip"]')).toBeVisible();
     await check('frota-saida-menu');

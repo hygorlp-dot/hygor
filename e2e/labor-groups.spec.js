@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {selectWorkspaceArea} from './helpers/workspace-navigation.js';
 import {data as fixture,profile} from '../scripts/fixtures/workflow-priorities-data.mjs';
 
 for(const tab of ['ponto_geral','ponto','folha'])test(`${tab}: grupos, período e ajuda`,async({page},info)=>{
@@ -45,8 +46,7 @@ for(const tab of ['ponto_geral','ponto','folha'])test(`${tab}: grupos, período 
  expect(await page.locator('html').evaluate(el=>el.scrollWidth<=innerWidth+1)).toBe(true);
  if(tab==='folha'){
   await tabs.getByRole('button',{name:'Administrativo',exact:true}).click();
-  const area=main.getByRole('button',{name:'Holerites CLT',exact:true});
-  if(await area.isVisible())await area.click();else await main.getByRole('combobox',{name:'Áreas da folha',exact:true}).selectOption('clt');
+  await selectWorkspaceArea(page,'Áreas da folha','Holerites CLT');
   await expect(main.getByLabel('Funcionário do holerite',{exact:true}).locator('option')).toHaveCount(3);
   await tabs.getByRole('button',{name:'Pessoal de obra',exact:true}).click();
   await expect(main.getByLabel('Funcionário do holerite',{exact:true}).locator('option')).toHaveCount(2);

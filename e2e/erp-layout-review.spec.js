@@ -4,6 +4,10 @@ import {writeFile} from 'node:fs/promises';
 import {data as fixture,profile} from '../scripts/fixtures/workflow-priorities-data.mjs';
 import {ROLE_TABS} from '../src/domains/administracao/abas-acesso.js';
 import {selectFinanceArea} from '../scripts/finance-browser-navigation.mjs';
+import {compactShell,openAppearance,openHeaderMore,selectWorkspaceArea,titleButton} from './helpers/workspace-navigation.js';
+
+// Aparência: popover no computador; abaixo de 1100 px, diálogo aberto por "Mais opções".
+const appearancePanel=page=>compactShell(page)?page.getByRole('dialog',{name:'Alterar aparência',exact:true}):page.locator('.theme-menu');
 
 // Read the app's real tab catalogue so the sweep cannot quietly omit a new area.
 const source=readFileSync(new URL('../src/domains/administracao/LegacySettings.jsx',import.meta.url),'utf8').split('export const TAB_META_BASE = {')[1].split('\n};')[0];
@@ -42,7 +46,9 @@ async function enter(page,id,extraData={}){
 for(const tab of tabs)test(`${tab.id} · ${tab.label}`,async({page},info)=>{
   const errors=await enter(page,tab.id);
   await expect(page.getByRole('button',{name:'Ajuda',exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Alterar aparência',exact:true})).toBeVisible();
+  // Abaixo de 1100 px a Aparência fica dentro de "Mais opções"; o título do topo troca de tela.
+  if(compactShell(page)){await expect(titleButton(page)).toBeVisible();const more=await openHeaderMore(page);await expect(page.getByRole('button',{name:'Alterar aparência',exact:true})).toBeVisible();await more.locator('summary').click();await expect(more).not.toHaveAttribute('open');}
+  else await expect(page.getByRole('button',{name:'Alterar aparência',exact:true})).toBeVisible();
   const geometry=await page.evaluate(()=>({width:innerWidth,page:document.documentElement.scrollWidth,header:document.querySelector('.arcd-topbar')?.scrollWidth,headerWidth:document.querySelector('.arcd-topbar')?.clientWidth,actualTab:document.querySelector('.arcd-app-shell')?.dataset.tab,
     screenHeaders:[...document.querySelectorAll('main .mrc-screen-header')].map(el=>{
       const title=el.querySelector('h1,h2,h3');
@@ -125,7 +131,7 @@ test('Compras: alinhamento, seleção, foco, menus e ação principal',async({pa
     await nav.getByRole('button',{name:/^Fila de trabalho(?: \d+)?$/}).click();
     const tools=page.locator('.purchase-tools');await tools.locator('summary').click();await expect(tools.getByRole('navigation')).toBeVisible();await tools.locator('summary').press('Escape');await expect(tools).not.toHaveAttribute('open');
   }
-  await page.getByRole('button',{name:'Alterar aparência',exact:true}).click();await expect(page.locator('.theme-menu')).toBeVisible();await page.locator('.theme-menu').getByLabel('Tema',{exact:true}).press('Escape');
+  await openAppearance(page);await expect(appearancePanel(page)).toBeVisible();await appearancePanel(page).getByLabel('Tema',{exact:true}).press('Escape');await expect(appearancePanel(page)).toBeHidden();
   await create.click();await expect(page.getByRole('dialog',{name:'Solicitar materiais para Compras',exact:true})).toBeVisible();await page.getByRole('dialog').getByRole('button',{name:'Fechar',exact:true}).click();
   await page.screenshot({path:info.outputPath('interactive-purchases.png'),animations:'disabled'});expect(errors).toEqual([]);
 });
@@ -143,13 +149,31 @@ test('Planejamento: escala selecionada e opções respondem pelo padrão comum',
 test('cabeçalho mantém alturas alinhadas nas densidades e no celular estreito',async({page})=>{
   await enter(page,'cmp');
   for(const density of ['compact','comfortable']){
-    await page.getByRole('button',{name:'Alterar aparência',exact:true}).click();
-    await page.locator('.theme-menu').getByLabel('Densidade',{exact:true}).selectOption(density);
-    await page.locator('.theme-menu').getByLabel('Densidade',{exact:true}).press('Escape');
+    await openAppearance(page);
+    await appearancePanel(page).getByLabel('Densidade',{exact:true}).selectOption(density);
+    await appearancePanel(page).getByLabel('Densidade',{exact:true}).press('Escape');
+    await expect(appearancePanel(page)).toBeHidden();
     await expect(page.locator('html')).toHaveAttribute('data-density',density);
-    if(page.viewportSize().width<1100)await page.setViewportSize({width:320,height:740});
-    const heights=await page.locator('.app-header-actions :is(.mrc-button,.app-save-status)').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0).map(r=>r.height));
-    expect(Math.max(...heights)-Math.min(...heights)).toBeLessThanOrEqual(1);
+    if(compactShell(page)){
+      await page.setViewportSize({width:320,height:740});
+      // Topo novo: uma linha; Ponto, Ajuda e "Mais opções" com alvo de 44 px e mesma altura; título com a obra embaixo.
+      const top=await page.evaluate(()=>{const box=el=>{const r=el.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,width:r.width,height:r.height};};
+        const visible=el=>el.getClientRects().length>0;
+        return {targets:[...document.querySelectorAll('.arcd-topbar .app-header-actions>:is(.app-help-button,.app-quick-point),.arcd-topbar .app-header-more>summary')].filter(visible).map(box),
+          save:box(document.querySelector('.arcd-topbar .app-save-status')),title:box(document.querySelector('.arcd-topbar .app-header-title')),actions:box(document.querySelector('.arcd-topbar .app-header-actions')),
+          hidden:[...document.querySelectorAll('.arcd-topbar :is(.arcd-brand-mark,.app-user-badge,.app-breadcrumb,.app-quick-label,.app-help-button__label)')].filter(visible).length};});
+      expect(top.targets.length).toBeGreaterThanOrEqual(2);
+      for(const target of top.targets){expect(target.width).toBeGreaterThanOrEqual(44);expect(target.height).toBeGreaterThanOrEqual(44);expect(target.right).toBeLessThanOrEqual(321);}
+      const heights=top.targets.map(r=>r.height);
+      expect(Math.max(...heights)-Math.min(...heights)).toBeLessThanOrEqual(1);
+      // Uma linha só: o título fica à esquerda das ações, na mesma faixa vertical, e o salvamento cabe nessa faixa.
+      expect(top.title.right).toBeLessThanOrEqual(top.actions.left+1);expect(top.title.top).toBeLessThan(top.actions.bottom);expect(top.actions.top).toBeLessThan(top.title.bottom);
+      expect(top.save.top).toBeGreaterThanOrEqual(top.actions.top-1);expect(top.save.bottom).toBeLessThanOrEqual(top.actions.bottom+1);
+      expect(top.hidden).toBe(0);
+    }else{
+      const heights=await page.locator('.app-header-actions :is(.mrc-button,.app-save-status)').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0).map(r=>r.height));
+      expect(Math.max(...heights)-Math.min(...heights)).toBeLessThanOrEqual(1);
+    }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1)).toBe(false);
   }
 });
@@ -302,9 +326,7 @@ for (const [area, selector] of [['equip_fin','.ro-kpis .arcd-summary-card'], ['r
     } : {};
     const errors = await enter(page, area, extras);
     if (area === 'equip_fin') {
-      const mobile = page.getByRole('combobox',{name:'Fluxo de equipamentos e locações',exact:true});
-      if (await mobile.isVisible()) await mobile.selectOption('locacoes');
-      else await page.getByRole('button',{name:/^Locações(?:\s|$)/}).click();
+      await selectWorkspaceArea(page,'Fluxo de equipamentos e locações','Locações');
     }
     const panel = page.locator(selector).filter({visible:true}).first();
     await expect(panel).toBeVisible();
@@ -389,10 +411,10 @@ for (const item of [
   {area:'obras', trigger:'Nova obra', title:'Nova obra', action:'Revisar cadastro'},
   {area:'orc', trigger:'Copiar de outra obra', title:'Copiar de outra obra', action:'Copiar'},
   {area:'orc', editBudget:true, trigger:'Dados', title:'Editar dados do orçamento', action:'Salvar dados'},
-  {area:'cmp', section:'pedidos', tab:/^Pedidos(?:\s|$)/, trigger:'Novo pedido', title:'Novo pedido', action:'Salvar pedido', discard:'Descartar alterações do pedido?'},
-  {area:'cmp', section:'cotacoes', tab:/^Cotar(?:\s|$)/, trigger:'Adicionar cotação', title:'Nova cotação', action:'Salvar cotação'},
-  {area:'est', section:'materiais', tab:'Insumos', trigger:'Novo insumo', title:'Novo insumo', action:'Salvar'},
-  {area:'est', section:'comp', tab:'Composições', trigger:'Nova composição', title:'Nova composição', action:'Salvar'},
+  {area:'cmp', section:'pedidos', label:'Pedidos', trigger:'Novo pedido', title:'Novo pedido', action:'Salvar pedido', discard:'Descartar alterações do pedido?'},
+  {area:'cmp', section:'cotacoes', label:'Cotar', trigger:'Adicionar cotação', title:'Nova cotação', action:'Salvar cotação'},
+  {area:'est', section:'materiais', label:'Insumos', trigger:'Novo insumo', title:'Novo insumo', action:'Salvar'},
+  {area:'est', section:'comp', label:'Composições', trigger:'Nova composição', title:'Nova composição', action:'Salvar'},
 ]) test(`Rodapé comum em ${item.title}`, async ({page}, info) => {
   const errors = await enter(page, item.area);
   if (item.editBudget) {
@@ -401,12 +423,8 @@ for (const item of [
   }
   if (item.section) {
     const navigation = item.area === 'cmp' ? 'Fluxo de compras' : 'Áreas do estoque';
-    const select = page.getByRole('combobox',{name:navigation,exact:true});
-    if (await select.isVisible()) await select.selectOption(item.section);
-    else {
-      if (item.area === 'est') await page.locator('details > summary').getByText('Cadastros e análises',{exact:true}).click();
-      await page.getByRole('button',{name:item.tab,exact:typeof item.tab==='string'}).click();
-    }
+    // A mesma faixa em toda largura; as áreas menos usadas do Estoque abrem em "Cadastros e análises".
+    await selectWorkspaceArea(page,navigation,item.label);
   }
   const trigger = page.getByRole('button',{name:item.trigger,exact:true});
   await trigger.focus();
@@ -448,9 +466,8 @@ for (const [id, label, selector] of [
   ['cotacoes', /^Cotar(?:\s|$)/, '.purchase-quote-filters'],
 ]) test(`Filtros de Compras herdam o espaçamento · ${id}`, async ({page}, info) => {
   const errors=await enter(page,'cmp');
-  const select=page.getByRole('combobox',{name:'Fluxo de compras',exact:true});
-  if (await select.isVisible()) await select.selectOption(id);
-  else await page.getByRole('navigation',{name:'Fluxo de compras',exact:true}).getByRole('button',{name:label}).click();
+  await expect(page.getByRole('combobox',{name:'Fluxo de compras',exact:true})).toHaveCount(0);
+  await page.getByRole('navigation',{name:'Fluxo de compras',exact:true}).getByRole('button',{name:label}).click();
   const groups=page.locator(selector);
   const toggle=groups.getByRole('button',{name:/^Filtros/});
   if (await toggle.isVisible()) await toggle.click();

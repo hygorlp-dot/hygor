@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {selectWorkspaceArea,workspaceAreaTab} from './helpers/workspace-navigation.js';
 import AxeBuilder from '@axe-core/playwright';
 import {data as fixture,profile} from '../scripts/fixtures/workflow-priorities-data.mjs';
 import {snapshotChanges,recoveryScope} from '../src/domains/sync/snapshot-journal.js';
@@ -43,8 +44,7 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
  test.use({viewport:{width,height:844},isMobile:width<600,hasTouch:width<600});
  test('Venda de imóveis mantém a busca em foco e abre o formulário compartilhado',async({page})=>{
   const app=await enter(page,'com_real_estate');
-  if(width<768)await page.getByRole('combobox',{name:'Áreas dos imóveis'}).selectOption('properties');
-  else await page.getByRole('button',{name:'Imóveis avulsos',exact:true}).click();
+  await selectWorkspaceArea(page,'Áreas dos imóveis','Imóveis avulsos');
   const search=page.getByRole('textbox',{name:'Pesquisar imóveis ou unidades'});
   await search.pressSequentially('Residencial');
   await expect(search).toBeFocused();
@@ -66,12 +66,14 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
  });
  test('Navegação legada usa o contrato de seletor ou a ação pressionada',async({page})=>{
   const app=await enter(page,'terc');
-  const mobile=page.getByRole('combobox',{name:'Selecionar visão',exact:true});
+  // Terceirizados usa a mesma faixa de abas em toda largura: no celular não há mais caixa de seleção.
+  const mobile=workspaceAreaTab(page,'Selecionar visão','Medições');
   if(width<768){
-   await expect(mobile).toHaveAttribute('data-mrc-control','true');
+   await expect(page.getByRole('combobox',{name:'Selecionar visão',exact:true})).toHaveCount(0);
+   await expect(mobile).toHaveAttribute('data-slot','button');
    expect((await mobile.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-   await mobile.selectOption('medicoes');
-   await expect(mobile).toHaveValue('medicoes');
+   await selectWorkspaceArea(page,'Selecionar visão','Medições');
+   await expect(mobile).toHaveAttribute('aria-current','page');
   }else{
    const tab=page.getByRole('button',{name:/^Medições/});
    await tab.focus();
@@ -202,7 +204,7 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
   const app=await enter(page,'equipe');await page.getByRole('button',{name:'Filtros',exact:true}).click();await page.getByRole('combobox',{name:'Pendências da equipe',exact:true}).selectOption('documents');await expect(page.getByRole('region',{name:'Resultados de funcionários',exact:true})).toContainText('1–1 de 1');await page.keyboard.press('Control+k');const search=page.getByPlaceholder('Buscar obra, lead, pedido, funcionário, tela...');await search.fill('Indicadores');await search.locator('xpath=../..').getByRole('button').filter({hasText:'Indicadores'}).first().click();await expect(page.getByRole('button',{name:'Consultar Folha',exact:true})).toBeVisible();await expect(page.locator('main')).not.toContainText('labor-cost-engine');await fit(page);app.check();
  });
  test('medição mostra leitura curta e precisão completa sem alterar valor ao focar',async({page})=>{
-  const app=await enter(page,'terc');if(width<600)await page.getByRole('combobox',{name:'Selecionar visão',exact:true}).selectOption('medicoes');else await page.getByRole('button',{name:/^Medições/}).click();await page.getByRole('combobox',{name:'Contrato',exact:true}).selectOption('terc');await page.getByRole('button',{name:'Nova medição',exact:true}).click();const modal=page.getByRole('dialog').filter({has:page.getByRole('textbox',{name:'Percentual de Estrutura',exact:true})}),field=modal.getByRole('textbox',{name:'Percentual de Estrutura',exact:true});await expect(field).toHaveValue('34,48');await field.focus();await expect(field).toHaveValue('34,4826');await modal.getByRole('textbox',{name:'Percentual de Estrutura',exact:true}).press('Tab');await expect(field).toHaveValue('34,48');await expect(modal.getByText('Anterior: 34,48%',{exact:true})).toBeVisible();await shot(page,'percentuais',width);await modal.getByRole('button',{name:'Cancelar',exact:true}).click();expect(app.data.medicoesTerc[0].itens[0].pctAcum).toBe(34.4826);await fit(page);app.check();
+  const app=await enter(page,'terc');await selectWorkspaceArea(page,'Selecionar visão','Medições');await page.getByRole('combobox',{name:'Contrato',exact:true}).selectOption('terc');await page.getByRole('button',{name:'Nova medição',exact:true}).click();const modal=page.getByRole('dialog').filter({has:page.getByRole('textbox',{name:'Percentual de Estrutura',exact:true})}),field=modal.getByRole('textbox',{name:'Percentual de Estrutura',exact:true});await expect(field).toHaveValue('34,48');await field.focus();await expect(field).toHaveValue('34,4826');await modal.getByRole('textbox',{name:'Percentual de Estrutura',exact:true}).press('Tab');await expect(field).toHaveValue('34,48');await expect(modal.getByText('Anterior: 34,48%',{exact:true})).toBeVisible();await shot(page,'percentuais',width);await modal.getByRole('button',{name:'Cancelar',exact:true}).click();expect(app.data.medicoesTerc[0].itens[0].pctAcum).toBe(34.4826);await fit(page);app.check();
  });
  test('recuperação mostra campo nulo sem gravar ou descartar a edição protegida',async({page})=>{
   await page.setViewportSize({width,height:width===1440?900:844});

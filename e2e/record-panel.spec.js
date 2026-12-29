@@ -107,10 +107,8 @@ test('Financeiro: ação na ficha e retorno conservam Kanban, prazo e rolagem',a
  await expect(opener).toBeFocused();
  await expect.poll(()=>board.evaluate(n=>n.scrollLeft)).toBeCloseTo(position,0);
  const navigationLabel='Planejamento de pagamentos e recebimentos';
- if(page.viewportSize().width<768){
-  await expect(page.getByRole('combobox',{name:navigationLabel}).locator('option:checked')).toHaveText(/^A pagar/);
- }else{
-  await expect(page.getByRole('navigation',{name:navigationLabel}).getByRole('button',{name:/^A pagar/})).toHaveAttribute('aria-current','page');
- }
+ // A mesma faixa de abas em toda largura; a caixa de seleção do celular não existe mais.
+ await expect(page.getByRole('combobox',{name:navigationLabel})).toHaveCount(0);
+ await expect(page.getByRole('navigation',{name:navigationLabel}).getByRole('button',{name:/^A pagar/})).toHaveAttribute('aria-current','page');
  app.check();
 });

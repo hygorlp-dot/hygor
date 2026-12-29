@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {data as fixture,profile as adminProfile} from '../scripts/fixtures/workflow-priorities-data.mjs';
-import {selectWorkspaceArea} from './helpers/workspace-navigation.js';
+import {chooseWork,openAppearance,compactShell,selectWorkspaceArea} from './helpers/workspace-navigation.js';
 async function enter(page,tab,profile=adminProfile){
  const data=structuredClone(fixture),writes=[],errors=[];data.condominios=[];data.orcamentos=[];
  data.usuarios=[profile];
@@ -28,12 +28,11 @@ test('período de vencimento acompanha Movimentação e Obra na consulta de Supr
  await period.selectOption('day');
  await expect(rows).toHaveCount(1);
  await expect(rows).toContainText('200,00');
- const topo=page.getByRole('combobox',{name:'Obra em foco',exact:true});
- await topo.selectOption(app.b);
+ await chooseWork(page,app.b);
  await expect(page.locator('#fin-escopo')).toContainText('segue a Obra em foco');
  await expect(rows).toHaveCount(0);
  await expect(queue.getByText('Nenhum título para os filtros selecionados.')).toBeVisible();
- await topo.selectOption(app.a);
+ await chooseWork(page,app.a);
  await direction.selectOption('A pagar');
  await expect(period).toHaveValue('day');
  await expect(rows).toHaveCount(1);
@@ -67,9 +66,11 @@ test('período de vencimento filtra as duas carteiras pelo saldo em aberto',asyn
  await period.selectOption('week');
  await expect(queue.locator('.finance-today__results')).toContainText('26/10/2026 a 01/11/2026');
  for(const theme of ['marcell','noite']){
-  await page.getByRole('button',{name:'Alterar aparência',exact:true}).click();
-  await page.locator('.theme-menu').getByLabel('Tema',{exact:true}).selectOption(theme);
-  await page.keyboard.press('Escape');
+  await openAppearance(page);
+  // Abaixo de 1100 px a aparência abre num diálogo (em "Mais opções"); no computador, no popover.
+  const appearance=compactShell(page)?page.getByRole('dialog',{name:'Alterar aparência',exact:true}):page.locator('.theme-menu');
+  await appearance.getByLabel('Tema',{exact:true}).selectOption(theme);
+  await page.keyboard.press('Escape');await expect(appearance).toBeHidden();
   await expect(period).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   const a11y=await new AxeBuilder({page}).include('.finance-today .workspace-filters__fields').analyze();
@@ -81,10 +82,10 @@ test('período de vencimento filtra as duas carteiras pelo saldo em aberto',asyn
 test('Compras: tabela e quadro preservam obras, busca, etapa e registros ao navegar e lembram a visão após recarga',async({page},info)=>{
  const app=await enter(page,'cmp'),view=page.getByLabel('Visualização',{exact:true});await expect(page.locator('.purchase-queue-table')).toBeVisible();const original=await ids(page.locator('.purchase-queue-table tbody tr[data-record]'));expect(original).toHaveLength(3);
  await page.getByRole('button',{name:/^Filtros/}).click();await view.selectOption('kanban');const board=page.getByRole('region',{name:'Fila de compras por etapa',exact:true});await expect(board).toBeVisible();expect(await ids(board.locator('li[data-record]'))).toEqual(original);
- const topo=page.getByRole('combobox',{name:'Obra em foco',exact:true});await topo.selectOption(app.b);await expect(board.locator('li[data-record]')).toHaveCount(1);await expect(page.locator('#cmp-escopo')).not.toContainText('Todas as obras');await topo.selectOption('');await expect(page.locator('#cmp-escopo')).toContainText('Todas as obras');
+ await chooseWork(page,app.b);await expect(board.locator('li[data-record]')).toHaveCount(1);await expect(page.locator('#cmp-escopo')).not.toContainText('Todas as obras');await chooseWork(page,'');await expect(page.locator('#cmp-escopo')).toContainText('Todas as obras');
  await page.getByLabel('Buscar na fila',{exact:true}).fill('Beta');await expect(board.locator('li[data-record]')).toHaveCount(1);await view.selectOption('table');expect(await ids(page.locator('.purchase-queue-table tbody tr[data-record]'))).toEqual(['request:req-b']);
  await page.getByLabel('Buscar na fila',{exact:true}).fill('');await page.getByLabel('Etapa do fluxo',{exact:true}).selectOption('solicitacoes');const filtered=await ids(page.locator('.purchase-queue-table tbody tr[data-record]'));expect(filtered).toHaveLength(2);await view.selectOption('kanban');expect(await ids(board.locator('li[data-record]'))).toEqual(filtered);
- if(page.viewportSize().width>=1100)await page.getByRole('button',{name:/^Cotar(?: \d+)?$/}).click();else await page.getByRole('combobox',{name:'Fluxo de compras',exact:true}).selectOption('cotacoes');await page.getByRole('button',{name:'Voltar à fila',exact:true}).click();await expect(view).toHaveValue('kanban');await expect(board.locator('li[data-record]')).toHaveCount(2);await page.reload();await expect(view).toHaveValue('kanban');await expect(board.locator('li[data-record]')).toHaveCount(3);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);await board.scrollIntoViewIfNeeded();expect(await board.locator('li[data-record]').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+1))).toBe(true);await page.screenshot({path:info.outputPath('compras-quadro.png')});app.check();
+ await selectWorkspaceArea(page,'Fluxo de compras','Cotar');await page.getByRole('button',{name:'Voltar à fila',exact:true}).click();await expect(view).toHaveValue('kanban');await expect(board.locator('li[data-record]')).toHaveCount(2);await page.reload();await expect(view).toHaveValue('kanban');await expect(board.locator('li[data-record]')).toHaveCount(3);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);await board.scrollIntoViewIfNeeded();expect(await board.locator('li[data-record]').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+1))).toBe(true);await page.screenshot({path:info.outputPath('compras-quadro.png')});app.check();
 });
 test('Compras: movimentação abre revisão e cancelamento não confirma operação',async({page},info)=>{
  const app=await enter(page,'cmp');await page.getByRole('button',{name:/^Filtros/}).click();await page.getByLabel('Visualização',{exact:true}).selectOption('kanban');const board=page.getByRole('region',{name:'Fila de compras por etapa',exact:true});

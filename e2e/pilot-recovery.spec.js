@@ -4,6 +4,7 @@ import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {data as fixture,profile} from '../scripts/fixtures/workflow-priorities-data.mjs';
 import {companyStorageKey} from '../src/lib/company-scope.js';
+import {selectWorkspaceArea} from './helpers/workspace-navigation.js';
 
 const journalName=companyStorageKey('workspace-edits-v1');
 async function enter(page,tab,{many=false,readonly=false,reject=0,legacyDraft=false,saveFailure=0,loadFailure=false,reapplyFailure=false,storageUnavailable=false}={}){
@@ -56,9 +57,9 @@ async function enter(page,tab,{many=false,readonly=false,reject=0,legacyDraft=fa
 
 
 
-const financePayments=async page=>{if(page.viewportSize().width<768)await page.getByRole('combobox',{name:'Áreas do financeiro',exact:true}).selectOption('pagamentos');else await page.getByRole('navigation',{name:'Áreas do financeiro'}).getByRole('button',{name:/^Pagamentos(?: \d+)?$/}).click();await page.getByLabel('Pesquisar pagamentos',{exact:true}).fill('NF-P2-0');await page.locator('.payment-workspace article').getByRole('button',{name:'Registrar pagamento',exact:true}).click();};
+const financePayments=async page=>{await selectWorkspaceArea(page,'Áreas do financeiro','Pagamentos');await page.getByLabel('Pesquisar pagamentos',{exact:true}).fill('NF-P2-0');await page.locator('.payment-workspace article').getByRole('button',{name:'Registrar pagamento',exact:true}).click();};
 test('P5 rascunho de pagamento reaparece após recarga e não grava ao ser reaberto',async({page},info)=>{
- const app=await enter(page,'cmp');if(page.viewportSize().width<768)await page.getByRole('combobox',{name:'Fluxo de compras',exact:true}).selectOption('financeiro');else await page.getByRole('button',{name:/^Pagamentos(?: \d+)?$/}).click();await page.getByRole('button',{name:'Registrar pagamento',exact:true}).first().click();const modal=page.getByRole('dialog').last();await modal.getByLabel('Valor pago *',{exact:true}).fill('41.50');await modal.getByLabel('Observação',{exact:true}).fill('Rascunho para conferir amanhã');await expect(modal).toContainText('Rascunho salvo neste navegador.');
+ const app=await enter(page,'cmp');await selectWorkspaceArea(page,'Fluxo de compras','Pagamentos');await page.getByRole('button',{name:'Registrar pagamento',exact:true}).first().click();const modal=page.getByRole('dialog').last();await modal.getByLabel('Valor pago *',{exact:true}).fill('41.50');await modal.getByLabel('Observação',{exact:true}).fill('Rascunho para conferir amanhã');await expect(modal).toContainText('Rascunho salvo neste navegador.');
  await page.reload();await page.getByRole('button',{name:'Retomar trabalho salvo',exact:true}).click();await page.getByRole('dialog',{name:'Rascunhos e confirmações'}).getByRole('button',{name:'Ajuda',exact:true}).click();await expect(page.getByRole('complementary',{name:'Central de ajuda'})).toContainText('Não é backup');await page.keyboard.press('Escape');await page.getByRole('button',{name:'Reabrir rascunho',exact:true}).click();const restored=page.getByRole('dialog').last();await expect(restored.getByLabel('Valor pago *',{exact:true})).toHaveValue('41.50');await expect(restored.getByLabel('Observação',{exact:true})).toHaveValue('Rascunho para conferir amanhã');expect(app.writes).toHaveLength(0);expect(await restored.evaluate(n=>n.scrollWidth<=n.clientWidth+1)).toBe(true);app.check();await page.screenshot({animations:'disabled',path:info.outputPath('rascunho-recuperado.png')});
 });
 test('P5 resposta perdida é retomada depois de recarregar com o mesmo comando',async({page},info)=>{

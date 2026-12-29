@@ -1,13 +1,14 @@
 import {confirmReportIdentity} from './report-identity-helper.js';
 import {test,expect} from '@playwright/test';
+import {selectWorkspaceArea,chooseWork} from './helpers/workspace-navigation.js';
 import {profile} from '../scripts/fixtures/daily-production-data.mjs';
 import {accountingCsv,scopedFinance,accountingFinance} from '../scripts/fixtures/accounting-data.mjs';
 async function login(page,user=profile){
  await page.clock.setFixedTime(new Date('2026-11-02T15:00:00Z'));await page.emulateMedia({reducedMotion:'reduce'});await page.addInitScript(id=>sessionStorage.setItem(`arcd-section:${id}`,'fin'),user.id);
  await page.goto('/');await page.locator('#login-email').fill(user.email);await page.locator('#login-senha').fill('piloto-local');await page.getByRole('button',{name:'Acessar central MARCELL',exact:true}).click();
 }
-async function nav(page,width,label,value,navLabel){if(width<768)await page.getByRole('combobox',{name:navLabel,exact:true}).selectOption(value);else await page.getByRole('button',{name:label,exact:true}).click();}
-async function open(page,width,user=profile){await login(page,user);if(width<768)await page.getByRole('combobox',{name:'Áreas do financeiro',exact:true}).selectOption('previsoes');else{await page.getByText('Mais áreas',{exact:true}).click();await page.getByRole('button',{name:'Previsões gerenciais',exact:true}).click();}if(!user.obraId)await page.getByTestId('work-context-stamp').locator('select').selectOption('');await page.getByLabel('Data de referência da previsão',{exact:true}).fill('2026-11-02');await nav(page,width,'Indicadores contábeis','accounting','Consulta de previsões');}
+async function nav(page,width,label,value,navLabel){await selectWorkspaceArea(page,navLabel,label);}
+async function open(page,width,user=profile){await login(page,user);await selectWorkspaceArea(page,'Áreas do financeiro','Previsões gerenciais');if(!user.obraId)await chooseWork(page,'');await page.getByLabel('Data de referência da previsão',{exact:true}).fill('2026-11-02');await nav(page,width,'Indicadores contábeis','accounting','Consulta de previsões');}
 const section=(page,width,label,value)=>nav(page,width,label,value,'Seções dos indicadores contábeis');
 for(const width of [1440,390,768])test(`base conferida, memória e exportações em ${width}px`,async({page,request})=>{
  await request.post('/api/data',{data:{action:'local-reset'}});await page.setViewportSize({width,height:1000});const errors=[];page.on('pageerror',e=>errors.push(e.message));await open(page,width);

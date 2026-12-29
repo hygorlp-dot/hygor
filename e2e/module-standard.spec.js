@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {data,profile} from '../scripts/fixtures/workflow-priorities-data.mjs';
+import {selectWorkspaceArea} from './helpers/workspace-navigation.js';
 
 async function enter(page,tab,extra={}){
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
@@ -32,8 +33,7 @@ test('Marcos e Curva A: controles compartilhados mantêm parâmetros e áreas',a
  const errors=await enter(page,'plan_suprimentos');
  await expect(page.getByRole('heading',{name:'Marcos e Curva A',exact:true})).toBeVisible();
  const label='Áreas de Marcos e Curva A';
- if(page.viewportSize().width<1100)await page.getByRole('combobox',{name:label,exact:true}).selectOption('config');
- else await page.getByRole('navigation',{name:label,exact:true}).getByRole('button',{name:'Configuração',exact:true}).click();
+ await selectWorkspaceArea(page,label,'Configuração');
  await expect(page.getByLabel('Limite da classe A (%)',{exact:true})).toHaveAttribute('max','94');await expect(page.getByLabel('Limite da classe B (%)',{exact:true})).toHaveAttribute('max','100');expect(errors).toEqual([]);
 });
 test('Orçamento: ação explícita abre o formulário sem gravar',async({page})=>{
@@ -62,11 +62,7 @@ test('Fundamentos: ajustes centrais alcançam título e ação sem editar o mód
 
 async function purchaseArea(page,name){
  await expect(page.getByRole('heading',{name:'Compras',exact:true})).toBeVisible();
- const selector=page.getByRole('combobox',{name:'Fluxo de compras',exact:true});
- if(await selector.isVisible())return selector.selectOption(await selector.getByRole('option').filter({hasText:new RegExp('^'+name)}).first().getAttribute('value'));
- const nav=page.getByRole('navigation',{name:'Fluxo de compras',exact:true});
- if(await nav.getByRole('button',{name,exact:true}).count())return nav.getByRole('button',{name,exact:true}).click();
- const tools=page.locator('details.purchase-tools');await tools.locator('summary').click();await tools.getByRole('button',{name,exact:true}).click();
+ await selectWorkspaceArea(page,'Fluxo de compras',name);
 }
 
 test('Compras: comprovante abre pelo teclado e cancelar não registra pagamento',async({page},info)=>{

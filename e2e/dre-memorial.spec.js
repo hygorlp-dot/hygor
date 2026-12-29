@@ -1,5 +1,6 @@
 import {applyExpenseCommand} from "../src/domains/financeiro/expense-commands.js";
 import {test,expect} from "@playwright/test";
+import {compactShell,openScreen,openTitleSheet,selectWorkspaceArea} from "./helpers/workspace-navigation.js";
 import {buildRequestedDreProjectionRows} from "../server/dre-projection.js";
 import {defaultAnnualLayout} from "../src/domains/dre/annual-statement.js";
 import {authorizeOperationalCommand} from "../server/command-role-policy.js";
@@ -27,8 +28,7 @@ test("administrador seleciona e salva a liberação do perfil Financeiro",async(
   await page.locator("#login-email").fill(admin.email);
   await page.locator("#login-senha").fill("isolated-password");
   await page.getByRole("button",{name:"Acessar central MARCELL"}).click();
-  if(page.viewportSize().width<768)await page.getByRole("combobox",{name:"Áreas da administração"}).selectOption("usuarios");
-  else await page.getByRole("button",{name:"Usuários e permissões",exact:true}).click();
+  await selectWorkspaceArea(page,"Áreas da administração","Usuários e permissões");
   await page.getByRole("button",{name:buyer.nome,exact:true}).click();
   const editor=page.getByRole("dialog",{name:"Editar usuário"});
   await editor.getByRole("tab",{name:"Permissões de acesso"}).click();
@@ -64,12 +64,15 @@ test("alterna para o perfil Financeiro concedido e volta a Compras",async({page}
   await page.locator("#login-email").fill(buyer.email);
   await page.locator("#login-senha").fill("isolated-password");
   await page.getByRole("button",{name:"Acessar central MARCELL"}).click();
-  await page.getByRole("button",{name:"Entrar em Financeiro"}).click();
+  // Abaixo de 1100 px a troca de perfil fica na folha que o título do topo abre.
+  const shown=control=>expect(async()=>{if(compactShell(page))await openTitleSheet(page);await expect(control).toBeVisible({timeout:2000});}).toPass({timeout:15000});
+  const enterFinance=page.getByRole("button",{name:"Entrar em Financeiro"});
+  await shown(enterFinance);await enterFinance.click();
   const back=page.getByRole("button",{name:"Voltar a Compras"});
-  await expect(back).toBeVisible();
+  await shown(back);
   await page.screenshot({path:testInfo.outputPath("perfil-financeiro.png")});
   await back.click();
-  await expect(page.getByRole("button",{name:"Entrar em Financeiro"})).toBeVisible();
+  await shown(enterFinance);
   expect(selected.filter((profile,index)=>profile!==selected[index-1])).toEqual(["financeiro","compras"]);
 });
 
@@ -155,9 +158,7 @@ for(const view of ["anual","mensal","mensal fechado"])test(`abre o memorial, doc
   await page.getByRole("button",{name:"Acessar central MARCELL"}).click();
   if(page.viewportSize().width<1100){
     await page.getByRole("button",{name:"Abrir Visão gerencial · Gestão",exact:true}).click();
-    const selector=page.getByRole('combobox',{name:'Telas de Visão gerencial',exact:true});
-    if(await selector.isVisible())await selector.selectOption({label:'DRE empresa'});
-    else await page.locator(".mobile-subnav").getByRole("button",{name:"DRE empresa",exact:true}).click();
+    await openScreen(page,"DRE empresa");
   }else{
     const group=page.locator(".arcd-sidebar .nav-grp-hd").filter({hasText:/^Visão gerencial/});
     const body=group.locator("xpath=following-sibling::*[contains(@class,'nav-body')][1]");
@@ -245,9 +246,7 @@ test("salva a despesa operacional digitada com vírgula",async({page},testInfo)=
   await page.getByRole("button",{name:"Acessar central MARCELL"}).click();
   if(page.viewportSize().width<1100){
     await page.getByRole("button",{name:"Abrir Visão gerencial · Gestão",exact:true}).click();
-    const selector=page.getByRole('combobox',{name:'Telas de Visão gerencial',exact:true});
-    if(await selector.isVisible())await selector.selectOption({label:'DRE empresa'});
-    else await page.locator(".mobile-subnav").getByRole("button",{name:"DRE empresa",exact:true}).click();
+    await openScreen(page,"DRE empresa");
   }else{
     const group=page.locator(".arcd-sidebar .nav-grp-hd").filter({hasText:/^Visão gerencial/});
     await expect(group).toBeVisible();

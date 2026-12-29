@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {profile} from '../scripts/fixtures/workflow-priorities-data.mjs';
 import {buildRequestedDreProjectionRows} from '../server/dre-projection.js';
-import {selectWorkspaceArea} from './helpers/workspace-navigation.js';
+import {openScreen,selectWorkspaceArea} from './helpers/workspace-navigation.js';
 
 const expenses={despesasEmpresa:[{id:'qa-expense',categoria:'outros',descricao:'Despesa de teste',data:'2026-11-18',valor:25}]};
 const current=buildRequestedDreProjectionRows(expenses,[{year:2026,month:10,period:'mes',scope:'company_dre',includeMemorial:true}])[0].payload;
@@ -65,7 +65,7 @@ for(const [width,theme] of views){
   await preview.close();
   if(width===390){
    await page.getByRole('button',{name:'Abrir Financeiro',exact:true}).click();
-   await page.getByRole('combobox',{name:'Telas de Financeiro',exact:true}).selectOption({label:'Gestão financeira'});
+   await openScreen(page,'Gestão financeira');
   }else{
    const financial=page.getByRole('button',{name:'Gestão financeira',exact:true});
    if(!await financial.isVisible())await page.getByRole('button',{name:/^Financeiro/}).click();

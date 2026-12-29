@@ -1,11 +1,11 @@
 import {test,expect} from '@playwright/test';
+import {chooseCompany,expectCompany,expectCompanyVisible} from './helpers/header-context.js';
 
 test('cópia real separa 16 obras e 2 obras, bloqueia gravações e conserva a escolha após recarregar',async({page,request},testInfo)=>{
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.route('https://**/*',route=>route.abort());
   await page.goto('/',{waitUntil:'domcontentloaded'});
-  const company=page.getByRole('combobox',{name:'Empresa',exact:true});
-  await expect(company).toBeVisible({timeout:60000});await expect(company).toHaveValue('arcd');
+  await expectCompanyVisible(page,{timeout:60000});await expectCompany(page,'arcd');
   const load=()=>page.evaluate(async()=>{
     const session=JSON.parse(sessionStorage.getItem('arcd_auth_session'));
     const response=await fetch('/api/data',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...session,action:'load'})});
@@ -17,7 +17,7 @@ test('cópia real separa 16 obras e 2 obras, bloqueia gravações e conserva a e
   const localFile=arcd.urls[0];expect((await page.request.get(localFile)).status()).toBe(200);
   expect((await page.request.get(localFile.replace('companyId=arcd','companyId=mrc'))).status()).toBe(403);
   expect((await request.get(localFile)).status()).toBe(403);
-  await company.selectOption('mrc');await expect(company).toHaveValue('mrc');
+  await chooseCompany(page,'mrc');await expectCompany(page,'mrc');
   const mrc=await load();expect(mrc.works.map(work=>work.name)).toEqual(['I-8','K1-10']);
   expect(mrc.approverEmail).toBe('');expect(mrc.oneDriveRootUrl).toBe('');
   expect(mrc.urls.every(url=>url.startsWith('/api/local-review-file?companyId=mrc'))).toBe(true);
@@ -33,6 +33,6 @@ test('cópia real separa 16 obras e 2 obras, bloqueia gravações e conserva a e
   expect(checks.write.status).toBe(403);expect(checks.write.error).toContain('Revisão local');expect(checks.foreign.status).toBe(403);expect(checks.dre.status).toBe(200);
   expect((await load()).companyName).toBe(mrc.companyName);
   await page.screenshot({path:testInfo.outputPath('mrc-data-copy.png'),fullPage:true});
-  await page.reload({waitUntil:'domcontentloaded'});await expect(company).toHaveValue('mrc',{timeout:60000});
+  await page.reload({waitUntil:'domcontentloaded'});await expectCompany(page,'mrc',{timeout:60000});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(errors).toEqual([]);
 });

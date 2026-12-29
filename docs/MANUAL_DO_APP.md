@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 28/12/2026.
+Revisão do conteúdo: 29/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -205,8 +205,8 @@ Use perfil administrador ou financeiro e confira a obra e a data de referência.
 
 ### Como fazer
 
-1. Em Financeiro, abra Mais áreas e escolha Previsões gerenciais. No celular, use Áreas do financeiro.
-2. Escolha Caixa de 13 semanas, Custo final por obra, Previsão de mão de obra, Indicadores da obra, Relatório para diretoria ou Indicadores contábeis. No celular, use Consulta de previsões. O relatório abre no Resumo do CEO; a obra é a da Obra em foco, no topo, e Referência guarda a data.
+1. Em Financeiro, abra Mais áreas e escolha Previsões gerenciais.
+2. Escolha Caixa de 13 semanas, Custo final por obra, Previsão de mão de obra, Indicadores da obra, Relatório para diretoria ou Indicadores contábeis. O relatório abre no Resumo do CEO; a obra é a da Obra em foco, no topo, e Referência guarda a data.
 3. Confira as fontes, preencha as premissas e consulte a memória antes de interpretar o resultado.
 4. Exporte o CSV para guardar o cenário. Em Relatório para diretoria, abra Exportar relatório e escolha Exportar relatório executivo CSV ou Preparar apresentação / PDF.
 5. Para rentabilidade, liquidez e endividamento da empresa inteira, escolha Indicadores contábeis e, em Obra em foco, no topo, Todas as obras. Importe e confira o balancete em Bases e conferência.
@@ -801,7 +801,7 @@ Confira a obra, o orçamento com insumos vinculados e o cronograma. A aprovaçã
 
 ### Como fazer
 
-1. Escolha a obra em Obra em foco, no topo. No celular, use Áreas de Marcos e Curva A para escolher a consulta.
+1. Escolha a obra em Obra em foco, no topo, e a consulta nas abas.
 2. Em Visão geral, use Gerar proposta da Curva A, revise e, se o seu perfil permitir, use Aprovar proposta e confirme obra, valor e itens A.
 3. Escolha o Perfil de fornecimento e use Gerar planos dos itens A depois da aprovação.
 4. Depois de gerar os planos, consulte Materiais A, Linha do tempo e Detalhe para conferir necessidade, prazo sugerido e data combinada. Em Materiais A, use Buscar material, Ordenar por e Só atrasados, sem pedido.
@@ -1770,7 +1770,7 @@ Escolha a obra no topo e confira Escopo e o período.
 
 ### Como fazer
 
-1. Use A pagar e receber, Caixa por conta, Documentos ou Pagamentos para a rotina. No computador, abra Mais áreas para análises, notas fiscais e fechamento; no celular, escolha pelo seletor Áreas do financeiro.
+1. Use A pagar e receber, Caixa por conta, Documentos ou Pagamentos para a rotina. Abra Mais áreas (Mais, no celular) para análises, notas fiscais e fechamento.
 2. Abra uma pendência e confira o documento ou lançamento de origem.
 3. Realize a ação autorizada e confira a confirmação e a situação atual.
 
@@ -2571,7 +2571,7 @@ Saiba qual assunto quer mudar. Ajustes que valem para toda a empresa exigem admi
 
 ### Como fazer
 
-1. Escolha o assunto em Assuntos dos ajustes: Preferências pessoais, Dados da empresa, Tributação, Liberações do ponto, Feriados ou Backup. No celular, o mesmo seletor aparece como lista.
+1. Escolha o assunto em Assuntos dos ajustes: Preferências pessoais, Dados da empresa, Tributação, Liberações do ponto, Feriados ou Backup. No celular, deslize a faixa de abas.
 2. Confira os valores atuais antes de editar. Cada assunto tem um só botão principal, como Salvar dados da empresa ou Salvar alíquotas.
 3. Salve e aguarde a confirmação na tela.
 4. Usuários e a chave de IA têm tela própria: em Preferências pessoais, no quadro Ajustes em outras telas, use Usuários e permissões para abrir a Central do administrador ou Integração de IA para configurar a chave.
@@ -3064,7 +3064,7 @@ Confira o cliente, o responsável e o período, quando disponíveis.
 3. Cadastre ou revise nome, contato, origem e responsável.
 4. Registre a próxima ação e acompanhe a qualificação.
 5. Na ficha de um lead salvo, abra Contratos. Abrir contratos deste lead leva à central nesse recorte. Voltar à ficha do lead recupera a ficha e suas edições ainda não salvas nesta sessão. A navegação não salva o lead.
-6. Na ficha, escolha Áreas do lead no celular para acessar Visão geral, Contratos e as demais áreas. Trocar de área conserva o preenchimento da ficha.
+6. Na ficha, use as abas para acessar Visão geral, Contratos e as demais áreas. Trocar de área conserva o preenchimento da ficha.
 
 ### Como conferir se deu certo
 
@@ -4183,7 +4183,7 @@ Confira a obra selecionada e a data do resumo.
 1. Confira primeiro Avanço físico, fase, previsão de término e a data de atualização. Se a previsão já passou na data dos dados, aparece Prazo previsto vencido há, com os dias. Sem informação, o avanço não aparece como zero. Estimativa pelo cronograma é identificada e pode ser diferente de uma medição confirmada. Se a fase não estiver informada, solicite a conferência à equipe. Use Ver diário e fotos para abrir os registros diários.
 2. Depois leia Pagamentos do contrato: Você tem a pagar mostra o saldo da cobrança emitida, o vencimento, quanto você já pagou e o contato do Financeiro. Se o vencimento já passou na data da posição, o cartão mostra Você tem um pagamento vencido e Vencido há, com o número de dias. Use Ver contrato e pagamentos para consultar as medições. Quem pode baixar documentos e ver custos encontra logo abaixo Baixar prestação de contas.
 3. No fim, confira Custo da obra (o que a obra já consumiu, pago ou não), Você pagou à construtora (parcelas do contrato já pagas) e Saldo do caixa da obra (entradas menos saídas do caixa).
-4. As abas estão agrupadas em Evolução da obra e Custos e compras. Escolha a área desejada. No celular, use Páginas do portal. Administração e equipe só aparece depois de liberada.
+4. As abas estão agrupadas em Evolução da obra e Custos e compras. Escolha a área desejada. No celular, deslize a faixa e toque em Mais para documentos, contrato e conta. Administração e equipe só aparece depois de liberada.
 5. Use Atualizar consulta para buscar os dados atuais. Use Ajuda para consultar as orientações sem sair da tela.
 
 ### Como conferir se deu certo
@@ -4408,7 +4408,7 @@ Confira a obra, a liberação da área e o mês. Nomes e valores individuais exi
 1. Abra Administração e equipe em Custos e compras. Escolha Mês da consulta; mês em andamento considera os registros até a data indicada.
 2. Confira Administração a emitir, Taxa do contrato e Já emitido como administração. Abra Como chegamos ao valor para conferir a base. O valor a emitir é uma estimativa; a consulta não cria cobrança.
 3. Leia Custos da equipe para repasse. Já no custo da obra contém encargos e provisões. Os complementos somam somente a diferença que ainda falta para a reserva do mês, sem repetir a mesma reserva.
-4. Em Detalhes da equipe, escolha Folha detalhada, Provisionamentos ou Folha de ponto. Use Buscar funcionário ou função e Ver detalhes no nome desejado. No celular, use o seletor Detalhes da equipe.
+4. Em Detalhes da equipe, escolha Folha detalhada, Provisionamentos ou Folha de ponto. Use Buscar funcionário ou função e Ver detalhes no nome desejado.
 5. Na Folha detalhada, confira remuneração, benefícios, encargos, custo, reserva adicional e repasse previsto. Líquido de folha fechada só aparece quando houver fechamento e rateio para a obra; não confirma pagamento.
 6. Em Provisionamentos, confira 13º, férias e adicional de um terço, FGTS, multa e outras reservas. No mês em andamento os valores podem mudar. Funcionário sem reserva ou sem base precisa de conferência no ERP.
 7. Na Folha de ponto, confira os dias, a situação, os horários e as horas extras vinculados à obra. Horário vazio não é jornada cumprida.
@@ -5102,11 +5102,15 @@ Use o botão Alterar aparência, com ícone de paleta no cabeçalho, para escolh
 
 ### Encontrar consultas e opções adicionais
 
-No computador, Consultas e cadastros em Compras e Mais áreas no Financeiro abrem opções complementares. Clique novamente ou use Escape para recolher o menu. No celular, use o seletor de áreas do módulo.
+No computador, Consultas e cadastros em Compras e Mais áreas no Financeiro abrem opções complementares. Clique novamente ou use Escape para recolher o menu. No celular, toque em Mais, na faixa de abas.
 
 ### Acessar outros módulos no celular
 
-Use Mais, na barra inferior, para abrir Mais módulos, ver sua conta e usar Sair do sistema. O seletor abaixo dos botões do cabeçalho mostra a tela atual e troca de área dentro do módulo. Fechar menu ou Escape retorna à tela atual.
+Use Mais, na barra inferior, para abrir Mais módulos, ver sua conta e usar Sair do sistema. Fechar menu ou Escape retorna à tela atual.
+
+### Trocar de tela e de obra no celular
+
+Toque no título, no topo, para trocar de tela, de obra ou de empresa. Chat e Aparência ficam em ⋯ (Mais opções); o ponto vermelho ali avisa de mensagem não lida.
 
 ### Usar os filtros
 
@@ -5118,7 +5122,7 @@ O aviso que aparece depois de salvar some sozinho; o de erro fica mais tempo. Di
 
 ### Conferir o salvamento
 
-No celular, o salvamento aparece no cabeçalho como Salvo 21:16; confira antes de sair da tela. Após falha, use Resolver salvamento no aviso da página ou no formulário aberto e aguarde a confirmação; não é preciso fazer outra edição. Sem conexão, mantenha a aba aberta até reconectar. Em aviso de sessão, acesso ou conflito, siga o motivo e copie as edições antes de sair. Para pagamentos e recebimentos, use Retomar trabalho salvo.
+No celular, o ponto verde no topo indica tudo salvo; confira antes de sair da tela. Após falha, use Resolver salvamento no aviso da página ou no formulário aberto e aguarde a confirmação; não é preciso fazer outra edição. Sem conexão, mantenha a aba aberta até reconectar. Em aviso de sessão, acesso ou conflito, siga o motivo e copie as edições antes de sair. Para pagamentos e recebimentos, use Retomar trabalho salvo.
 
 ### Consultar cuidados da ajuda
 
