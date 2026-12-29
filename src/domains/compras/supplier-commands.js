@@ -1,3 +1,5 @@
+import {isOwnRetry} from "./command-retry.js";
+
 export const SUPPLIER_COMMAND=Object.freeze({
   SUPPLIER_SAVED:"FORNECEDOR_SALVO",
 });
@@ -16,7 +18,7 @@ export const applySupplierCommand=(data={},command={},now=new Date().toISOString
   if(!name)return fail("Informe o nome do fornecedor.");
   const suppliers=data.fornecedores||[];
   const current=suppliers.find(item=>String(item.id)===id);
-  if(current&&versionOf(current)!==Number(command.expectedVersion))return fail("O fornecedor foi alterado por outra pessoa. Atualize a tela e tente novamente.");
+  if(current&&versionOf(current)!==Number(command.expectedVersion)&&!isOwnRetry(data,command,id))return fail("O fornecedor foi alterado por outra pessoa. Atualize a tela e tente novamente.");
   if(!current&&Number(command.expectedVersion)!==0)return fail("A criação do fornecedor exige versão inicial zero.");
   const cnpj=String(raw.cnpj||"").replace(/\D/g,"");
   if(cnpj&&suppliers.some(item=>String(item.id)!==id&&String(item.cnpj||"").replace(/\D/g,"")===cnpj))return fail("Já existe um fornecedor cadastrado com este CNPJ.");

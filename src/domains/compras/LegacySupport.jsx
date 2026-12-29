@@ -9,7 +9,7 @@ import { useRef, useState } from "react";
 import { digitsOnly as soDigitos } from "../data/brazilian-documents";
 import { pedidosComItensAtrasados } from "./delivery-schedule";
 import { OPERATIONAL_COMMAND } from "../sync/operational-commands";
-import { chaveDaTentativa } from "../../lib/tentativa.js";
+import { chaveDaTentativa, tentativasAnteriores } from "../../lib/tentativa.js";
 import { useBreakpoint } from "../../hooks/useBreakpoint";
 import { SUPPLIER_CATEGORIES as RAMOS_FORNECIMENTO, supplierCategoriesForMaterial } from "../suppliers/categories";
 
@@ -452,9 +452,10 @@ export const comandoFornecedor = (tentativa, form, usuario) => {
   delete supplier.ramosSugeridos;
   delete supplier.rascunhoId;
   const idempotencyKey = chaveDaTentativa(tentativa, `fornecedor-${supplier.id}`, supplier);
+  const payload = { supplier, ...(form.id ? {} : tentativasAnteriores(tentativa)) };
   return atual => ({ type:OPERATIONAL_COMMAND.SUPPLIER_SAVED, idempotencyKey,
     expectedVersion:form.id ? Number((atual.fornecedores || []).find(x => x.id === form.id)?.version || 0) : 0,
-    actorId:usuario?.id || "", actorName:usuario?.nome || "", payload:{ supplier } });
+    actorId:usuario?.id || "", actorName:usuario?.nome || "", payload });
 };
 
 export function ModalFornecedor({ form, setForm, onSave, busy = false }) {
