@@ -25,6 +25,12 @@ export const isValidAttendanceStatus = status => ATTENDANCE_STATUSES.includes(st
 export const isWorkedStatus = status => WORKED_STATUSES.includes(status);
 export const isLeaveStatus = status => LEAVE_STATUSES.includes(status);
 
+// Falta justificada (27/12/2026): não é situação nova. É uma marcação no
+// próprio registro "F", com motivo obrigatório. Falta sem a marcação vale
+// como sem justificativa.
+export const isJustifiedAbsence = record =>
+  record?.status === "F" && record.faltaJustificada === true;
+
 export const leavePayFactor = (status, config = {}) => {
   if (!isLeaveStatus(status)) return 0;
   const configured = Number(config?.attendanceLeavePayFactors?.[status]);

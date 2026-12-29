@@ -418,8 +418,11 @@ export function buildLaborProjection(data={},options={}) {
       if(holiday){
         const context=makeData(employee,actualRecords),holidays=[...new Set([Number(date.slice(0,4))-1,Number(date.slice(0,4)),Number(date.slice(0,4))+1].flatMap(year=>getPayrollHolidays(data,year)))];
         const rule=getHolidayPayRule(context,employee,date,holidays);
-        const neighbors=[rule.before,rule.after];
-        holidayConditional=!monthly&&!rule.losesHoliday&&neighbors.some(day=>{
+        // Dias que ainda podem mudar o resultado: na regra semanal, os dias úteis
+        // da semana do feriado; na anterior, só o dia útil vizinho de cada lado.
+        const neighbors=rule.decisiveDates||[rule.before,rule.after];
+        const settled=rule.weeklyRule?rule.lostReason==="absence":rule.losesHoliday;
+        holidayConditional=!monthly&&!settled&&neighbors.some(day=>{
           const neighbor=classification(data.attendance?.[id]?.[day],sourceAt(id,day));
           return !neighbor.status||(day>asOf&&["P","M"].includes(neighbor.status));
         });
