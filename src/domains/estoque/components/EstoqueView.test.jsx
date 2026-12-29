@@ -364,14 +364,14 @@ it('o vazio abre o mesmo comando da ação principal, já em Entrada',async()=>{
   expect(janela().textContent).toBe(principal);
   expect(janela().querySelector('select').value).toBe('entrada');
 });
-it('no celular, Ordenar por fica recolhido em Ordenação do saldo; Buscar material continua à vista',async()=>{
+it('no celular, Ordenar por fica recolhido em Ordenação; Buscar material continua à vista',async()=>{
   const largura=window.innerWidth;
   try {
     window.innerWidth=390;
     await render(vazio);
     const ordenar=[...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='critico'));
     const painel=ordenar.closest('details');
-    expect(painel?.querySelector('summary')?.textContent).toBe('Ordenação do saldo');
+    expect(painel?.querySelector('summary')?.textContent).toBe('Ordenação');
     expect(painel.open).toBe(false);
     expect(container.querySelector('input[placeholder="Nome ou código..."]').closest('details')).toBeNull();
   } finally { window.innerWidth=largura; }
@@ -381,4 +381,19 @@ it('no celular, Ordenar por fica recolhido em Ordenação do saldo; Buscar mater
     await render(vazio);
     expect([...container.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='critico')).closest('details')).toBeNull();
   } finally { window.innerWidth=largura; }
+});
+it('obra concluída continua acessível pelo topo: aparece em Concluídas e mostra o saldo dela',async()=>{
+  const {WorkContextStamp}=await import('../../../features/workflow/WorkContextStamp.jsx');
+  const {setWorkContextObra}=await import('../../../features/workflow/work-context.js');
+  const concluida={id:'o9',name:'Obra Antiga',status:'done'};
+  const dados={...comSaldo,obras:[...comSaldo.obras,concluida],movEstoque:[...comSaldo.movEstoque,{id:'mv9',obraId:'o9',materialId:'m1',tipo:'entrada',qtd:7,valorUnit:30,data:'2026-12-03'}]};
+  try {
+    await act(async()=>root.render(<><WorkContextStamp obras={vazio.obras} todasObras={dados.obras}/><Estoque data={dados} update={()=>{}} showToast={()=>{}} currentUser={admin} dispatchCommand={async()=>({ok:true})}/></>));
+    const topo=container.querySelector('[data-testid="work-context-stamp"] select');
+    expect(topo.querySelector('optgroup option[value="o9"]')?.textContent).toBe('Obra Antiga');
+    await act(async()=>{topo.value='o9';topo.dispatchEvent(new Event('change',{bubbles:true}));});
+    expect(container.querySelector('#est-escopo').textContent).toBe('Escopo: Obra Antiga · segue a Obra em foco');
+    const linha=[...container.querySelectorAll('.stock-balance-row')].find(l=>l.textContent.includes('Cimento'));
+    expect(linha?.textContent).toMatch(/7 sc/);
+  } finally { await act(async()=>setWorkContextObra('')); }
 });

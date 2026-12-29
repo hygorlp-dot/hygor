@@ -278,7 +278,8 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
   const saldos      = useMemo(() => calcSaldos(data.movEstoque), [data.movEstoque]);
   const obras       = data.obras || [];
   const obraAtual   = obraIdFixo || obraSel || obras[0]?.id || "";
-  useSyncedWorkObra(obraAtual,setObraSel,{allowedIds:obras.map(o=>o.id),fixed:obraIdFixo});
+  // Concluídas ficam no topo (archivedIds): saldo, histórico e sobra continuam acessíveis.
+  useSyncedWorkObra(obraAtual,setObraSel,{allowedIds:obras.map(o=>o.id),archivedIds:obras.filter(o=>o.status==="done").map(o=>o.id),fixed:obraIdFixo});
 
   // ── Reposicao automatica por estoque minimo ─────────────────────
   // O minimo deixou de ser cosmetico: tudo que esta abaixo dele em qualquer
@@ -630,7 +631,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
         :<WorkScopeNote id="est-escopo" kind="obra" name={obras.find(o=>o.id===obraAtual)?.name} source="foco"/>}
       {comBusca&&<FilterBar layout="grid" className="stock-overview" label="Filtros do estoque">
         <Inp label={aba==="materiais"?"Buscar insumo":"Buscar material"} value={busca} onChange={setBusca} placeholder="Nome ou código..."/>
-        {aba==="saldo"&&<TaskDisclosure enabled={isMobile} summary="Ordenação do saldo"><Sel label="Ordenar por" value={ordem} onChange={setOrdem} options={[{v:"critico",l:"A repor primeiro"},{v:"saldo",l:"Maior saldo"},{v:"valor",l:"Maior valor"}]}/></TaskDisclosure>}
+        {aba==="saldo"&&<TaskDisclosure enabled={isMobile} summary="Ordenação"><Sel label="Ordenar por" value={ordem} onChange={setOrdem} options={[{v:"critico",l:"A repor primeiro"},{v:"saldo",l:"Maior saldo"},{v:"valor",l:"Maior valor"}]}/></TaskDisclosure>}
       </FilterBar>}
         <div className="stock-summary mrc-kpi-strip mrc-kpi-strip--summary" role="group" aria-label="Resumo do estoque" aria-describedby="est-escopo">
           <div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Materiais em estoque</span><strong className="mrc-kpi__value">{linhasObra.filter(l=>l.saldo>0).length}</strong><small className="mrc-kpi__detail">Com saldo na obra</small></div>

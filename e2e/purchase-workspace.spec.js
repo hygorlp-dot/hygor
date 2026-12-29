@@ -2393,7 +2393,10 @@ test("transferência entre obras: sai da origem, fica em trânsito e entra no de
   };
   await abrirEstoque();
   const estoque=page.locator(".stock-workspace");
-  await estoque.locator(".stock-overview").getByLabel("Obra",{exact:true}).selectOption("a");
+  // O Estoque geral não repete o seletor do topo: a obra é a Obra em foco.
+  const obraEmFoco=page.getByTestId("work-context-stamp").locator("select");
+  await obraEmFoco.selectOption("a");
+  await expect(estoque.locator("#est-escopo")).toContainText("Residencial Alameda");
   const maisAcoes=estoque.locator('summary[aria-label="Mais ações do estoque"]');
   if(await maisAcoes.isVisible())await maisAcoes.click();
   await estoque.getByRole("button",{name:/Transferir para outra obra/}).click();
@@ -2409,7 +2412,8 @@ test("transferência entre obras: sai da origem, fica em trânsito e entra no de
   expect(app.state().movEstoque.find(m=>m.tipo==="transferencia_saida")).toMatchObject({obraId:"a",obraDestinoId:"b",qtd:10,valorUnit:25});
 
   // Na obra de destino, quem recebe confirma a chegada.
-  await estoque.locator(".stock-overview").getByLabel("Obra",{exact:true}).selectOption("b");
+  await obraEmFoco.selectOption("b");
+  await expect(estoque.locator("#est-escopo")).toContainText("Residencial Horizonte");
   await estoque.getByRole("button",{name:/Confirmar chegada de CIMENTO CP II vindo de Residencial Alameda/}).click();
   const chegada=page.getByRole("dialog",{name:"Confirmar chegada do material"});
   await expect(chegada).toContainText("R$ 250,00 passam da DRE de Residencial Alameda para a de Residencial Horizonte");

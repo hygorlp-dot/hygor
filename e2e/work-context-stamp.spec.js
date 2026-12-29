@@ -693,13 +693,14 @@ test('o topo mostra a obra que a tela usa de fato e some onde não vale',async({
   // Estoque (uma obra por vez) com o carimbo vazio abre na primeira obra: o topo
   // mostra essa obra, e não "Todas as obras", que a tela não aceita.
   await open('Estoque');
-  const obraEstoque=page.locator('main').getByLabel('Obra',{exact:true}).first();
-  await expect(obraEstoque).toHaveValue('a');
+  const escopoEstoque=page.locator('#est-escopo');
+  await expect(screenObra(page)).toHaveCount(0);
+  await expect(escopoEstoque).toHaveText('Escopo: Obra Residencial Alameda · segue a Obra em foco');
   await expect(stamp(page)).toHaveValue('a');
   await expect(stamp(page).locator('option',{hasText:'Todas as obras'})).toHaveCount(0);
   // Trocar no topo leva a tela junto.
   await stamp(page).selectOption('b');
-  await expect(obraEstoque).toHaveValue('b');
+  await expect(escopoEstoque).toHaveText('Escopo: Obra Residencial Horizonte · segue a Obra em foco');
   // Compras aceita "Todas": a opção volta.
   await open('Compras');
   await expect(stamp(page).locator('option',{hasText:'Todas as obras'})).toHaveCount(1);
