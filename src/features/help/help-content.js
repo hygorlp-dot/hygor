@@ -4,7 +4,7 @@ import {PURCHASE_HELP,FINANCE_HELP,WORK_HELP} from './help-topics.js';
 // edite o guia dela aqui, sem acrescentar textos por fora. Trechos iguais em mais de
 // um guia ficam nas constantes abaixo. Depois, execute npm run manual:generate.
 export {PURCHASE_HELP,FINANCE_HELP,WORK_HELP};
-export const HELP_REVIEWED_AT = '28/12/2026';
+export const HELP_REVIEWED_AT = '29/12/2026';
 export const HELP_INTERFACE_GUIDE = [
  ['Achar na cotação o insumo criado em Cadastros','Em Compras, em Adicionar cotação, use Pesquisar no catálogo: digite parte do nome ou o código do insumo cadastrado em Cadastros, em Insumos, e selecione-o. Ele ocupa a primeira linha de item ainda vazia ou cria outra. Insumos inativos não aparecem.'],
  ['Quando o aparelho de ponto fala com o MARCELL','A batida é enviada na hora em que é registrada. Parado, o aplicativo verifica o cadastro e a Fila do aparelho a cada hora, de segunda a sexta, das 7h às 18h. Por isso, em Ponto eletrônico (app), Aparelhos da obra, à noite e no fim de semana é normal aparecer Sem contato há algumas horas. Em horário de trabalho, confira a internet do aparelho.'],
@@ -600,12 +600,12 @@ export const HELP_GUIDES = [
   purpose:'Acompanhar materiais que entraram, saíram ou foram transferidos.',
   before:'Confira a obra, o material e a unidade de medida.',
   steps:[
-   'Consulte o saldo e o histórico do material.',
+   'Consulte o saldo e o histórico do material da obra mostrada em Escopo; para outra obra, troque a Obra em foco, no topo. No celular, Ordenar por fica em Ordenação do saldo.',
    'Registre a movimentação disponível com quantidade e motivo.',
    'Confira o saldo e a movimentação após a confirmação.',
    'Em Movimentos, use Abrir pedido seguido do número para consultar a compra de origem. A ação aparece quando a entrada tem um pedido vinculado e seu perfil pode abrir Compras. Na tela geral, confira todas as obras listadas antes de gerar reposição. A lista mostra mínimo, saldo, já pedido e repor: desconta solicitação e pedido abertos, e material coberto sai dela.',
    'Em Cadastros e análises, abra Insumos ou Composições. Ao cadastrar ou editar, use Salvar ou Cancelar no rodapé.',
-   'Para lançar uma entrada, perda, devolução ou ajuste, use Registrar movimento no alto da tela. O formulário abre com o tipo Entrada; troque o Tipo se for outro movimento. Material comprado pela empresa entra pelo recebimento do pedido em Compras: não registre de novo aqui.',
+   'Para lançar uma entrada, perda, devolução ou ajuste, use Registrar movimento no alto da tela. O formulário abre com o tipo Entrada e a obra no título; troque o Tipo se for outro movimento. Sem saldo, Registrar movimento de entrada abre o mesmo formulário. Material comprado pela empresa entra pelo recebimento do pedido em Compras: não registre de novo aqui.',
    'Baixar materiais de um serviço baixa de uma vez os insumos de uma composição. Fica em Mais ações, junto com Transferir para outra obra. Transferir para outra obra aparece só no Estoque geral, fora da página da obra: envia o material; o saldo muda na obra de destino quando ela confirmar a chegada.',
    'Abaixo do mínimo conta também o material já pedido.',
    'Para desfazer um movimento, abra ⋯ na linha, use Estornar movimento e informe o motivo.',
@@ -1272,7 +1272,7 @@ export const HELP_GUIDES = [
   purpose:'Acompanhar o faturamento e o saldo a receber de cada parcela.',
   before:'Tenha o boletim aprovado, o número da nota ou fatura, o vencimento e o valor efetivamente recebido.',
   steps:[
-   'Escolha a Obra das medições. Abaixo do nome aparecem a modalidade do contrato (por exemplo, Somente mão de obra (MO)) e a forma de cobrança. Os indicadores mostram Faturado (cobranças lançadas), Recebido (baixas confirmadas), Pendente (faturado ainda não recebido) e Falta receber do contrato (contrato vigente menos o recebido). Use Situação da cobrança para ver só vencidas, a vencer ou recebidas. Em parcela sem data, use Definir vencimento. Sem valor de contrato no cadastro da obra, o saldo aparece como Contrato não informado: ajuste o cadastro em Obras.',
+   'Escolha a Obra das medições. Trocar aqui também troca a Obra em foco, no topo. No quadro da obra aparecem a modalidade do contrato (por exemplo, Somente mão de obra (MO)) e a forma de cobrança. Os indicadores mostram Faturado (cobranças lançadas), Recebido (recebimentos confirmados), Pendente (faturado ainda não recebido) e Falta receber do contrato (contrato vigente menos o recebido). Use Situação da cobrança para ver só vencidas, a vencer ou recebidas. Em parcela sem data, use Definir vencimento. Sem valor de contrato no cadastro da obra, o saldo aparece como Contrato não informado. O administrador usa Informar valor do contrato para abrir o cadastro da obra em edição.',
    'Sem medições, use Nova medição a faturar para lançar a primeira cobrança; Gerar parcelas cria as parcelas fixas do contrato e mostra o Total a gerar e quantas já existem e serão mantidas. Se houver boletins aprovados sem faturamento, use Abrir medições da obra para conferir o boletim de origem. Ver cobrança abre a parcela. Voltar a Avanço físico retoma a obra.',
    'Na parcela, abra Origem, documento e recebimentos. Use Editar dados da cobrança para informar documento, emissão, vencimento e retenção conforme a nota ou fatura.',
    'Consultar, registrar e estornar são permissões distintas: se faltar uma opção, peça ao administrador que confira seu acesso. Use Registrar recebimento e confirme somente o valor que entrou e a data real. Confira Saldo após a baixa antes de confirmar.',
