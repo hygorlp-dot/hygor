@@ -126,13 +126,15 @@ const normalizeSubmittedRecord=({input,current,obraId,user})=>{
       justification.faltaJustificada=true;
       justification.faltaMotivo=reason;
     }
-    // Reenviar a falta como já estava não é justificar; criar, trocar o motivo
-    // ou remover a justificativa é.
-    const before=previous.status==="F"&&previousJustified===true?String(previousReason||""):null;
-    const after=justification.faltaJustificada?justification.faltaMotivo:null;
-    if(before!==after&&!JUSTIFY_ROLES.has(String(user?.role||""))){
-      return fail("Somente RH e administrador podem justificar falta ou alterar a justificativa.",403);
-    }
+  }
+  // Reenviar a falta como já estava não é justificar; criar, trocar o motivo ou
+  // remover a justificativa é. Trocar a situação ou apagar o dia de uma falta
+  // justificada também a remove: sem esta conferência fora do "F", bastavam
+  // dois passos (F → P → F) para apagar a justificativa do RH.
+  const before=previous.status==="F"&&previousJustified===true?String(previousReason||""):null;
+  const after=justification.faltaJustificada?justification.faltaMotivo:null;
+  if(before!==after&&!JUSTIFY_ROLES.has(String(user?.role||""))){
+    return fail("Somente RH e administrador podem justificar falta ou alterar a justificativa.",403);
   }
   const record={
     ...previous,

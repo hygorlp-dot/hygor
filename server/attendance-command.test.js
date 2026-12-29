@@ -257,13 +257,17 @@ describe("falta justificada no registro de ponto",()=>{
     expect(applyAttendanceCommand(justificada.data,engineer,falta({faltaJustificada:true,faltaMotivo:"Outro motivo"},2),NOW)).toMatchObject(negado);
     expect(applyAttendanceCommand(justificada.data,engineer,falta({faltaJustificada:false},2),NOW)).toMatchObject(negado);
     expect(registro(justificada)).toMatchObject({faltaJustificada:true,faltaMotivo:"Consulta"});
+    // Trocar a situação ou apagar o dia também remove a justificativa: o engenheiro não pode.
+    expect(applyAttendanceCommand(justificada.data,engineer,upsert({operationId:operationId(2),record:{...registro(justificada),status:"P"}}),NOW)).toMatchObject(negado);
+    expect(applyAttendanceCommand(justificada.data,engineer,upsert({operationId:operationId(2),record:{status:""}}),NOW)).toMatchObject(negado);
+    expect(applyAttendanceCommand(justificada.data,rh,upsert({operationId:operationId(2),record:{...registro(justificada),status:"P"}}),NOW).ok).toBe(true);
     // Reenviar a falta como estava (observação, tela antiga) não é justificar.
     const observacao=applyAttendanceCommand(justificada.data,engineer,falta({...registro(justificada),note:"Avisou"},2),NOW);
     expect(observacao.ok).toBe(true);
     expect(registro(observacao)).toMatchObject({note:"Avisou",faltaJustificada:true,faltaMotivo:"Consulta"});
-    // Trocar a situação continua sendo do engenheiro e apaga a marcação.
-    const presente=applyAttendanceCommand(justificada.data,engineer,upsert({operationId:operationId(3),record:{status:"P"}}),NOW);
-    expect(registro(presente)).not.toHaveProperty("faltaJustificada");
+    // Falta ainda sem justificativa: o engenheiro continua trocando a situação.
+    const simples=applyAttendanceCommand(base(),engineer,falta({}),NOW);
+    expect(applyAttendanceCommand(simples.data,engineer,upsert({operationId:operationId(3),record:{status:"P"}}),NOW).ok).toBe(true);
   });
 
   it("perfil sem permissão de ponto não justifica falta",()=>{
