@@ -946,14 +946,13 @@ Confira a obra, o material e a unidade de medida.
 ### Como fazer
 
 1. Consulte o saldo e o histórico do material da obra em Escopo; para outra, mesmo concluída, troque a Obra em foco no topo.
-2. Registre a movimentação disponível com quantidade e motivo.
-3. Confira o saldo e a movimentação após a confirmação.
-4. Em Movimentos, use Abrir pedido seguido do número para consultar a compra de origem. A ação aparece quando a entrada tem um pedido vinculado e seu perfil pode abrir Compras. Na tela geral, confira todas as obras listadas antes de gerar reposição. A lista mostra mínimo, saldo, já pedido e repor: desconta solicitação e pedido abertos, e material coberto sai dela.
-5. Em Cadastros e análises, abra Insumos ou Composições. Ao cadastrar ou editar, use Salvar ou Cancelar no rodapé.
-6. Para lançar uma entrada, perda, devolução ou ajuste, use Registrar movimento no alto da tela. O formulário abre em Entrada, com a obra no título; troque o Tipo se for outro movimento. Material comprado pela empresa entra pelo recebimento do pedido em Compras: não registre de novo aqui.
-7. Baixar materiais de um serviço baixa de uma vez os insumos de uma composição. Fica em Mais ações, junto com Transferir para outra obra. Transferir para outra obra aparece só no Estoque geral, fora da página da obra: envia o material; o saldo muda na obra de destino quando ela confirmar a chegada.
-8. Abaixo do mínimo conta também o material já pedido.
-9. Para desfazer um movimento, abra ⋯ na linha, use Estornar movimento e informe o motivo.
+2. Depois de registrar, confira o saldo e o movimento.
+3. Em Movimentos, use Abrir pedido seguido do número para consultar a compra de origem. A ação aparece quando a entrada tem um pedido vinculado e seu perfil pode abrir Compras. Na tela geral, confira todas as obras listadas antes de gerar reposição. A lista mostra mínimo, saldo, já pedido e repor: desconta solicitação e pedido abertos, e material coberto sai dela.
+4. Em Cadastros e análises, abra Insumos ou Composições. Ao cadastrar ou editar, use Salvar ou Cancelar no rodapé.
+5. Para lançar uma entrada, perda, devolução ou ajuste, use Registrar movimento no alto da tela. O formulário abre em Entrada, com a obra no título; troque o Tipo se for outro movimento. Material comprado pela empresa entra pelo recebimento do pedido em Compras: não registre de novo aqui.
+6. Baixar materiais de um serviço baixa de uma vez os insumos de uma composição. Fica em Mais ações, com Transferir para outra obra, que só aparece no Estoque geral: envia o material; o saldo muda na obra de destino quando ela confirmar a chegada.
+7. Abaixo do mínimo conta também o material já pedido.
+8. Para desfazer um movimento, abra ⋯ na linha, use Estornar movimento e informe o motivo.
 
 ### Como conferir se deu certo
 
@@ -961,7 +960,7 @@ O histórico explica a mudança do saldo do material.
 
 ### O que merece atenção
 
-Compra e pagamento não comprovam entrada física. Evite duplicar uma entrada já feita pelo recebimento do pedido.
+Compra e pagamento não comprovam entrada física.
 
 ### Quem cuida de cada parte
 
