@@ -448,7 +448,7 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
     /** @param {any} employee @param {string} date */
     const lotacao = (employee, date) => resolveHistoricalEmployeeObraId(/** @type {any} */ ({ employee, date, transferEvents: data.changeLog || [], obras: data.obras || [] }));
     const hoje = today();
-    const referencia = hoje < days[0] ? days[0] : hoje > days[days.length - 1] ? days[days.length - 1] : hoje;
+    const fim = days[days.length - 1], referencia = hoje > fim ? fim : hoje;
     const activeEmps = data.employees.filter(e => membroDaEquipe(e, o.id, referencia, lotacao));
 
     let presentes = 0;
