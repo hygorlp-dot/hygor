@@ -31,6 +31,7 @@ import { TIPOS_MOV, TIPOS_MOV_AVULSO, SINAL_MOV, calcSaldos, custoMedioPonderado
 import { STOCK_COMMAND } from "../commands";
 import { PageHeader } from "../../../design-system/patterns/PageHeader.jsx";
 import { ScopeNote } from "../../../design-system/patterns/ScopeNote.jsx";
+import { WorkScopeNote } from "../../../design-system/patterns/WorkScopeNote.jsx";
 import { Badge } from "../../../design-system/primitives/Badge.jsx";
 import { Button } from "../../../design-system/primitives/Button.jsx";
 import { FilterBar } from "../../../design-system/patterns/FilterBar.jsx";
@@ -67,10 +68,11 @@ function CampoTarefa({ data, obraId, dataRef, value, onChange, error }) {
 }
 
 function ModalMovimento({ form, setForm, onSave, obras, materiais, saldos, data, busy }) {
+  const obra = obras.find(o => o.id === form.obraId)?.name;
   const { formGrid } = useBreakpoint();
   const F = k => v => setForm(f => ({ ...f, [k]: v, erros: undefined }));
   return (
-    <Modal title="Movimento de estoque" onClose={()=>setForm(null)} wide>
+    <Modal title={obra ? `Movimento de estoque · ${obra}` : "Movimento de estoque"} onClose={()=>setForm(null)} wide>
       <div style={{display:"grid",gridTemplateColumns:formGrid(2),gap:"var(--arcd-space-3)"}}>
         <Sel label="Tipo *" value={form.tipo} onChange={F("tipo")}
              options={TIPOS_MOV_AVULSO.map(t=>({v:t.v,l:t.l}))}/>
@@ -256,6 +258,8 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
   const [ordem, setOrdem] = useWorkspaceState("est","sort","critico",obraIdFixo);
   const [soCriticos, setSoCriticos] = useWorkspaceState("est","critical",false,obraIdFixo);
   const podeAbrirPedido=!!navigate&&podeAcessarAba(currentUser,"cmp");
+  // Quem registra cada comando do estoque.
+  const ator = { actorId: currentUser?.id || "", actorName: currentUser?.nome || "" };
 
   const [enviando, enviar] = useEnvioUnico();
   // O id nasce ao abrir a janela: reenvio igual repete a chave; reenvio corrigido repete só o id e o servidor recusa.
@@ -268,6 +272,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
   const [compModal,setCompModal]= useState(null);
   const [transfModal,setTransfModal]=useState(null);
   const [chegadaModal,setChegadaModal]=useState(null);
+  const { isMobile } = useBreakpoint();
 
   const materiais   = useMemo(() => (data.materiais||[]).filter(m => m.ativo !== false), [data.materiais]);
   const saldos      = useMemo(() => calcSaldos(data.movEstoque), [data.movEstoque]);
@@ -317,7 +322,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
       const result = await dispatchCommand(() => ({
         type: OPERATIONAL_COMMAND.PURCHASE_REQUEST_SAVED,
         idempotencyKey: chave, expectedVersion: 0,
-        actorId: currentUser?.id || "", actorName: currentUser?.nome || "",
+        ...ator,
         // Sem número: o servidor numera com a linha travada.
         payload: { request },
       }));
@@ -408,7 +413,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
         ? (data.materiais||[]).map(m => m.id === form.id ? p : m)
         : [...(data.materiais||[]), p],
     });if(result?.ok===false){showToast(result.reason||"O insumo não foi confirmado pelo servidor.","error");return;}}
-    else {const result=await dispatchCommand(atual=>{const vigente=(atual.materiais||[]).find(m=>m.id===p.id);return {type:OPERATIONAL_COMMAND.MATERIAL_SAVED,idempotencyKey:chaveDaTentativa(tentativa,`insumo-${p.id}`,form),expectedVersion:Number(vigente?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{material:p}};});if(!result?.ok){showToast(result?.reason||"O insumo não foi confirmado pelo servidor.","error");return;}}
+    else {const result=await dispatchCommand(atual=>{const vigente=(atual.materiais||[]).find(m=>m.id===p.id);return {type:OPERATIONAL_COMMAND.MATERIAL_SAVED,idempotencyKey:chaveDaTentativa(tentativa,`insumo-${p.id}`,form),expectedVersion:Number(vigente?.version||0),...ator,payload:{material:p}};});if(!result?.ok){showToast(result?.reason||"O insumo não foi confirmado pelo servidor.","error");return;}}
     setMatModal(null);
     showToast(form.id ? "Insumo atualizado." : "Insumo cadastrado.");
   };
@@ -442,7 +447,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
     const result = await dispatchCommand({
       type: STOCK_COMMAND.MATERIAL_MOVEMENT_RECORDED,
       idempotencyKey: chaveDaTentativa(tentativa, "movimento", movement),
-      actorId: currentUser?.id || "", actorName: currentUser?.nome || "",
+      ...ator,
       payload: { movement },
     });
     if (!result?.ok) { showToast(result?.reason || "Não foi possível registrar o movimento.", "error"); return; }
@@ -464,7 +469,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
     const result=await enviar(`estorno-${id}`,()=>dispatchCommand({
       type: STOCK_COMMAND.MATERIAL_MOVEMENT_REVERSED,
       idempotencyKey: `estorno-mov-${id}-${uid()}`,
-      actorId: currentUser?.id || "", actorName: currentUser?.nome || "",
+      ...ator,
       payload: { movementId: id, reason: motivo },
     }));
     if(!result?.ok){showToast(result?.reason||"Não foi possível estornar o movimento.","error");return;}
@@ -486,7 +491,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
     const result = await dispatchCommand({
       type: STOCK_COMMAND.TRANSFER_SENT,
       idempotencyKey: chaveDaTentativa(tentativa, "transferencia-envio", transfer),
-      actorId: currentUser?.id || "", actorName: currentUser?.nome || "",
+      ...ator,
       payload: { transfer },
     });
     if (!result?.ok) { showToast(result?.reason || "Não foi possível registrar a transferência.", "error"); return; }
@@ -498,7 +503,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
     const result = await dispatchCommand({
       type: STOCK_COMMAND.TRANSFER_RECEIVED,
       idempotencyKey: `transferencia-chegada-${saida.id}-${uid()}`,
-      actorId: currentUser?.id || "", actorName: currentUser?.nome || "",
+      ...ator,
       payload: { saidaId: saida.id, entradaId: uid(), data: quando || today() },
     });
     if (!result?.ok) { showToast(result?.reason || "Não foi possível confirmar a chegada.", "error"); return; }
@@ -520,7 +525,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
         type: STOCK_COMMAND.COMPOSITION_SAVED,
         idempotencyKey: `composicao-${id}-${uid()}`,
         expectedVersion: Number(vigente?.version || 0),
-        actorId: currentUser?.id || "", actorName: currentUser?.nome || "",
+        ...ator,
         payload: { composition: {
           id, codigo: form.id ? (form.codigo || proximoCodigoArcd(data)) : proximoCodigoArcd(data),
           nome: form.nome.trim(), unidade: form.unidade || "m2", itens,
@@ -539,7 +544,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
       type: STOCK_COMMAND.COMPOSITION_DELETED,
       idempotencyKey: `composicao-exclusao-${id}-${uid()}`,
       expectedVersion: Number((atual.composicoes||[]).find(c=>c.id===id)?.version || 0),
-      actorId: currentUser?.id || "", actorName: currentUser?.nome || "",
+      ...ator,
       payload: { compositionId: id },
     })));
     if(!result?.ok){showToast(result?.reason||"Não foi possível excluir a composição.","error");return;}
@@ -588,7 +593,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
     const result = await dispatchCommand({
       type: STOCK_COMMAND.SERVICE_EXECUTION_RECORDED,
       idempotencyKey: chaveDaTentativa(tentativa, `execucao-${comp.id}`, payload),
-      actorId: currentUser?.id || "", actorName: currentUser?.nome || "",
+      ...ator,
       payload,
     });
     if (!result?.ok) { showToast(result?.reason || "Não foi possível executar o serviço.", "error"); return; }
@@ -599,7 +604,8 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
   const nomeObra = (id) => obras.find(o => o.id === id)?.name || "-";
   // Entrada é o movimento mais comum (e o único que cria saldo fora de Compras): o formulário abre nela.
   const novaComposicao = () => setCompModal({id:"",codigo:proximoCodigoArcd(data),nome:"",unidade:"m2",itens:[{materialId:"",coef:""}]});
-  const novaEntrada = () => setMovModal({id:uid(),tipo:"entrada",obraId:obraAtual,materialId:"",qtd:"",valorUnit:"",data:today(),descricao:"",etapa:""});
+  const novoMov = (tipo, materialId="") => setMovModal({id:uid(),tipo,obraId:obraAtual,materialId,qtd:"",valorUnit:"",data:today(),descricao:"",etapa:""});
+  const novaEntrada = () => novoMov("entrada");
 
   // O aviso mostra a obra escolhida; as demais ficam recolhidas, mas entram na mesma geração.
   const reporFora = abaixoMin.filter(l=>l.obraId!==obraAtual);
@@ -619,13 +625,14 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
         primaryAction={<Button onClick={novaEntrada}><Plus size={14} aria-hidden="true"/> Registrar movimento</Button>}
         secondaryActions={<RecordMore label="Mais ações do estoque" text="Mais ações">{acoesSecundarias}</RecordMore>}/>
 
-      {obraIdFixo&&<ScopeNote title="Obra do estoque">{nomeObra(obraIdFixo)}</ScopeNote>}
-      {(comBusca||!obraIdFixo)&&<FilterBar layout="grid" className="stock-overview" label="Filtros do estoque">
-        {!obraIdFixo && <Sel label="Obra" value={obraAtual} onChange={setObraSel} options={obras.map(o=>({v:o.id,l:o.name}))}/>}
-        {comBusca&&<Inp label={aba==="materiais"?"Buscar insumo":"Buscar material"} value={busca} onChange={setBusca} placeholder="Nome ou código..."/>}
-        {aba==="saldo"&&<Sel label="Ordenar por" value={ordem} onChange={setOrdem} options={[{v:"critico",l:"A repor primeiro"},{v:"saldo",l:"Maior saldo"},{v:"valor",l:"Maior valor"}]}/>}
+      {/* Um só controle de obra: o topo (Obra em foco) troca a obra; a nota diz qual vale aqui. */}
+      {obraIdFixo?<ScopeNote id="est-escopo" title="Obra do estoque">{nomeObra(obraIdFixo)}</ScopeNote>
+        :<WorkScopeNote id="est-escopo" kind="obra" name={obras.find(o=>o.id===obraAtual)?.name} source="foco"/>}
+      {comBusca&&<FilterBar layout="grid" className="stock-overview" label="Filtros do estoque">
+        <Inp label={aba==="materiais"?"Buscar insumo":"Buscar material"} value={busca} onChange={setBusca} placeholder="Nome ou código..."/>
+        {aba==="saldo"&&<TaskDisclosure enabled={isMobile} summary="Ordenação do saldo"><Sel label="Ordenar por" value={ordem} onChange={setOrdem} options={[{v:"critico",l:"A repor primeiro"},{v:"saldo",l:"Maior saldo"},{v:"valor",l:"Maior valor"}]}/></TaskDisclosure>}
       </FilterBar>}
-        <div className="stock-summary mrc-kpi-strip mrc-kpi-strip--summary" role="group" aria-label="Resumo do estoque">
+        <div className="stock-summary mrc-kpi-strip mrc-kpi-strip--summary" role="group" aria-label="Resumo do estoque" aria-describedby="est-escopo">
           <div className="mrc-kpi-strip__item"><span className="mrc-kpi__label">Materiais em estoque</span><strong className="mrc-kpi__value">{linhasObra.filter(l=>l.saldo>0).length}</strong><small className="mrc-kpi__detail">Com saldo na obra</small></div>
           {/* Cor só para desvio: zero fica neutro; acima de zero, vermelho com a palavra "repor". */}
           <div className="mrc-kpi-strip__item" data-tone={criticos?"danger":undefined}><Button variant="quiet" className="mrc-kpi__action" aria-pressed={soCriticos} onClick={()=>{setBusca("");setSoCriticos(!soCriticos);setAba("saldo");}}><span className="mrc-kpi__label">Abaixo do mínimo</span><strong className="mrc-kpi__value">{criticos}</strong><small className="mrc-kpi__detail">{criticos?"Conta os já pedidos":"Nada a repor"}</small></Button></div>
@@ -653,7 +660,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
 
       {emTransito.length>0&&(
         <section className="stock-transit" aria-label="Transferências em trânsito">
-          <h3>{emTransito.length === 1 ? "1 transferência em trânsito" : `${emTransito.length} transferências em trânsito`}</h3>
+          <h3>{contar(emTransito.length,"transferência em trânsito","transferências em trânsito")}</h3>
           <ul>{emTransito.map(t => {
             const m = matPorId(t.materialId), chega = t.obraDestinoId === obraAtual;
             return <li key={t.id}>
@@ -676,7 +683,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
         linhasSaldo.length === 0
           ? <EmptyState headingLevel={obraIdFixo?3:2} title={busca.trim()?`Nenhum material com saldo para “${busca.trim()}”`:soCriticos?"Nenhum material abaixo do mínimo nesta obra":"Nenhum material com saldo nesta obra"}
               description={busca.trim()||soCriticos?"Tire o filtro para ver todo o saldo da obra.":"O saldo nasce do recebimento de um pedido em Compras ou de um movimento do tipo Entrada."}
-              action={busca.trim()||soCriticos?<Button variant="secondary" onClick={semFiltro}>Mostrar todo o saldo</Button>:<Button variant="secondary" onClick={novaEntrada}>Registrar entrada</Button>}/>
+              action={busca.trim()||soCriticos?<Button variant="secondary" onClick={semFiltro}>Mostrar todo o saldo</Button>:<Button variant="secondary" onClick={novaEntrada}>Registrar movimento de entrada</Button>}/>
           : <>{soCriticos&&<div><Button variant="secondary" onClick={semFiltro}>Mostrar todo o saldo</Button></div>}{pagina.rows.map(({m, saldo, critico, valor}) => (
             <div key={m.id} className="stock-balance-row" style={critico ? {...caixa, border:"var(--arcd-border-width) solid var(--arcd-danger-border)"} : caixa}>
               <div className="fluid-grid" style={{display:"grid",gridTemplateColumns:"1fr auto",gap:"var(--arcd-space-2)",alignItems:"center"}}>
@@ -695,7 +702,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
                     <p style={{fontSize:"var(--arcd-type-caption)",fontWeight:600,color:"var(--arcd-danger-text)"}}>Repor</p>
                   )}
                   {saldo > 0 && <Button size="sm" variant="secondary" aria-label={`Registrar saída de ${m.descricao}`}
-                    onClick={()=>setMovModal({id:uid(),tipo:"consumo",obraId:obraAtual,materialId:m.id,qtd:"",valorUnit:"",data:today(),descricao:"",etapa:""})}>Registrar saída</Button>}
+                    onClick={()=>novoMov("consumo",m.id)}>Registrar saída</Button>}
                 </div>
               </div>
             </div>

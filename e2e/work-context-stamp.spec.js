@@ -376,20 +376,20 @@ test('Estoque, Licenciamento, Marcos e Curva A e Terceirizados seguem o carimbo'
     await expect(stamp(page),label).toHaveValue('b');
     // Licenciamento e Marcos só mostram seletor próprio quando há obra concluída.
     if(['Licenciamento','Marcos e Curva A'].includes(label))await expect(screenObra(page),label).toHaveCount(0);
-    else if(label==='Terceirizados'){
+    // Estoque e Terceirizados não repetem o seletor do topo: a nota de escopo diz a obra.
+    else {
       await expect(screenObra(page),label).toHaveCount(0);
-      await expect(tercEscopo,label).toHaveText('Escopo: Obra Residencial Horizonte · segue a Obra em foco');
+      await expect(label==='Estoque'?page.locator('#est-escopo'):tercEscopo,label).toHaveText('Escopo: Obra Residencial Horizonte · segue a Obra em foco');
     }
-    else await expect(screenObra(page),label).toHaveValue('b');
   }
   // "Todas as obras" no topo, nos Terceirizados, limpa o carimbo. Com o carimbo vazio o
-  // Estoque abre na primeira obra; trocar a obra nele grava o carimbo.
+  // Estoque abre na primeira obra; trocar a obra no topo troca a do Estoque.
   await stamp(page).selectOption('');
   await expect(tercEscopo).toHaveText('Escopo: Todas as obras · segue a Obra em foco');
   await open('Estoque');
-  await expect(screenObra(page)).toHaveValue('a');
-  await screenObra(page).selectOption('b');
-  await expect(stamp(page)).toHaveValue('b');
+  await expect(stamp(page)).toHaveValue('a');
+  await stamp(page).selectOption('b');
+  await expect(page.locator('#est-escopo')).toHaveText('Escopo: Obra Residencial Horizonte · segue a Obra em foco');
   await open('Terceirizados');
   await expect(stamp(page)).toHaveValue('b');
   await expect(tercEscopo).toHaveText('Escopo: Obra Residencial Horizonte · segue a Obra em foco');
