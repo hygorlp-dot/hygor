@@ -1346,13 +1346,13 @@ export default function Terceiros({ data, update, showToast, obraIdFixo="", curr
                           <p>{sp.l} · {t.tipoContrato==="medicao"?"Por medição":t.tipoContrato==="empreitada"?"Empreitada":t.tipoContrato==="semanal"?"Semanal":"Diária"}</p>
                           <div className="terceiros-registry-contract__meta">
                             {recorrente(t) && <span>{fmt(t.weeklyRate)}/semana</span>}
-                            {t.contractValue>0 && <span>Contrato {fmt(t.contractValue)}</span>}
                             {(t.etapas||[]).length>0 && <span>{contar(t.etapas.length,"etapa","etapas")} · {avancoDoContrato(t)===null?"sem valor":`${avancoDoContrato(t).toFixed(0)}% medido`}</span>}
                           </div>
                         </div>
-                        <div className="terceiros-registry-contract__balance" data-negative={devido>0}>
-                          <strong>{fmt(devido)}</strong>
-                          <span>devido por medições</span>
+                        {/* Mesmo valor principal do Quadro (o contrato); o devido fica na linha de baixo. */}
+                        <div className="terceiros-registry-contract__balance">
+                          <strong>{t.contractValue>0?fmt(t.contractValue):"Contrato sem valor"}</strong>
+                          <span data-warning={devido>0}>{fmt(devido)} devido por medições</span>
                         </div>
                         <span className="terceiros-registry-contract__chevron" data-expanded={exp}>
                           <Ic n="chevron" s={14}/>

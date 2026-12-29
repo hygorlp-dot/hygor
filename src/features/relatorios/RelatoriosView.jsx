@@ -16,7 +16,8 @@ import { CONTRACT_LABELS as contractLabels } from "../../domains/licenciamento/l
 import { getAtt, getDays, getHolidayPayRule, getPayrollHolidays, isEmployeeEmployedOnDate, prIsWeekdayIso } from "../../domains/ponto/attendance-engine.js";
 import { isLeaveStatus } from "../../domains/ponto/attendance-status.js";
 import LaborProjectionReport from "../../domains/ponto/components/LaborProjectionReport.jsx";
-import { resolveEmployeeAttendanceObraId, resolveHolidayObraId } from "../../domains/ponto/permissions.js";
+import { resolveEmployeeAttendanceObraId, resolveHistoricalEmployeeObraId, resolveHolidayObraId } from "../../domains/ponto/permissions.js";
+import { membroDaEquipe } from "../../domains/dashboard/gestao-a-vista.js";
 import { RESCISSION_TYPE_LABEL as rescissionLabels } from "../../domains/rh/rescission-calculations.js";
 import { useWorkspaceState } from "../../navigation/workspace-session.jsx";
 import { FlowTabs, useWorkflow } from "../workflow/WorkflowNavigation.jsx";
@@ -442,7 +443,13 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
   const holidaysInMonth = useMemo(() => days.filter(d => payrollHolidays.includes(d) && prIsWeekdayIso(d)),
     [days, payrollHolidays]);
   const obraCostRows = useMemo(() => data.obras.map(o => {
-    const activeEmps = data.employees.filter(e => e.active !== false && e.obra === o.id);
+    // Equipe pela mesma regra do Modo TV e do Placar (membroDaEquipe): lotação
+    // histórica do cadastro na data, sem MEI e sem admissão futura.
+    /** @param {any} employee @param {string} date */
+    const lotacao = (employee, date) => resolveHistoricalEmployeeObraId(/** @type {any} */ ({ employee, date, transferEvents: data.changeLog || [], obras: data.obras || [] }));
+    const hoje = today();
+    const fim = days[days.length - 1], referencia = hoje > fim ? fim : hoje;
+    const activeEmps = data.employees.filter(e => membroDaEquipe(e, o.id, referencia, lotacao));
 
     let presentes = 0;
     let meiodia = 0;
@@ -451,7 +458,6 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
     let holidayPay = 0;
 
     // "Dias sem ponto" conta só até hoje: dia que ainda não chegou não é pendência.
-    const hoje = today();
     data.employees.forEach(e => {
       days.forEach(d => {
         if (!isEmployeeEmployedOnDate(e, d, data)) return;
@@ -475,7 +481,7 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
           faltas++;
         } else if (isLeaveStatus(s)) {
           // Afastamento (férias/atestado/folga): não é falta nem pendência.
-        } else if (d <= hoje && e.obra === o.id && e.active !== false) {
+        } else if (d <= hoje && membroDaEquipe(e, o.id, d, lotacao)) {
           semRegistro++;
         }
       });
@@ -629,7 +635,7 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
         { label:"Mão de obra com VT/VR", value:fmt(totals.totalCost), detail:totals.benefitCost ? <>{fmt(totals.laborCost)} sem VT/VR, com encargos e provisões, e {fmt(totals.benefitCost)} de <Termo dica="Vale-transporte e vale-refeição pagos à equipe no mês.">VT/VR</Termo></> : `Com encargos e provisões · ${contar(totals.trabalhadores,"profissional ativo","profissionais ativos")}` },
         { label:"Mão de obra por m²", value:totals.areaM2>0?fmt(totalLaborCostPerM2):"Sem área", detail:`${totals.areaM2.toLocaleString("pt-BR")} m² analisados, sem VT/VR` },
         { label:"Faltas", value:totals.faltas, detail:"registradas no ponto do mês" },
-        { label:"Dias sem ponto", value:totals.semRegistro, detail:"até hoje" },
+        { label:"Dias sem ponto", value:totals.semRegistro, detail:"dias corridos até hoje, por pessoa, sem feriados" },
       ]}/>
 
       <Suspense fallback={<LoadingState label="gráfico"/>}>

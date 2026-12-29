@@ -735,7 +735,7 @@ Selecione a obra e confira a versão do orçamento.
 2. Use Novo orçamento para cadastrar. Ao vincular a obra, Cliente, Local / Endereço e Área construída vêm dela; confira os valores e a base de preços. Em Copiar de outra obra, confira a obra e o orçamento de origem. Itens sem etapa entram em Sem etapa — conferir: mova cada um para a etapa correta antes de aprovar.
 3. Cadastre até seis níveis de etapas.
 4. Para incluir um serviço, use + Adicionar item na barra da planilha e escolha a Etapa que recebe o item, ou use Mais ações da etapa → Adicionar item, que já traz a etapa escolhida.
-5. Revise unidade, quantidade, composição e preço. Unit. sem BDI é o custo que você digita; Unit. com BDI e Total com BDI são calculados com o BDI (Benefícios e Despesas Indiretas) da linha. Use Ver composição, junto ao total, para conferir custo direto, BDI e valor por metro quadrado.
+5. Revise unidade, quantidade, composição e preço. Unit. sem BDI (R$) é o custo que você digita; Unit. com BDI e Total com BDI são calculados com o BDI (Benefícios e Despesas Indiretas) da linha. Use Ver composição, junto ao total, para conferir custo direto, BDI e valor por metro quadrado.
 6. Use Buscar itens por código ou descrição para localizar um item; os totais continuam sendo do orçamento completo. No celular, esses comandos ficam em Opções da planilha.
 7. Em Análises e ferramentas, abra Conferência do orçamento inteiro. Use Tipo de ocorrência para ver A medir, A cotar ou Fora do escopo e selecione a ocorrência para revisar a linha.
 8. Em uma versão editável, use Excluir do escopo somente depois de confirmar que o serviço não faz parte da obra. Informe o Motivo da exclusão. Fora do escopo mostra o responsável e permite Reincluir no escopo. Enquanto houver serviços a medir ou a cotar, o valor aparece como Total parcial na tela, no PDF e no Excel.
@@ -1545,7 +1545,7 @@ Confira a obra, o prestador e o contrato.
 2. Localize ou cadastre o contrato conforme sua permissão.
 3. Confira escopo, valores, itens e documentos.
 4. Acompanhe medições e saldos no contrato correto. Custo semanal só aparece quando há contrato pago por semana. Vincular e conferir exige nota fiscal e medição da mesma obra, inclusive nos rateios.
-5. No celular, a consulta começa pela lista de contratos. Use os filtros de contratos também no Kanban. Abra Aprovações pendentes para revisar a fila. Saldo das etapas usa os valores das etapas cadastradas; se houver divergência com o contrato, confira a origem antes de corrigir o cadastro.
+5. O destaque do contrato é o valor contratado; no Cadastro, o devido vem abaixo. No celular, a consulta começa pela lista de contratos. Use os filtros de contratos também no Kanban. Abra Aprovações pendentes para revisar a fila. Saldo das etapas usa os valores das etapas cadastradas; se houver divergência com o contrato, confira a origem antes de corrigir o cadastro.
 6. Os perfis Administração, Engenharia, RH, Financeiro e Suprimentos podem lançar contratos. Use Novo contrato, escolha a obra, preencha o prestador, o tipo de contrato e os valores e salve. Para o mesmo prestador em outra obra, use Outra obra no cartão do contrato. Suprimentos não lança medições nem pagamentos: as medições ficam com a Engenharia, e a aprovação e o pagamento, com o Financeiro.
 7. Digite o percentual com ponto ou vírgula, ou ajuste a barra deslizante. A tela mostra até duas casas decimais, mas o cálculo usa a precisão completa.
 8. No quadro, mover para Concluído ou Paralisado pede confirmação e tira o contrato dos ativos.
@@ -2289,6 +2289,7 @@ Defina a pergunta e escolha qual relatório responde a ela.
 5. Em Relatório de compras, use De e Até para filtrar pela data do pedido. Use Obra e Quem pagou para refinar a consulta. Total pago inclui pagamentos parciais; Saldo a pagar é o restante.
 6. Quando houver impressão ou exportação, confira a prévia antes de compartilhar.
 7. Em Painel analítico, Mão de obra com VT/VR soma a mão de obra própria, com encargos e provisões, e os benefícios VT/VR (vale-transporte e vale-refeição) do período. Não inclui materiais, terceirizados nem equipamentos: para o custo completo da obra, use o DRE obras. A lista por profissional usa o mesmo cálculo, sem VT/VR, e soma esse valor: depois dos dez maiores vêm Outros profissionais e Histórico arquivado.
+8. Trabalhadores segue a lotação na data, sem MEI. Dias sem ponto soma, por pessoa, os dias corridos até hoje sem registro, fora feriados; o Dashboard conta quem está sem ponto hoje.
 
 ### Como conferir se deu certo
 
