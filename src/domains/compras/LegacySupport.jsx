@@ -5,21 +5,15 @@ import {Button as StandardButton} from '../../components/ui/button.jsx';
 import { C } from "../../legacy/palette.js";
 import { LoadingState, textoUi, Modal, Btn, Inp, CampoCNPJ, Ic } from "../../legacy/ui.jsx";
 import { fmt, fmtDate, rotuloRamo } from "../../legacy/format.js";
-import { lazyWithCssRetry as lazy } from "../../lib/lazy-with-css-retry.js";
 import { useRef, useState } from "react";
 import { digitsOnly as soDigitos } from "../data/brazilian-documents";
 import { pedidosComItensAtrasados } from "./delivery-schedule";
-import { features } from "../../config/features";
 import { OPERATIONAL_COMMAND } from "../sync/operational-commands";
 import { chaveDaTentativa } from "../../lib/tentativa.js";
-import { Suspense } from "react";
 import { useBreakpoint } from "../../hooks/useBreakpoint";
 import { SUPPLIER_CATEGORIES as RAMOS_FORNECIMENTO, supplierCategoriesForMaterial } from "../suppliers/categories";
 
 
-// O editor novo só é baixado se a flag local do piloto for habilitada. Com a
-// flag desligada, o modal histórico continua sendo a única implementação.
-export const LazySupplierEditor = lazy(() => import("../suppliers/SupplierEditor").then(module => ({ default: module.SupplierEditor })));
 
 
 // ==============================================================
@@ -462,14 +456,6 @@ export const comandoFornecedor = (tentativa, form, usuario) => {
     expectedVersion:form.id ? Number((atual.fornecedores || []).find(x => x.id === form.id)?.version || 0) : 0,
     actorId:usuario?.id || "", actorName:usuario?.nome || "", payload:{ supplier } });
 };
-
-export function FornecedorEditorPilot({ form, setForm, onSave, busy = false }) {
-  if (!features.newSupplierEditor) return <ModalFornecedor form={form} setForm={setForm} onSave={onSave} busy={busy} />;
-  return <Suspense fallback={<Modal title="Carregando fornecedor" onClose={()=>setForm(null)}><LoadingState label="editor de fornecedor"/></Modal>}>
-    <LazySupplierEditor open supplier={form} onOpenChange={open=>!open&&setForm(null)} onSave={onSave}/>
-  </Suspense>;
-}
-
 
 export function ModalFornecedor({ form, setForm, onSave, busy = false }) {
 

@@ -70,8 +70,8 @@ import { LazyRealEstateCommercial } from "./domains/comercial/LegacyRealEstate.j
 export { LazyRealEstateCommercial } from "./domains/comercial/LegacyRealEstate.jsx";
 import { GestaoAprovacoes, GestaoUsuarios, ROLES, SETORES_APROVACAO, MOTORES_APROVACAO_POR_ENTIDADE, TAB_META } from "./domains/administracao/LegacySettings.jsx";
 export { GestaoAprovacoes, GestaoUsuarios, ROLES, SETORES_APROVACAO, MOTORES_APROVACAO_POR_ENTIDADE } from "./domains/administracao/LegacySettings.jsx";
-import { FornecedorEditorPilot, ModalCotacaoWhatsApp, fornecedoresParaMateriais, guardaPreco, linkWhatsApp, melhorPrecoHist, mensagemWhatsAppCobranca, mensagemWhatsAppCompra, oportunidadesConsolidacao, pedidosEmAtraso, slaSolicitacao, UNIDADES_PADRAO, CATS_MATERIAL } from "./domains/compras/LegacySupport.jsx";
-export { FornecedorEditorPilot, ModalCotacaoWhatsApp, fornecedoresParaMateriais, guardaPreco, linkWhatsApp, melhorPrecoHist, mensagemWhatsAppCobranca, mensagemWhatsAppCompra, oportunidadesConsolidacao, pedidosEmAtraso, slaSolicitacao, UNIDADES_PADRAO, CATS_MATERIAL } from "./domains/compras/LegacySupport.jsx";
+import { ModalCotacaoWhatsApp, fornecedoresParaMateriais, guardaPreco, linkWhatsApp, melhorPrecoHist, mensagemWhatsAppCobranca, mensagemWhatsAppCompra, oportunidadesConsolidacao, pedidosEmAtraso, slaSolicitacao, UNIDADES_PADRAO, CATS_MATERIAL } from "./domains/compras/LegacySupport.jsx";
+export { ModalCotacaoWhatsApp, fornecedoresParaMateriais, guardaPreco, linkWhatsApp, melhorPrecoHist, mensagemWhatsAppCobranca, mensagemWhatsAppCompra, oportunidadesConsolidacao, pedidosEmAtraso, slaSolicitacao, UNIDADES_PADRAO, CATS_MATERIAL } from "./domains/compras/LegacySupport.jsx";
 import { LinksDocumentosAuditaveis, ModalLegendaDocumento, ModoIADocumento, jsonDaRespostaIA } from "./features/financeiro/LegacyDocumentTools.jsx";
 export { LinksDocumentosAuditaveis, ModalLegendaDocumento, ModoIADocumento, jsonDaRespostaIA } from "./features/financeiro/LegacyDocumentTools.jsx";
 import { LICENCAS, LIC_STATUS, LIC_TERRAS_ALPHA_VERIFICACAO, licStatusInfo, licencaPorId, preRequisitosOk, progressoChecklist, CONTRACT_LABELS, DIA_VENC_1_PADRAO, DIA_VENC_2_PADRAO, clampDiaNoMes } from "./domains/licenciamento/legacy-checklists.js";
@@ -149,7 +149,6 @@ import { Alert, AlertDescription } from "./components/ui/alert";
 import { ThemeMenu } from "./design-system/theme/ThemeMenu.jsx";
 
 import { RecordMore } from "./design-system/primitives/RecordMore.jsx";
-import { features } from "./config/features";
 import { useCountUp } from "./lib/useCountUp";
 import { useBreakpoint } from "./hooks/useBreakpoint";
 const LazyLegacyMobileNavigation = lazy(() => import("./mobile/LegacyMobileNavigation.jsx")

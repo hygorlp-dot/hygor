@@ -30,7 +30,7 @@ it('lista só fornecedores ativos e conta os pedidos do período',async()=>{
   expect(container.textContent).toContain('1 pedido');
 });
 
-it('com o editor novo desligado, "Novo fornecedor" abre o modal legado',async()=>{
+it('"Novo fornecedor" abre a janela de cadastro do fornecedor',async()=>{
   await act(async()=>root.render(<RankingFornecedores data={data} showToast={()=>{}} currentUser={{id:'u1',role:'admin'}} dispatchCommand={async()=>({ok:true})}/>));
   const botao=[...container.querySelectorAll('button')].find(b=>b.textContent.includes('Novo fornecedor'));
   await act(async()=>botao.click());

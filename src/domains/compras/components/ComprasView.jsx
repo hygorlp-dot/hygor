@@ -62,7 +62,7 @@ import {
 import { useBreakpoint } from "../../../hooks/useBreakpoint";
 import { LoadingState, ArcdChartTooltip, Badge, Btn, ChartPanel, Ic, Inp, Modal, Sel, TabRow } from "../../../legacy/ui.jsx";
 import { C, C_ARCD_SETOR } from "../../../legacy/palette.js";
-import { FornecedorEditorPilot, comandoFornecedor, ModalCotacaoWhatsApp, fornecedoresParaMateriais, guardaPreco, linkWhatsApp, melhorPrecoHist, mensagemWhatsAppCobranca, mensagemWhatsAppCompra, pedidosEmAtraso, slaSolicitacao, UNIDADES_PADRAO, CATS_MATERIAL } from "../LegacySupport.jsx";
+import { ModalFornecedor, comandoFornecedor, ModalCotacaoWhatsApp, fornecedoresParaMateriais, guardaPreco, linkWhatsApp, melhorPrecoHist, mensagemWhatsAppCobranca, mensagemWhatsAppCompra, pedidosEmAtraso, slaSolicitacao, UNIDADES_PADRAO, CATS_MATERIAL } from "../LegacySupport.jsx";
 import { LinksDocumentosAuditaveis, ModalLegendaDocumento, ModoIADocumento } from "../../../features/financeiro/LegacyDocumentTools.jsx";
 import { arquivoComoDataUrl } from "../../../legacy/files.js";
 import { calcOrcadoComprado, niveisUmOrcamento } from "../budget-tracking";
@@ -3032,7 +3032,7 @@ export default function Compras({ data, update, showToast, currentUser, obraIdFi
         if(!canActOnPurchaseQueue(currentUser,{type:"request",obraId:record.obraId}))return;
         setSolModal(null);setObraSel(record.obraId);setEscopoMapa("obra");setAba("solicitacoes");setRegistroFoco(record.id);
       }} save={save} recovering={recoveringBudgetRequest} basesReferencia={basesCompra} obras={obras.filter(o=>!currentUser?.obraId||o.id===currentUser.obraId)} data={data} update={update} showToast={showToast}/>}
-      {fornModal && <FornecedorEditorPilot form={fornModal} setForm={setFornModal} onSave={salvarForn}/>}
+      {fornModal && <ModalFornecedor form={fornModal} setForm={setFornModal} onSave={salvarForn}/>}
       {completedOpen&&canRegisterCompleted&&<Suspense fallback={<LoadingState label="compra"/>}>
         <CompletedPurchaseDialog data={data} user={currentUser} obras={obraIdFixo?obras.filter(o=>o.id===obraIdFixo):obras}
           obraId={todasObras&&!obraIdFixo?"":obraAtual} dispatch={dispatchCommand}

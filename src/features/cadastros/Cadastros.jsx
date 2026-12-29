@@ -13,7 +13,7 @@ import { RecordAction } from "../../design-system/primitives/RecordAction.jsx";
 import { RecordMore } from "../../design-system/primitives/RecordMore.jsx";
 import { SelectControl } from "../../design-system/primitives/Select.jsx";
 import { useBreakpoint } from "../../hooks/useBreakpoint";
-import { FornecedorEditorPilot, comandoFornecedor } from "../../domains/compras/LegacySupport.jsx";
+import { ModalFornecedor, comandoFornecedor } from "../../domains/compras/LegacySupport.jsx";
 import { ModalComposicao, ModalMaterial } from "../../domains/estoque/LegacyEditors.jsx";
 import { DEFAULT_WORK_EXPENSE_CATEGORIES as OUTRAS_CATEGORIAS, workExpenseCategories as categoriasDesp } from "../../domains/dre/work-expense-categories.js";
 import { OPERATIONAL_COMMAND } from "../../domains/sync/operational-commands";
@@ -550,7 +550,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
 
       {matModal && <ModalMaterial form={matModal} setForm={setMatModal} onSave={umaVez(salvarMaterial)}
                                   busy={salvando} unidades={unidades}/>}
-      {fornModal && <FornecedorEditorPilot form={fornModal} setForm={setFornModal} onSave={umaVez(salvarForn)}/>}
+      {fornModal && <ModalFornecedor form={fornModal} setForm={setFornModal} onSave={umaVez(salvarForn)}/>}
       {compEmpresaModal && <Modal title="Editar composição da empresa" onClose={() => setCompEmpresaModal(null)} wide
         footer={<>
           <Btn v="secondary" onClick={() => setCompEmpresaModal(null)}>Cancelar</Btn>
