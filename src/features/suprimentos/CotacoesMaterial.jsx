@@ -292,7 +292,8 @@ export function CotacoesMaterial({ data, update, showToast, onTab, currentUser }
         description={`Quando comprar cada material e quanto ele custa${curva.linhas.length?` · ${contar(curva.linhas.length,"material do orçamento","materiais do orçamento")}`:""}`}
         actions={itensUrgentes.length>0&&<Btn size="sm" v="secondary" onClick={()=>setCotWppS(true)}><Ic n="cart"/> Cotar {urgentes.length>20?`20 de ${urgentes.length} urgentes`:contar(urgentes.length,"urgente","urgentes")}</Btn>}
       />
-      <WorkScopeNote id="supr-escopo" source="local" {...(obraFiltro?{kind:"obra",name:nomeObra(obraFiltro)}:currentUser?.obraId?companyScope(currentUser,obras):{})}
+      {/* Os filtros só aparecem com material na curva; sem eles, a nota não fala em filtro desta tela. */}
+      <WorkScopeNote id="supr-escopo" source={curva.linhas.length?"local":"empresa"} {...(obraFiltro?{kind:"obra",name:nomeObra(obraFiltro)}:currentUser?.obraId?companyScope(currentUser,obras):{})}
         extra={!obraFiltro&&obrasAnalise.length>0&&`${UI_TEXT.workScope.inCurve}: ${obrasAnalise.join(", ")}`}/>
       {cotWppS&&<ModalCotacaoWhatsApp titulo={`Cotação · ${contar(itensUrgentes.length,"item urgente","itens urgentes")}`}
         itens={itensUrgentes} fornecedores={fornecedores} pedidos={data.pedidos} materiais={data.materiais} data={data}

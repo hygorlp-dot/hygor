@@ -772,7 +772,7 @@ export const HELP_GUIDES = [
   purpose:'Comparar consumo previsto, compras e histórico de preços.',
   before:'Selecione a obra e os materiais que quer analisar.',
   steps:[
-   'Com o filtro Obra, classe ABC, prazos, indicadores e economia são só dessa obra; a quantidade de todas as obras aparece ao lado. O Escopo, acima dos indicadores, repete o filtro; ele não muda a Obra em foco.',
+   'Com o filtro Obra, classe ABC, prazos, indicadores e economia são só dessa obra; a quantidade de todas as obras aparece ao lado. O Escopo, acima dos indicadores, repete o filtro; ele não muda a Obra em foco. Sem material na curva, os filtros não aparecem e o Escopo mostra todas as obras.',
    'Escolha a consulta de curva, preços ou alertas.',
    'Se a curva estiver vazia por causa de uma só obra, o aviso Nenhum material na curva diz o que falta nela. Com várias obras, abra O que falta em cada obra e confira cada uma. Use Abrir Orçamento ou Abrir Planejamento para consultar a obra, se seu perfil permitir.',
    'Localize o material e confira unidade, período e fornecedor. Compare registros equivalentes e consulte a origem quando houver diferença.',
