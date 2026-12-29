@@ -6,10 +6,10 @@
 // Dashboard) e pelos testes de tela (WorkCashView, Financeiro, RelatoriosView).
 // Mantido só como histórico; reescreva antes de incluir numa configuração.
 import {test,expect} from '@playwright/test';
+import {chooseWork,expectWork} from './helpers/workspace-navigation.js';
 import {data as fixture,profile} from '../scripts/fixtures/workflow-priorities-data.mjs';
 import {buildFinancialLedger,selectDRE,selectCashFlow} from '../src/domains/financeiro/ledger.js';
 
-const stamp=page=>page.getByTestId('work-context-stamp').locator('select');
 async function enter(page,tab,{noFinance=false,noRevenue=false}={}){
  const data=structuredClone(fixture),user=noFinance?{...profile,role:'visualizador',accessTabs:['home']}:profile,errors=[],writes=[];
  data.usuarios=[user];
@@ -42,20 +42,20 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
  test.use({viewport:{width,height:844},isMobile:width<600,hasTouch:width<600});
  test('caixa segue a obra nos dois sentidos e não substitui obra sem caixa',async({page})=>{
   const app=await enter(page,'caixa');const cash=page.getByRole('combobox',{name:'Obra do caixa',exact:true});
-  await expect(cash).toBeVisible();await stamp(page).selectOption('b');await expect(cash).toHaveValue('b');
+  await expect(cash).toBeVisible();await chooseWork(page,'b');await expect(cash).toHaveValue('b');
   await expect(page.getByText('Saldo em caixa - '+app.data.obras[1].name,{exact:true})).toBeVisible();
-  await cash.selectOption('a');await expect(stamp(page)).toHaveValue('a');
+  await cash.selectOption('a');await expectWork(page,'a');
   await page.getByRole('button',{name:/Registrar aporte/,exact:false}).click();const modal=page.getByRole('dialog',{name:'Registrar aporte do cliente',exact:true});
   await expect(modal).toContainText(app.data.obras[0].name);await expect(modal).toContainText('somente neste caixa');
   await modal.getByRole('button',{name:'Cancelar',exact:true}).click();
-  await stamp(page).selectOption('without-cash');await expect(cash).toHaveValue('without-cash');
+  await chooseWork(page,'without-cash');await expect(cash).toHaveValue('without-cash');
   await expect(page.getByRole('heading',{name:'A obra em foco não possui caixa ativado',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:/Registrar aporte|Registrar gasto/})).toHaveCount(0);
   await page.screenshot({path:`artifacts/roadmap-usabilidade-etapa2/caixa-sem-ativacao-${process.env.ROADMAP_MODE||'dev'}-${width}.png`,animations:'disabled'});
-  await cash.selectOption('b');await expect(stamp(page)).toHaveValue('b');
+  await cash.selectOption('b');await expectWork(page,'b');
   await openScreen(page,'Gestão financeira');await expect(page.getByRole('heading',{name:'Gestão financeira',exact:true})).toBeVisible();
   await expect(page.locator('main').getByRole('combobox',{name:'Obra',exact:true})).toHaveValue('b');
-  await page.locator('main').getByRole('combobox',{name:'Obra',exact:true}).selectOption('a');await expect(stamp(page)).toHaveValue('a');
+  await page.locator('main').getByRole('combobox',{name:'Obra',exact:true}).selectOption('a');await expectWork(page,'a');
   await page.getByRole('combobox',{name:'Movimentação',exact:true}).selectOption({label:'A receber'});
   await openScreen(page,'Caixa da obra');await expect(cash).toHaveValue('a');
   await openScreen(page,'Gestão financeira');await expect(page.getByRole('combobox',{name:'Movimentação',exact:true}).locator('option:checked')).toHaveText('A receber');
@@ -63,23 +63,23 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
  });
  test('indicadores distinguem caixa de competência e levam o mês correto ao demonstrativo',async({page})=>{
   const app=await enter(page,'home');await expect(page.getByRole('heading',{name:'Dashboard',exact:true})).toBeVisible();
-  await stamp(page).selectOption('b');await expect(page.getByRole('note').filter({hasText:'O que este mês muda'})).toContainText('não filtra este painel');
+  await chooseWork(page,'b');await expect(page.getByRole('note').filter({hasText:'O que este mês muda'})).toContainText('não filtra este painel');
   const cards=page.locator('#dashboard-indicators');const initial=await cards.locator('.dashboard-kpi__value').allTextContents();
-  await stamp(page).selectOption('a');await expect(cards.locator('.dashboard-kpi__value')).toHaveText(initial);
+  await chooseWork(page,'a');await expect(cards.locator('.dashboard-kpi__value')).toHaveText(initial);
   await expect(cards).toContainText('Entradas de caixa');await expect(cards).toContainText('Custos reconhecidos');await expect(cards).toContainText('Movimento líquido de caixa');
   await page.getByText('Como ler os indicadores',{exact:true}).click();await expect(page.getByRole('note').filter({hasText:'Movimento de caixa:'})).toContainText('não é o saldo acumulado');
   await page.screenshot({path:`artifacts/roadmap-usabilidade-etapa2/dashboard-${process.env.ROADMAP_MODE||'dev'}-${width}.png`,animations:'disabled'});
   await page.getByRole('button',{name:'Mês anterior',exact:true}).click();await cards.getByRole('button',{name:/^Custos reconhecidos/}).click();
   await expect(page.getByRole('heading',{name:'DRE empresa',exact:true})).toBeVisible();
   await expect(page.getByRole('combobox',{name:'Mês',exact:true})).toHaveValue('9');await expect(page.getByRole('combobox',{name:'Ano',exact:true})).toHaveValue('2026');
-  await expect(stamp(page)).toHaveValue('a');await expect(page.getByRole('note').filter({hasText:'Escopo do demonstrativo'})).toContainText('Obra em foco não filtra');
+  await expectWork(page,'a');await expect(page.getByRole('note').filter({hasText:'Escopo do demonstrativo'})).toContainText('Obra em foco não filtra');
   await page.screenshot({path:`artifacts/roadmap-usabilidade-etapa2/dre-mes-vinculado-${process.env.ROADMAP_MODE||'dev'}-${width}.png`,animations:'disabled'});
   await page.getByRole('navigation',{name:'Retornar ao contexto anterior'}).getByRole('button').click();
   await expect(page.getByRole('heading',{name:'Dashboard',exact:true})).toBeVisible();await expect(page.getByRole('group',{name:'Mês dos indicadores'})).toContainText('Outubro 2026');
   await fit(page);app.check();
  });
  test('fila de cobranças e ranking identificam seu escopo geral',async({page})=>{
-  const app=await enter(page,'medicoes');await expect(page.getByRole('combobox',{name:'Obra das medições',exact:true})).toBeVisible();await stamp(page).selectOption('b');
+  const app=await enter(page,'medicoes');await expect(page.getByRole('combobox',{name:'Obra das medições',exact:true})).toBeVisible();await chooseWork(page,'b');
   const queue=page.locator('summary').filter({hasText:'Cobranças próximas e vencidas'});await expect(queue).toContainText('Todas as obras disponíveis');await queue.click();
   const expanded=queue.locator('..');await expect(expanded).toContainText('Cobrança a');await expect(expanded).toContainText('Cobrança b');await expect(expanded).not.toContainText('Cobrança já quitada');await expect(expanded).not.toContainText('Cobrança cancelada');await expect(queue).toContainText('275,00');
   await queue.scrollIntoViewIfNeeded();await page.screenshot({path:`artifacts/roadmap-usabilidade-etapa2/cobrancas-saldos-${process.env.ROADMAP_MODE||'dev'}-${width}.png`,animations:'disabled'});

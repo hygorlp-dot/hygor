@@ -153,5 +153,5 @@ it("Notas fiscais não pula nível de título e o topo do portal fica dentro de 
   expect(levels(invoices)).toEqual([2,3]);
   const orders=await open("pedidos",data,{viewProcurement:true});
   expect(levels(orders)).toEqual([2,3,4]);
-  for(const selector of [".arcd-client-brand",".workspace-navigation__mobile select"])expect(invoices.querySelector(selector).closest("main,nav,header,section[aria-label]")).not.toBeNull();
+  for(const selector of [".arcd-client-brand",'nav[aria-label="Páginas do portal"]'])expect(invoices.querySelector(selector).closest("main,nav,header,section[aria-label]")).not.toBeNull();
 });

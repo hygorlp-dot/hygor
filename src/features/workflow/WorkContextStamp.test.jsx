@@ -118,3 +118,18 @@ it('o marcador de tela da empresa (Equipes, montada pelo LegacyApp) deixa o topo
   expect(select()).toBeNull();
   expect(topo().textContent).toBe('EscopoEmpresa · todas as obras');
 });
+
+// Topo do celular: a obra aparece em texto sob o título; a troca fica na folha que o título abre.
+it('o resumo do celular diz a mesma obra do carimbo, sem seletor, e some junto com ele',()=>{
+  const resumo=()=>container.querySelector('[data-testid="work-context-summary"]');
+  act(()=>root.render(<WorkContextStamp resumo obras={obras}/>));
+  expect(resumo()).toBeNull();
+  act(()=>root.render(<><WorkContextStamp resumo obras={obras}/><WorkContextStamp obras={obras}/><Tela inicial="all" allValue="all"/></>));
+  expect(resumo().textContent).toBe('Todas as obras');
+  expect(resumo().querySelector('select')).toBeNull();
+  act(()=>{select().value='b';select().dispatchEvent(new Event('change',{bubbles:true}));});
+  expect(resumo().textContent).toBe('Horizonte');
+  expect(resumo().getAttribute('title')).toBe('Horizonte');
+  act(()=>root.render(<><WorkContextStamp resumo obras={obras}/><DetalheDaObra><Tela/></DetalheDaObra></>));
+  expect(resumo().textContent).toBe('Horizonte');
+});

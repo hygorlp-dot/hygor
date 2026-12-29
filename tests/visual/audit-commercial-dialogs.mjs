@@ -122,13 +122,8 @@ try {
         await page.getByRole('button', { name: 'Acessar central MARCELL' }).click();
         if (area) {
           await page.locator('.compras-view .workspace-heading').first().waitFor({ timeout: 8000 });
-          const selector = page.getByRole('combobox', { name: 'Fluxo de compras' });
-          if (await selector.isVisible()) {
-            const option = selector.getByRole('option', { name: area }).first();
-            await selector.selectOption(await option.getAttribute('value'));
-          } else {
-            await page.getByRole('navigation', { name: 'Fluxo de compras' }).getByRole('button', { name: area }).click();
-          }
+          // A mesma faixa de abas em toda largura (no celular ela rola para o lado).
+          await page.getByRole('navigation', { name: 'Fluxo de compras' }).getByRole('button', { name: area }).click();
         }
         let button = page.getByRole('button', { name: entry, exact: true });
         if (second) {

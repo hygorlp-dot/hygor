@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { data as fixture, profile } from '../scripts/fixtures/workflow-priorities-data.mjs';
 import { expandSectionDelta } from '../src/domains/sync/section-delta.js';
+import { closeTitleSheet, openScreen, openTitleSheet, screenOptions, titleButton } from './helpers/workspace-navigation.js';
 
 async function openWorkspace(page, tab, prepare = () => {}) {
   const data = structuredClone(fixture);
@@ -201,25 +202,48 @@ test('seleção de telas tem largura suficiente e preserva o acesso aos módulos
   const { operations, pageErrors } = await openWorkspace(page, 'home');
   await page.getByRole('button', { name: 'Abrir mais módulos' }).click();
   await page.getByRole('dialog', { name: 'Mais módulos' }).getByRole('button', { name: 'Pessoas e terceiros', exact: true }).click();
-  const people = page.getByRole('combobox', { name: 'Telas de Pessoas e terceiros', exact: true });
-  await expect(people).toBeVisible();
-  const previousSelect = await people.elementHandle();
+  // Saiu a caixa "Telas de …": o título do topo abre a folha do setor, com um botão por tela.
+  const modules = page.getByRole('dialog', { name: 'Mais módulos' });
+  const sector = name => page.getByRole('dialog', { name, exact: true });
+  await expect(modules).toBeHidden();
+  await expect(titleButton(page)).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Telas de Pessoas e terceiros', exact: true })).toHaveCount(0);
+  await openTitleSheet(page);
+  await expect(sector('Pessoas e terceiros')).toBeVisible();
+  await expect(sector('Pessoas e terceiros').getByRole('button', { name: 'Folha', exact: true })).toHaveCount(1);
+  await closeTitleSheet(page);
   await page.getByRole('button', { name: 'Abrir mais módulos' }).click();
-  await page.getByRole('dialog', { name: 'Mais módulos' }).getByRole('button', { name: 'Comercial', exact: true }).click();
-  const commercial = page.getByRole('combobox', { name: 'Telas de Comercial', exact: true });
-  await expect(commercial).toBeVisible();
-  await expect(commercial.getByRole('option', { name: 'Pipeline' })).toHaveCount(1);
-  expect(await previousSelect.evaluate(node => node.isConnected)).toBe(false);
-  const commercialSelect = await commercial.elementHandle();
-  await commercial.selectOption({ label: 'Pipeline' });
-  await expect(commercial).toBeVisible();
-  expect(await commercialSelect.evaluate(node => node.isConnected)).toBe(true);
+  await modules.getByRole('button', { name: 'Comercial', exact: true }).click();
+  await expect(modules).toBeHidden();
+  await expect(titleButton(page)).toBeVisible();
+  await openTitleSheet(page);
+  await expect(sector('Comercial')).toBeVisible();
+  await expect(sector('Comercial').getByRole('button', { name: 'Pipeline', exact: true })).toHaveCount(1);
+  // A folha é do setor atual: as telas de Pessoas e terceiros saíram dela.
+  await expect(sector('Pessoas e terceiros')).toHaveCount(0);
+  await expect(sector('Comercial').getByRole('button', { name: 'Folha', exact: true })).toHaveCount(0);
+  await closeTitleSheet(page);
+  await openScreen(page, 'Pipeline');
+  // Depois de trocar de tela o título continua no topo, no mesmo setor, com a tela nova marcada.
+  await expect(titleButton(page)).toBeVisible();
+  await expect(titleButton(page)).toContainText('Pipeline');
+  expect((await screenOptions(page)).filter(option => option.current).map(option => option.label)).toEqual(['Pipeline']);
   await page.getByRole('button', { name: 'Abrir mais módulos' }).click();
-  await page.getByRole('dialog', { name: 'Mais módulos' }).getByRole('button', { name: 'Administração', exact: true }).click();
-  const menu = page.getByRole('combobox', { name: 'Telas de Administração' });
-  await expect(menu).toBeVisible();
-  expect((await menu.boundingBox()).width).toBeGreaterThan(260);
-  await menu.selectOption('admin_central');
+  await modules.getByRole('button', { name: 'Administração', exact: true }).click();
+  await expect(modules).toBeHidden();
+  await expect(titleButton(page)).toBeVisible();
+  await openTitleSheet(page);
+  const central = sector('Administração').getByRole('button', { name: 'Central do administrador', exact: true });
+  await expect(central).toBeVisible();
+  // Em 320 px cada tela da folha tem largura para o nome inteiro e alvo de toque.
+  const centralBox = await central.boundingBox();
+  expect(centralBox.width).toBeGreaterThan(260);
+  expect(centralBox.height).toBeGreaterThanOrEqual(44);
+  const centralLabel = await central.locator('span').boundingBox();
+  expect(centralLabel.x + centralLabel.width).toBeLessThanOrEqual(centralBox.x + centralBox.width + 1);
+  expect(centralBox.x + centralBox.width).toBeLessThanOrEqual(321);
+  await closeTitleSheet(page);
+  await openScreen(page, 'Central do administrador');
   await expect(page.getByRole('heading', { name: 'Central do administrador' })).toBeVisible();
   expect(await page.locator('.mobile-primary-nav__label').evaluateAll(labels =>
     labels.every(label => label.scrollWidth <= label.clientWidth))).toBe(true);

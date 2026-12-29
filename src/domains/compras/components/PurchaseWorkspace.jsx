@@ -141,7 +141,7 @@ export function PurchaseWorkspace({ model, area, filters, onFiltersChange, onOpe
           </tbody>;
         }) : <tbody>{rows.slice(currentPage * 20, currentPage * 20 + 20).map(renderRow)}</tbody>}
       </table></div> : <EmptyState inset headingLevel={3} title={filtered ? (filters.query && !otherFilters ? `Nada encontrado para “${filters.query.trim()}”` : "Nenhum resultado para estes filtros") : EMPTY_TITLE[area]}
-        description={filtered ? "Procure pelo código (SC-0002 ou SC0002), título, material, fornecedor ou obra." : `${EMPTY_TEXT[area]}${scope ? ` Recorte: ${scope}.` : ""}`}
+        description={filtered ? "Procure pelo código (SC-0002 ou SC0002), título, material, fornecedor ou obra." : EMPTY_TEXT[area]}
         action={filtered ? (filters.query && !otherFilters ? <Button variant="secondary" onClick={clearSearch}>Limpar busca</Button> : <Button variant="secondary" onClick={clear}>Mostrar todos os registros</Button>) : area === "fila" ? emptyAction : null}/>}
       {layout!=='kanban' && !groups.length && rows.length > 20 && <div className="purchase-pagination"><Button variant="secondary" size="sm" disabled={!currentPage} onClick={() => setPage(currentPage - 1)}>Anterior</Button><span>Página {currentPage + 1} de {Math.ceil(rows.length / 20)}</span><Button variant="secondary" size="sm" disabled={(currentPage + 1) * 20 >= rows.length} onClick={() => setPage(currentPage + 1)}>Próxima</Button></div>}
     </div>

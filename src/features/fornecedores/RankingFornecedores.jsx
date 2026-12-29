@@ -14,7 +14,7 @@ import { MobileRecordList } from "../../design-system/data/MobileRecordList.jsx"
 import { RecordListPagination } from "../../design-system/data/RecordListPagination.jsx";
 import { useRecordPage } from "../../design-system/data/useRecordPage.js";
 import { RecordAction } from "../../design-system/primitives/RecordAction.jsx";
-import { FornecedorEditorPilot, comandoFornecedor } from "../../domains/compras/LegacySupport.jsx";
+import { ModalFornecedor, comandoFornecedor } from "../../domains/compras/LegacySupport.jsx";
 import { STATUS_PEDIDO, statusPedido, totalPedido } from "../../domains/compras/calculations";
 import { supplierOrderEvidence, supplierQuoteSamples } from "../../domains/compras/supplier-ranking-evidence.js";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
@@ -189,13 +189,13 @@ export function RankingFornecedores({data,showToast,currentUser,dispatchCommand}
     <section className="supplier-ranking-card">
       <div className="supplier-card-title"><h2 className="mr-auto!">Ranking {ordem==="geral"?"geral":`por ${criterios.find(([k])=>k===ordem)?.[1].toLowerCase()}`}</h2><span>{nomeObra(obraId)||(obraId?"Obra selecionada":"Todas as obras")} · {periodoLabel}</span>
         {filtrado&&lista.length>0&&<Btn size="sm" v="quiet" onClick={()=>{setBusca("");setObraId("");setPeriodo("12");setInativos("");}}>Limpar filtros</Btn>}</div>
-      <div className="px-3"><TaskDisclosure summary="Como a nota é calculada">
+      {lista.some(r=>r.geral!==null)&&<div className="px-3"><TaskDisclosure summary="Como a nota é calculada">
         <p>Preço 35% · Frete 15% · Prazo 25% · Qualidade 25%</p><p>Preço compara propostas do mesmo item. Prazo usa o prazo da proposta e as remessas recebidas. Qualidade usa quantidade atendida e divergências. Frete usa valores, condições e CT-e. Só entram critérios com dados. Com poucos dados, a nota aparece só no detalhe.</p>
-      </TaskDisclosure></div>
+      </TaskDisclosure></div>}
       {!lista.length?<EmptyState inset headingLevel={3}
-        title={termo?`Nenhum fornecedor para “${busca.trim()}”`:fornecedores.length?"Nenhum fornecedor ativo":"Nenhum fornecedor cadastrado"}
-        description={termo?"Procure pelo nome, CNPJ ou ramo.":fornecedores.length?`${contar(fornecedores.length,"fornecedor está inativo","fornecedores estão inativos")} e fora do ranking.`:"O ranking aparece aqui com as propostas e os pedidos dele."}
-        action={termo?<DesignSystemButton variant="secondary" onClick={()=>setBusca("")}>Limpar busca</DesignSystemButton>:fornecedores.length?<DesignSystemButton variant="secondary" onClick={()=>setInativos("1")}>Mostrar inativos</DesignSystemButton>:<DesignSystemButton variant="secondary" onClick={()=>setFornModal(novoFornecedor())}>Cadastrar fornecedor</DesignSystemButton>}/>
+        title={termo?`Nenhum fornecedor para “${busca.trim()}”`:fornecedores.length?"Nenhum fornecedor com estes filtros":"Nenhum fornecedor cadastrado"}
+        description={termo?"Procure pelo nome, CNPJ ou ramo.":fornecedores.length?`${contar(fornecedores.length,"fornecedor está inativo","fornecedores estão inativos")}, e Situação mostra só os ativos.`:"O ranking aparece aqui com as propostas e os pedidos dele."}
+        action={termo?<DesignSystemButton variant="secondary" onClick={()=>setBusca("")}>Limpar busca</DesignSystemButton>:fornecedores.length?<DesignSystemButton variant="secondary" onClick={()=>setInativos("1")}>Mostrar inativos</DesignSystemButton>:<DesignSystemButton variant="secondary" onClick={()=>setFornModal(novoFornecedor())}>Novo fornecedor</DesignSystemButton>}/>
       :isMobile?<MobileRecordList
         rows={suppliersPage.rows.map(row=>({...row,id:row.fornecedor.id}))}
         columns={[...criterios.map(([key,header])=>({key,header,render:row=>notaNaLista(row,key)})),{key:"editar",header:"Ações",render:botaoEditar}]}
@@ -238,6 +238,6 @@ export function RankingFornecedores({data,showToast,currentUser,dispatchCommand}
       </section>
       <div className="supplier-detail-actions"><DesignSystemButton variant="quiet" onClick={()=>editar(selecionado.fornecedor)}><Ic n="edit"/> Editar cadastro</DesignSystemButton></div>
     </DesignSystemDialog>}
-    {fornModal&&<FornecedorEditorPilot form={fornModal} setForm={setFornModal} busy={enviando==="fornecedor"} onSave={f=>enviar("fornecedor",()=>salvarForn(f))}/>}
+    {fornModal&&<ModalFornecedor form={fornModal} setForm={setFornModal} busy={enviando==="fornecedor"} onSave={f=>enviar("fornecedor",()=>salvarForn(f))}/>}
   </div>;
 }

@@ -1,4 +1,5 @@
 import {test,expect} from "@playwright/test";
+import {selectWorkspaceArea} from "../../e2e/helpers/workspace-navigation.js";
 async function login(page,email="cliente@example.test",password="ClienteLocal1234"){
   await page.goto("/cliente");await page.getByRole("textbox",{name:"E-mail"}).fill(email);await page.getByLabel("Senha",{exact:false}).fill(password);await page.getByRole("button",{name:"Entrar no portal",exact:true}).click();await expect(page.getByRole("heading",{name:"Acompanhamento da obra",exact:true})).toBeVisible();
 }
@@ -10,7 +11,7 @@ for(const width of [1440,390])test(`portal em ${width}px: resumo, diários, gast
   await expect(page.getByRole("button",{name:"Ver diário e fotos",exact:true})).toBeVisible();
   await expect(page.getByText("R$ 7.500,00",{exact:true})).toBeVisible();
   await expect(page.getByText("40%",{exact:true})).toBeVisible();
-  const visit=async(id,label)=>width===390?page.getByRole("combobox",{name:"Páginas do portal",exact:true}).selectOption(id):page.getByRole("button",{name:label,exact:true}).click();
+  const visit=async(id,label)=>width===390?selectWorkspaceArea(page,"Páginas do portal",label):page.getByRole("button",{name:label,exact:true}).click();
   await page.screenshot({path:`artifacts/client-portal-overview-${width}.png`,fullPage:true});
   await visit("photos","Diário da obra");await expect(page.getByText("12 de nov. de 2026 · 1 diário",{exact:true})).toBeVisible();
   const thumbnail=page.getByRole("button",{name:"Ampliar foto: Imagem de teste · alvenaria"});
@@ -63,7 +64,7 @@ test("administrador cadastra credenciais e revoga somente o vínculo escolhido",
 test("cliente altera a senha e entra novamente com a nova credencial",async({page})=>{
   await page.request.post("/api/data",{data:{action:"client-portal-admin",operation:"provision",obraId:"obra-local",email:"senha-browser@example.test",password:"SenhaAnterior1234",profile:"owner"}});
   await page.setViewportSize({width:390,height:844});await login(page,"senha-browser@example.test","SenhaAnterior1234");
-  await page.getByRole("combobox",{name:"Páginas do portal",exact:true}).selectOption("account");
+  await selectWorkspaceArea(page,"Páginas do portal","Minha conta");
   await page.getByLabel(/^Senha atual/).fill("SenhaAnterior1234");await page.getByLabel(/^Nova senha/).fill("SenhaAlterada1234");await page.getByLabel(/^Confirmar nova senha/).fill("SenhaAlterada1234");
   await page.getByRole("button",{name:"Alterar senha",exact:true}).click();await expect(page.getByText("Senha alterada.",{exact:false})).toBeVisible();await page.getByRole("button",{name:"Entrar novamente",exact:true}).click();
   await expect(page.getByRole("button",{name:"Entrar no portal",exact:true})).toBeVisible();await login(page,"senha-browser@example.test","SenhaAlterada1234");

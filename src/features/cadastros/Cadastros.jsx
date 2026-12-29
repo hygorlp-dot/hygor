@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { Input as StandardInput } from "../../components/ui/input.jsx";
 import { Btn, CampoCNPJ, Ic, Inp, Modal, Sel } from "../../legacy/ui.jsx";
 import { fmt, maiusculoOrcamento, proximoCodigoArcd, uid } from "../../legacy/format.js";
-import { chaveDaTentativa } from "../../lib/tentativa.js";
+import { chaveDaTentativa, tentativasAnteriores } from "../../lib/tentativa.js";
 import { contar } from "../../design-system/copy.js";
 import { confirmar } from "../../design-system/confirmacao.js";
 import { EmptyState } from "../../design-system/patterns/FeedbackState.jsx";
@@ -13,7 +13,7 @@ import { RecordAction } from "../../design-system/primitives/RecordAction.jsx";
 import { RecordMore } from "../../design-system/primitives/RecordMore.jsx";
 import { SelectControl } from "../../design-system/primitives/Select.jsx";
 import { useBreakpoint } from "../../hooks/useBreakpoint";
-import { FornecedorEditorPilot, comandoFornecedor } from "../../domains/compras/LegacySupport.jsx";
+import { ModalFornecedor, comandoFornecedor } from "../../domains/compras/LegacySupport.jsx";
 import { ModalComposicao, ModalMaterial } from "../../domains/estoque/LegacyEditors.jsx";
 import { DEFAULT_WORK_EXPENSE_CATEGORIES as OUTRAS_CATEGORIAS, workExpenseCategories as categoriasDesp } from "../../domains/dre/work-expense-categories.js";
 import { OPERATIONAL_COMMAND } from "../../domains/sync/operational-commands";
@@ -233,7 +233,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
       estoqueMin: Number(f.estoqueMin||0), precoMedio: Number(f.precoMedio||0), ativo: true,
     };
     if(!dispatchCommand){await persistirCadastro({ ...data, materiais: (data.materiais||[]).some(m=>m.id===p.id)?data.materiais.map(m=>m.id===p.id?p:m):[...(data.materiais||[]),p]},f.id?"Insumo atualizado e salvo.":"Insumo cadastrado e salvo.",()=>setMatModal(null));return;}
-    const result=await dispatchCommand(atual=>{const vigente=(atual.materiais||[]).find(m=>m.id===p.id);return {type:OPERATIONAL_COMMAND.MATERIAL_SAVED,idempotencyKey:chaveDaTentativa(tentativa,`insumo-${p.id}`,f),expectedVersion:Number(vigente?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{material:p}};});
+    const result=await dispatchCommand(atual=>{const vigente=(atual.materiais||[]).find(m=>m.id===p.id);return {type:OPERATIONAL_COMMAND.MATERIAL_SAVED,idempotencyKey:chaveDaTentativa(tentativa,`insumo-${p.id}`,f),expectedVersion:Number(vigente?.version||0),actorId:currentUser?.id||"",actorName:currentUser?.nome||"",payload:{material:p,...(f.id?{}:tentativasAnteriores(tentativa))}};});
     if(!result?.ok){showToast(result?.reason||"O insumo não foi confirmado pelo servidor. Os dados continuam no formulário.","error");return;}
     setMatModal(null);showToast(f.id?"Insumo atualizado e confirmado pelo servidor.":"Insumo cadastrado e confirmado pelo servidor.");
   };
@@ -550,7 +550,7 @@ export function Cadastros({ data, update, showToast, onTab, currentUser, dispatc
 
       {matModal && <ModalMaterial form={matModal} setForm={setMatModal} onSave={umaVez(salvarMaterial)}
                                   busy={salvando} unidades={unidades}/>}
-      {fornModal && <FornecedorEditorPilot form={fornModal} setForm={setFornModal} onSave={umaVez(salvarForn)}/>}
+      {fornModal && <ModalFornecedor form={fornModal} setForm={setFornModal} onSave={umaVez(salvarForn)}/>}
       {compEmpresaModal && <Modal title="Editar composição da empresa" onClose={() => setCompEmpresaModal(null)} wide
         footer={<>
           <Btn v="secondary" onClick={() => setCompEmpresaModal(null)}>Cancelar</Btn>

@@ -15,7 +15,7 @@ import { Termo } from "../../../design-system/patterns/Termo.jsx";
 
 import { exigeTarefaNoConsumo, tarefasParaConsumo } from "../task-allocation";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { chaveDaTentativa } from "../../../lib/tentativa.js";
+import { chaveDaTentativa, tentativasAnteriores } from "../../../lib/tentativa.js";
 import { useSyncedWorkObra } from "../../../features/workflow/work-context.js";
 import { useWorkflow } from "../../../features/workflow/WorkflowNavigation.jsx";
 import { useWorkspaceState } from "../../../navigation/workspace-session.jsx";
@@ -414,7 +414,7 @@ export default function Estoque({ data, update, showToast, currentUser, obraIdFi
         ? (data.materiais||[]).map(m => m.id === form.id ? p : m)
         : [...(data.materiais||[]), p],
     });if(result?.ok===false){showToast(result.reason||"O insumo não foi confirmado pelo servidor.","error");return;}}
-    else {const result=await dispatchCommand(atual=>{const vigente=(atual.materiais||[]).find(m=>m.id===p.id);return {type:OPERATIONAL_COMMAND.MATERIAL_SAVED,idempotencyKey:chaveDaTentativa(tentativa,`insumo-${p.id}`,form),expectedVersion:Number(vigente?.version||0),...ator,payload:{material:p}};});if(!result?.ok){showToast(result?.reason||"O insumo não foi confirmado pelo servidor.","error");return;}}
+    else {const result=await dispatchCommand(atual=>{const vigente=(atual.materiais||[]).find(m=>m.id===p.id);return {type:OPERATIONAL_COMMAND.MATERIAL_SAVED,idempotencyKey:chaveDaTentativa(tentativa,`insumo-${p.id}`,form),expectedVersion:Number(vigente?.version||0),...ator,payload:{material:p,...(form.id?{}:tentativasAnteriores(tentativa))}};});if(!result?.ok){showToast(result?.reason||"O insumo não foi confirmado pelo servidor.","error");return;}}
     setMatModal(null);
     showToast(form.id ? "Insumo atualizado." : "Insumo cadastrado.");
   };

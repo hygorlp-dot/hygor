@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {chooseCompany,expectCompany,withHeaderContext} from './helpers/header-context.js';
 import {data,profile} from '../scripts/fixtures/workflow-priorities-data.mjs';
 import {applyProjectCommand,PROJECT_COMMAND} from '../src/domains/obras/project-commands.js';
 
@@ -25,11 +26,11 @@ test('Engenharia entra na MRC pelo endereço principal',async({page})=>{
   await page.getByLabel('E-mail corporativo').fill(user.email);
   await page.getByLabel('Senha',{exact:true}).fill('senha-de-teste');
   await page.getByRole('button',{name:'Acessar central MARCELL'}).click();
-  await expect(page.locator('.company-selector')).toContainText('MRC');
+  await withHeaderContext(page,root=>expect(root.locator('.company-selector')).toContainText('MRC'));
   await expect(page.locator('main')).toContainText('Obra exclusiva da MRC');
   expect(actions).toContainEqual({action:'auth-login',companyId:'arcd',discoverCompany:true});
   await page.reload();
-  await expect(page.locator('.company-selector')).toContainText('MRC');
+  await withHeaderContext(page,root=>expect(root.locator('.company-selector')).toContainText('MRC'));
   // Ao recarregar, a sessão é renovada na empresa descoberta, sem nova descoberta.
   expect(actions).toContainEqual({action:'auth-refresh',companyId:'mrc',discoverCompany:undefined});
   expect(actions.filter(item=>item.companyId==='arcd'&&!['auth-login','profiles'].includes(item.action))).toEqual([]);
@@ -81,9 +82,8 @@ test('administrador alterna a empresa, obras e navegação sem gravar dados',asy
   });
   await page.goto('/');await page.locator('#login-email').fill(profile.email);await page.locator('#login-senha').fill('company-local-only');
   await page.getByRole('button',{name:'Acessar central MARCELL',exact:true}).click();
-  const select=page.getByRole('combobox',{name:'Empresa',exact:true});
   const cover=name=>page.locator('.works-card-cover').filter({hasText:name});
-  await expect(select).toHaveValue('arcd');await expect(page.locator('main')).toContainText('ARCD · Obra A');await expect(page.locator('main')).not.toContainText('K1-10');
+  await expectCompany(page,'arcd');await expect(page.locator('main')).toContainText('ARCD · Obra A');await expect(page.locator('main')).not.toContainText('K1-10');
   await expect(cover('ARCD · Obra A')).toHaveAttribute('data-has-image','true');
   const loaded=await cover('ARCD · Obra A').evaluate(async el=>{
     const source=el.style.getPropertyValue('--work-cover-image');
@@ -94,17 +94,17 @@ test('administrador alterna a empresa, obras e navegação sem gravar dados',asy
   });
   expect(loaded).toEqual({temporary:true,width:1});
   await page.screenshot({path:testInfo.outputPath('arcd.png'),fullPage:true});
-  await select.selectOption('mrc');await expect(select).toHaveValue('mrc');
+  await chooseCompany(page,'mrc');await expectCompany(page,'mrc');
   await expect(page.locator('main')).toContainText('K1-10');await expect(page.locator('main')).toContainText('I1-08');await expect(page.locator('main')).not.toContainText('ARCD · Obra A');
   await expect.poll(()=>coverReads).toContainEqual({company:'mrc',item:'capa-restrita'});
   await expect(cover('K1-10')).toHaveAttribute('data-has-image','false');
   await expect(cover('I1-08')).toHaveAttribute('data-has-image','false');
   await expect(cover('Obra com arquivo privado')).toHaveAttribute('data-has-image','true');
   await page.getByRole('button',{name:'Ajuda',exact:true}).click();await page.getByText('Aparência e navegação',{exact:true}).click();await expect(page.getByText('Escolher a empresa de trabalho',{exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Fechar ajuda',exact:true}).click();await expect(select).toHaveValue('mrc');
+  await page.getByRole('button',{name:'Fechar ajuda',exact:true}).click();await expectCompany(page,'mrc');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:testInfo.outputPath('mrc.png'),fullPage:true});
-  await select.selectOption('arcd');await expect(page.locator('main')).toContainText('ARCD · Obra A');
+  await chooseCompany(page,'arcd');await expect(page.locator('main')).toContainText('ARCD · Obra A');
   await expect(cover('ARCD · Obra A')).toHaveAttribute('data-has-image','true');
   expect(directReads).toEqual([]);
   expect(coverReads).toContainEqual({company:'mrc',reference:ownCompany});
@@ -200,11 +200,10 @@ test('Engenharia com cadastro nas duas empresas troca pelo seletor do cabeçalho
   await page.getByLabel('E-mail corporativo').fill(user.email);
   await page.getByLabel('Senha',{exact:true}).fill('senha-de-teste');
   await page.getByRole('button',{name:'Acessar central MARCELL'}).click();
-  const select=page.getByRole('combobox',{name:'Empresa',exact:true});
-  await expect(select).toHaveValue('arcd');
+  await expectCompany(page,'arcd');
   await expect(page.locator('main')).toContainText('Obra exclusiva da ARCD');
-  await select.selectOption('mrc');
-  await expect(select).toHaveValue('mrc');
+  await chooseCompany(page,'mrc');
+  await expectCompany(page,'mrc');
   await expect(page.locator('main')).toContainText('Obra exclusiva da MRC');
   await expect(page.locator('main')).not.toContainText('Obra exclusiva da ARCD');
 });

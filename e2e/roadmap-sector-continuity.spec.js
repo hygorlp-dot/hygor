@@ -1,4 +1,4 @@
-import {selectWorkspaceArea} from './helpers/workspace-navigation.js';
+import {chooseWork,expectWork,selectWorkspaceArea} from './helpers/workspace-navigation.js';
 import {test,expect} from '@playwright/test';
 import {data as fixture,profile} from '../scripts/fixtures/workflow-priorities-data.mjs';
 
@@ -84,12 +84,11 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
  });
  test('Comunicação abre o achado exato, preserva filtro e mostra conclusão',async({page})=>{
   const check=await enter(page,'chat');
-  const stamp=page.getByTestId('work-context-stamp').locator('select');
   const heading=name=>page.getByRole('heading',{name,exact:true});
   const openTask=name=>page.locator('section').filter({has:heading(name)}).last().getByRole('button',{name:'Abrir pendência · CONF-007',exact:true}).click();
   const back=page.getByRole('navigation',{name:'Retornar ao contexto anterior'}).getByRole('button');
   const taskStatus=page.getByRole('combobox',{name:'Situação das tarefas',exact:true});
-  await stamp.selectOption('b');
+  await chooseWork(page,'b');
   await expect(heading('Corrigir acabamento da parede')).toBeVisible();
   await expect(heading('Ajuste cancelado')).toHaveCount(0);
   await expect(heading('Ajuste já validado')).toHaveCount(0);
@@ -100,7 +99,7 @@ for(const width of [390,1440])test.describe(`${width}px`,()=>{
   await expect(page.getByText('Pendência de origem',{exact:false})).toBeVisible();
   await shot(page,'origem',width);
   await back.click();
-  await expect(stamp).toHaveValue('b');
+  await expectWork(page,'b');
   await taskStatus.selectOption('closed');
   await expect(heading('Ajuste já validado')).toBeVisible();
   await expect(page.getByText(/Conclusão:.*15\/11\/2026/)).toBeVisible();

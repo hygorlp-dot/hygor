@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {selectWorkspaceArea} from './helpers/workspace-navigation.js';
 import {data as fixture,profile} from '../scripts/fixtures/workflow-priorities-data.mjs';
 import {applyOperationalCommand} from '../src/domains/sync/operational-commands.js';
 const image=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64');
@@ -19,7 +20,7 @@ async function enter(page,{quota=false,lost=false}={}){
  await page.goto('/');await page.locator('#login-email').fill(profile.email);await page.locator('#login-senha').fill('qa-local');await page.getByRole('button',{name:'Acessar central MARCELL',exact:true}).click();
  return {data,commands,uploads,partialPhoto:()=>failPhoto=true,delay:()=>hold=true,release:()=>{hold=false;release?.();},check:()=>expect(errors).toEqual([])};
 }
-async function open(page){const select=page.getByRole('combobox',{name:'Selecionar visão',exact:true});if(page.viewportSize().width<600)await select.selectOption('medicoes');else await page.getByRole('button',{name:/^Medições/}).click();await page.getByRole('combobox',{name:'Contrato',exact:true}).selectOption('qa-terc');await page.getByRole('button',{name:'Nova medição',exact:true}).click();return page.getByRole('dialog').filter({has:page.getByRole('textbox',{name:'Percentual de Estrutura',exact:true})});}
+async function open(page){await selectWorkspaceArea(page,'Selecionar visão','Medições');await page.getByRole('combobox',{name:'Contrato',exact:true}).selectOption('qa-terc');await page.getByRole('button',{name:'Nova medição',exact:true}).click();return page.getByRole('dialog').filter({has:page.getByRole('textbox',{name:'Percentual de Estrutura',exact:true})});}
 const percent=d=>d.getByRole('textbox',{name:'Percentual de Estrutura',exact:true});
 const send=d=>d.getByRole('button',{name:/Confirmar e enviar para aprovação|Repetir confirmação|Confirmando/,exact:false});
 for(const width of [390,1440])test.describe(`${width}px`,()=>{

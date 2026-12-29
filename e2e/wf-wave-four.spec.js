@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {openFinanceModule,selectFinanceArea} from '../scripts/finance-browser-navigation.mjs';
+import {openFinanceModule,selectFinanceArea} from './helpers/finance-navigation.js';
 import {applyOperationalCommand} from '../src/domains/sync/operational-commands.js';
 const user={id:'wave4',nome:'Financeiro local',email:'wave4@local.test',role:'admin',active:true};
 async function enter(page,{reject=false}={}){

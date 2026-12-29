@@ -49,12 +49,9 @@
   .workspace-period [data-slot="button"] { border: 0; background: transparent; }
 
   .workspace-navigation { min-width: 0; }
-  .workspace-navigation__mobile { display: none; }
   .workspace-navigation__desktop { display: flex; align-items: flex-start; gap: .5rem; }
   .workspace-navigation__desktop > nav { display: flex; flex: 1; gap: .25rem; min-width: 0; overflow-x: auto; padding: .125rem .125rem .5rem; }
   .workspace-navigation__desktop > nav > button { flex: 0 0 auto; gap: .5rem; padding: .5rem .75rem; border: 1px solid transparent; font-size: var(--arcd-type-label); color: var(--arcd-text-secondary); }
-  .workspace-navigation__desktop > nav > button:hover { background: var(--arcd-surface-muted); color: var(--arcd-text-primary); }
-  .workspace-navigation__desktop > nav > button[aria-current="page"] { background: var(--arcd-surface-card); border-color: var(--arcd-border-default); color: var(--arcd-text-primary); }
   .workspace-navigation__desktop small { color: var(--arcd-text-secondary); font-size: var(--arcd-type-caption); font-variant-numeric: tabular-nums; }
   .workspace-navigation__tools { position: relative; flex: 0 0 auto; max-width: 12rem; }
   .workspace-navigation__tools > summary { display:flex; align-items:center; gap:var(--arcd-space-2); list-style:none; padding:var(--arcd-space-2); min-height: var(--arcd-control-height); cursor: pointer; color: var(--arcd-text-secondary); font-size: var(--arcd-type-label); }
@@ -113,8 +110,6 @@
 
     .workspace-header .purchase-header-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--arcd-space-2); }
     .workspace-header .purchase-header-actions, .workspace-header .purchase-header-actions > * { width: 100%; }
-    .workspace-navigation__desktop { display: none; }
-    .workspace-navigation__mobile { display: block; }
     .workspace-filters > .workspace-filters__toggle.mrc-button { display: inline-flex; align-self: end; }
     .workspace-filters__fields { display: none; grid-column: 1/-1; grid-template-columns: minmax(0, 1fr); }
     .workspace-filters[data-expanded="true"] .workspace-filters__fields { display: grid; }

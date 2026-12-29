@@ -1,19 +1,20 @@
 import {test,expect} from '@playwright/test';
+import {chooseCompany,expectCompany} from './helpers/header-context.js';
 test('aplica a separação e permite apagar somente a conciliação da cópia com confirmação',async({page},info)=>{
   const errors=[];page.on('pageerror',error=>errors.push(error.message));await page.route('https://**/*',route=>route.abort());
   await page.goto('/',{waitUntil:'domcontentloaded'});
-  const company=page.getByRole('combobox',{name:'Empresa',exact:true});await expect(company).toHaveValue('arcd',{timeout:60000});
+  await expectCompany(page,'arcd',{timeout:60000});
   await expect(page.getByRole('note').filter({hasText:'Simulação local'})).toBeVisible();
   const call=(action,params={})=>page.evaluate(async({action,params})=>{const session=JSON.parse(sessionStorage.getItem('arcd_auth_session'));const response=await fetch('/api/data',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...session,action,...params})});return {status:response.status,data:await response.json()};},{action,params});
   const before=await call('load');expect(before.data.data.obras).toHaveLength(16);expect(before.data.data.contasBancarias||[]).toHaveLength(0);expect(before.data.data.transacoes).toHaveLength(3);
   const base=before.data.data.obras.find(work=>work.id==='obra_dados');
   const folderCall=body=>page.evaluate(async body=>{const session=JSON.parse(sessionStorage.getItem('arcd_auth_session'));const response=await fetch('/api/microsoft/onedrive',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...session,...body})});return {status:response.status,data:await response.json()};},body);
   const folders=await folderCall({action:'list-folder',driveId:base.oneDriveDriveId,parentId:base.oneDriveFolderId});expect(folders.status).toBe(200);expect(folders.data.items.length).toBeGreaterThan(0);
-  await company.selectOption('mrc');await expect(company).toHaveValue('mrc');
+  await chooseCompany(page,'mrc');await expectCompany(page,'mrc');
   const mrc=await call('load');expect(mrc.data.data.obras.map(w=>w.name)).toEqual(['I-8','K1-10']);expect(mrc.data.data.transacoes||[]).toHaveLength(0);
   expect((await folderCall({action:'list-folder',driveId:base.oneDriveDriveId,parentId:base.oneDriveFolderId})).status).toBe(403);
   const i8=mrc.data.data.obras.find(work=>work.name==='I-8');expect(i8.oneDriveFolderId).not.toBe(base.oneDriveFolderId);expect(i8.oneDriveDriveId).not.toBe(base.oneDriveDriveId);
-  await company.selectOption('arcd');await expect(company).toHaveValue('arcd');
+  await chooseCompany(page,'arcd');await expectCompany(page,'arcd');
   await page.keyboard.press('Control+k');const search=page.getByPlaceholder('Buscar obra, lead, pedido, funcionário, tela...');await search.fill('Conciliação');await search.locator('xpath=../..').getByRole('button').filter({hasText:'Conciliação'}).first().click();
   const support=page.locator('.reconciliation-support');if(await support.getAttribute('open')===null)await support.locator('summary').click();
   if(info.project.name==='mobile')await support.getByRole('combobox').selectOption('extratos');else await support.getByRole('button',{name:/^Extratos/}).click();
@@ -30,8 +31,8 @@ test('aplica a separação e permite apagar somente a conciliação da cópia co
   const repeated=await call('local-bank-cleanup-apply',{command:originalCommand});expect(repeated.status).toBe(200);expect(repeated.data.idempotent).toBe(true);expect(repeated.data.backupCreated).toBe(false);
   expect((await call('local-bank-cleanup-apply',{command:{...originalCommand,reason:'Outra intenção com a mesma chave'}})).status).toBe(409);
   const after=await call('load');for(const key of ['transacoes','extratos','despesasEmpresa','payments'])expect(after.data.data[key]||[]).toHaveLength(0);
-  await page.reload({waitUntil:'domcontentloaded'});await expect(company).toHaveValue('arcd');expect((await call('load')).data.data.transacoes).toHaveLength(0);
+  await page.reload({waitUntil:'domcontentloaded'});await expectCompany(page,'arcd');expect((await call('load')).data.data.transacoes).toHaveLength(0);
   expect((await call('save-sections',{sections:{config:{companyName:'blocked'}}})).status).toBe(403);
-  await company.selectOption('mrc');await expect(company).toHaveValue('mrc');expect((await call('load')).data.data.obras).toHaveLength(2);
+  await chooseCompany(page,'mrc');await expectCompany(page,'mrc');expect((await call('load')).data.data.obras).toHaveLength(2);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(errors).toEqual([]);
 });

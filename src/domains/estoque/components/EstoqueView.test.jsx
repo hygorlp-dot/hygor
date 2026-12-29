@@ -397,3 +397,19 @@ it('obra concluída continua acessível pelo topo: aparece em Concluídas e most
     expect(linha?.textContent).toMatch(/7 sc/);
   } finally { await act(async()=>setWorkContextObra('')); }
 });
+// 29/12/2026: a correção feita depois da resposta perdida leva as chaves anteriores, para o servidor
+// atualizar o insumo que esta janela criou em vez de recusar por versão.
+it('insumo novo corrigido depois da resposta perdida segue com a chave da tentativa anterior',async()=>{
+  const s=servidor(vazio);
+  await abrir(s.dados,s.dispatch,'Insumos');
+  await act(async()=>botoes().find(b=>b.textContent.includes('Novo insumo')).click());
+  const escrever=async texto=>{const campo=janela().querySelector('input:not([disabled])');
+    await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo,texto);campo.dispatchEvent(new Event('input',{bubbles:true}));});};
+  const salvar=()=>act(async()=>naPagina(janela(),'Salvar').click());
+  await escrever('Brita 1');s.perder=true;await salvar();
+  await escrever('Brita 2');await salvar();
+  expect(s.comandos[1].payload.material.id).toBe(s.comandos[0].payload.material.id);
+  expect(s.comandos[1].payload.retryOf).toEqual([s.comandos[0].idempotencyKey]);
+  expect(s.dados.materiais).toHaveLength(1);
+  expect(s.dados.materiais[0]).toMatchObject({descricao:'Brita 2'});
+});
