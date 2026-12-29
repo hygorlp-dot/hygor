@@ -4,7 +4,7 @@ import {PURCHASE_HELP,FINANCE_HELP,WORK_HELP} from './help-topics.js';
 // edite o guia dela aqui, sem acrescentar textos por fora. Trechos iguais em mais de
 // um guia ficam nas constantes abaixo. Depois, execute npm run manual:generate.
 export {PURCHASE_HELP,FINANCE_HELP,WORK_HELP};
-export const HELP_REVIEWED_AT = '28/12/2026';
+export const HELP_REVIEWED_AT = '29/12/2026';
 export const HELP_INTERFACE_GUIDE = [
  ['Achar na cotação o insumo criado em Cadastros','Em Compras, em Adicionar cotação, use Pesquisar no catálogo: digite parte do nome ou o código do insumo cadastrado em Cadastros, em Insumos, e selecione-o. Ele ocupa a primeira linha de item ainda vazia ou cria outra. Insumos inativos não aparecem.'],
  ['Quando o aparelho de ponto fala com o MARCELL','A batida é enviada na hora em que é registrada. Parado, o aplicativo verifica o cadastro e a Fila do aparelho a cada hora, de segunda a sexta, das 7h às 18h. Por isso, em Ponto eletrônico (app), Aparelhos da obra, à noite e no fim de semana é normal aparecer Sem contato há algumas horas. Em horário de trabalho, confira a internet do aparelho.'],
@@ -622,7 +622,7 @@ export const HELP_GUIDES = [
   before:'Confirme a obra e o material necessário.',
   steps:[
    'Na Fila de trabalho, abra Filtros e escolha Tabela ou Kanban em Visualização. Na Tabela sem agrupamento, clique em Registro / obra ou Prazo para mudar a ordem. Busca, obra, etapa e prazo valem para as duas. A obra vem do topo (Obra em foco) e vale também para Financeiro, Estoque, Planejamento e Diário de obra; Escopo, acima da fila, diz a obra da tela.',
-   'Sem compras na fila, use Começar uma solicitação: é o primeiro passo de toda compra. Antes, confira o estoque e os pedidos em aberto.',
+   'Sem compras na fila, use Nova solicitação: é o primeiro passo de toda compra. Antes, confira o estoque e os pedidos em aberto.',
    'Clique no código para abrir a ficha rápida e use a Próxima ação para continuar. Analisar solicitação leva à solicitação em Solicitar; confira o número destacado antes de agir.',
    'Compare as propostas e condições, registre a decisão e acompanhe o pedido. Aprovações pendentes ficam sinalizadas, sem impedir o andamento.',
    'Registre a entrega física para dar entrada no estoque. Vincule a nota e registre os pagamentos reais quando ocorrerem; essas etapas podem acontecer em outra ordem.',

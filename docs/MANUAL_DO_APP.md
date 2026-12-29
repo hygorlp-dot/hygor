@@ -1,6 +1,6 @@
 # Manual de uso do app MARCELL
 
-Revisão do conteúdo: 28/12/2026.
+Revisão do conteúdo: 29/12/2026.
 
 Este guia explica o uso das telas em linguagem simples. No aplicativo, clique em **Ajuda**, no cabeçalho, para ler o fluxo da página aberta. Em **Manual completo**, pesquise uma tarefa ou tela. As áreas exibidas no aplicativo respeitam seu perfil de acesso.
 
@@ -996,7 +996,7 @@ Confirme a obra e o material necessário.
 ### Como fazer
 
 1. Na Fila de trabalho, abra Filtros e escolha Tabela ou Kanban em Visualização. Na Tabela sem agrupamento, clique em Registro / obra ou Prazo para mudar a ordem. Busca, obra, etapa e prazo valem para as duas. A obra vem do topo (Obra em foco) e vale também para Financeiro, Estoque, Planejamento e Diário de obra; Escopo, acima da fila, diz a obra da tela.
-2. Sem compras na fila, use Começar uma solicitação: é o primeiro passo de toda compra. Antes, confira o estoque e os pedidos em aberto.
+2. Sem compras na fila, use Nova solicitação: é o primeiro passo de toda compra. Antes, confira o estoque e os pedidos em aberto.
 3. Clique no código para abrir a ficha rápida e use a Próxima ação para continuar. Analisar solicitação leva à solicitação em Solicitar; confira o número destacado antes de agir.
 4. Compare as propostas e condições, registre a decisão e acompanhe o pedido. Aprovações pendentes ficam sinalizadas, sem impedir o andamento.
 5. Registre a entrega física para dar entrada no estoque. Vincule a nota e registre os pagamentos reais quando ocorrerem; essas etapas podem acontecer em outra ordem.
