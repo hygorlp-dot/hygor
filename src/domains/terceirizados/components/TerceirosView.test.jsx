@@ -307,3 +307,18 @@ it('Limpar filtros limpa só busca e especialidade; a Obra em foco do topo fica'
   expect(container.textContent).not.toContain('Elétrica Silva');
   await act(async()=>setWorkContextObra(''));
 });
+
+// Crítica Impeccable 4 (29/12/2026): no celular a visão inicial é o Cadastro; o número em destaque
+// precisa ser o mesmo do Quadro (valor do contrato), com o devido por medições na linha de baixo.
+it('Quadro e Cadastro destacam o mesmo valor do contrato, e o devido por medições fica como linha secundária',async()=>{
+  const dados=data();
+  dados.medicoesTerc=[{id:'m1',tercId:'t1',obraId:'o1',status:'aprovada',total:400,itens:[],data:'2026-11-10'}];
+  await montar({data:dados});
+  const destaqueQuadro=container.querySelector('.terceiros-kanban-card__header strong').textContent;
+  await act(async()=>[...container.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith('Cadastro')).click());
+  const saldo=container.querySelector('.terceiros-registry-contract__balance');
+  expect(saldo.querySelector('strong').textContent).toBe(destaqueQuadro);
+  expect(destaqueQuadro.replace(/\s/g,' ')).toBe('R$ 1.000,00');
+  expect(saldo.querySelector('span').textContent.replace(/\s/g,' ')).toBe('R$ 400,00 devido por medições');
+  expect(saldo.dataset.negative).toBe('true');
+});

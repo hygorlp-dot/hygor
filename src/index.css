@@ -4390,7 +4390,7 @@ canvas {
   font-weight: var(--arcd-font-weight-semibold);
 }
 
-.terceiros-registry-contract__balance[data-negative="true"] strong {
+.terceiros-registry-contract__balance[data-negative="true"] span {
   color: var(--arcd-danger-text);
 }
 
