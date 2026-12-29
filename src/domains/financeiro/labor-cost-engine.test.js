@@ -8,6 +8,7 @@ import { getQ,getPayrollHolidays,getHolidayPayRule,getAtt,isEmployeeEmployedOnDa
 import { cltPayrollExpected,cltPayrollTitleScenario } from "../../fixtures/clt-payroll-title.js";
 import { laborByEmployeeScenario } from "../../fixtures/labor-by-employee.js";
 import { yearTurnFortnightExpected,yearTurnFortnightScenario } from "../../fixtures/year-turn-fortnight.js";
+import { WITHOUT_LINK_PERIOD,withoutLinkAdmittedScenario,withoutLinkExpected,withoutLinkNoteScenario,withoutLinkScenario } from "../../fixtures/employee-without-link.js";
 import { previousRuleHolidayCases,weeklyHolidayCases,WEEKLY_HOLIDAY_PERIOD } from "../../fixtures/holiday-weekly-rule.js";
 import { HOLIDAY_WEEKLY_RULE } from "../ponto/holiday-rule-config.js";
 import { getDays } from "../ponto/attendance-engine.js";
@@ -296,5 +297,37 @@ describe("2ª quinzena de dezembro: o feriado de 01/01 do ano seguinte entra no 
     data.employees[0].vtDaily=10;
     data.attendance.e1["2027-01-01"]={status:"P",obraId:"o1"};
     expect(engine().calculateWorkLaborCost(data,"o1",getQ(2026,11).q2)).toMatchObject({laborCost:500,benefitCost:30});
+  });
+});
+
+// Cadastro sem vínculo registrado (29/12/2026): mesmo cenário e valores da Folha e do DRE do servidor.
+describe("cadastro copiado sem vínculo não gera custo nem feriado",()=>{
+  const engine=()=>createLaborCostEngine({getPayrollHolidays,getHolidayPayRule,getAttendance:getAtt,isEmployeeEmployedOnDate,isWeekdayIso:prIsWeekdayIso});
+  const quinzena=getQ(WITHOUT_LINK_PERIOD.year,WITHOUT_LINK_PERIOD.month).q2;
+  const porPessoa=(data,days=quinzena)=>Object.fromEntries(engine().calculateLaborCostByEmployee(data,days));
+  const porObra=(data,days=quinzena)=>engine().calculateCurrentCostsByWork(data,days).map(row=>[row.obraId,row.laborCost]);
+
+  it.each([["sem ponto",withoutLinkScenario],["com uma observação no ponto",withoutLinkNoteScenario]])(
+    "%s: a quinzena custa R$ 1.920, toda na obra, e o copiado fica com R$ 0",(_,scenario)=>{
+    const {byEmployee,fortnight,december,january}=withoutLinkExpected;
+    expect(porPessoa(scenario())).toEqual({saida:byEmployee.saida,ativa:byEmployee.ativa});
+    expect(porObra(scenario())).toEqual([["o1",fortnight]]);
+    expect(porObra(scenario(),getDays(2026,11))).toEqual([["o1",december]]);
+    expect(porObra(scenario(),getDays(2027,0))).toEqual([["o1",january]]);
+  });
+
+  it("copiado com salário mensal (CLT ou MEI) também não gera custo",()=>{
+    for(const extra of [{remunerationMode:"clt",monthlySalary:3000},{remunerationMode:"mei",meiMonthlyValue:3000,dailyRate:0}]){
+      const data=withoutLinkScenario();
+      Object.assign(data.employees[0],extra);
+      expect(porObra(data,getDays(2026,11))).toEqual([["o1",withoutLinkExpected.december]]);
+    }
+  });
+
+  it("depois de Registrar admissão, conta os dias a partir da admissão e não o feriado anterior",()=>{
+    const {afterAdmission,byEmployee}=withoutLinkExpected;
+    expect(porPessoa(withoutLinkAdmittedScenario())).toEqual({copiado:afterAdmission.copiado,saida:byEmployee.saida,ativa:byEmployee.ativa});
+    expect(porObra(withoutLinkAdmittedScenario())).toEqual([["o1",afterAdmission.fortnight]]);
+    expect(porObra(withoutLinkAdmittedScenario(),getDays(2027,0))).toEqual([["o1",afterAdmission.january]]);
   });
 });

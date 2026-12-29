@@ -14,7 +14,7 @@ export const hasPartialContractMonth=(employee,competence)=>{
 export function monthlyAttendance(data,employee,competence,options={}) {
   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(competence))return {rows:[],errors:['Competência inválida.'],signature:''};
   const [year,month]=competence.split('-').map(Number),holidays=new Set(getPayrollHolidays(data,year));
-  const days=getDays(year,month-1).filter(d=>isEmployeeEmployedOnDate(employee,d)&&remunerationModeOnDate(employee,d)==='clt');
+  const days=getDays(year,month-1).filter(d=>isEmployeeEmployedOnDate(employee,d,data)&&remunerationModeOnDate(employee,d)==='clt');
   const rows=days.map(date=>{
     const record=getAtt(data,employee.id,date),weekday=new Date(date+'T12:00:00Z').getUTCDay();
     const scheduled=weekday>0&&(weekday<6||options.saturdays)&&!holidays.has(date);

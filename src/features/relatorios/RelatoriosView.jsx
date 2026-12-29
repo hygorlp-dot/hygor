@@ -454,7 +454,7 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
     const hoje = today();
     data.employees.forEach(e => {
       days.forEach(d => {
-        if (!isEmployeeEmployedOnDate(e, d)) return;
+        if (!isEmployeeEmployedOnDate(e, d, data)) return;
         if (holidaysInMonth.includes(d)) return;
 
         const a = getAtt(data, e.id, d);
@@ -481,7 +481,7 @@ function RelatoriosMensais({ data, showToast, currentUser }) {
       });
 
       holidaysInMonth.forEach(h => {
-        if (!isEmployeeEmployedOnDate(e, h)) return;
+        if (!isEmployeeEmployedOnDate(e, h, data)) return;
         if (resolveHolidayObraId({ data, employee:e, holidayIso:h }) !== o.id) return;
         const rule = getHolidayPayRule(data, e, h, payrollHolidays);
         holidayPay += Number(rule.amount || 0);

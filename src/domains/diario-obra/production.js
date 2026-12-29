@@ -13,7 +13,7 @@ export const productionSignature=services=>JSON.stringify((services||[]).map(ser
 export function dailyWorkforce(data,obraId,date){
   return (data.employees||[]).flatMap(employee=>{
     const record=getAtt(data,employee.id,date);
-    if(!isEmployeeEmployedOnDate(employee,date)||resolveEmployeeAttendanceObraId({data,employee,date,record})!==String(obraId))return [];
+    if(!isEmployeeEmployedOnDate(employee,date,data)||resolveEmployeeAttendanceObraId({data,employee,date,record})!==String(obraId))return [];
     if(!record&&employee.active===false)return [];
     const clocks=calculateTimekeeping(record||{}),pending=record?.confirmed===false||record?.pending===true||record?.pendingSync===true||['pending','pendente','aguardando','incomplete','conflict'].includes(record?.syncStatus||record?.reviewStatus),worked=!pending&&['P','M'].includes(record?.status);
     return [{employeeId:employee.id,name:employee.name||employee.nome||employee.id,role:productionRole(record?.role||employee.role),status:pending?'':record?.status||'',hours:worked&&clocks.valid&&!clocks.empty?clocks.workedMinutes/60:null,workdayHours:productionNumber(employee.workdayHours??data.config?.payrollWorkdayHours),record}];

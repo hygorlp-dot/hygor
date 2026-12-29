@@ -38,7 +38,7 @@ export function buildClientAdministrationTeam({data,projectId,asOf,month:request
   const costs=engine.calculateCurrentCostsByWork(isolated,days),cost=costs.find(row=>String(row.obraId)===projectId);
   const attendance=[];
   for(const date of days){
-   if(!isEmployeeEmployedOnDate(employee,date))continue;
+   if(!isEmployeeEmployedOnDate(employee,date,data))continue;
    const record=getAtt(data,employee.id,date);
    if(String(resolveEmployeeAttendanceObraId({data,employee,date,record}))!==projectId)continue;
    const mode=remunerationModeOnDate(employee,date);

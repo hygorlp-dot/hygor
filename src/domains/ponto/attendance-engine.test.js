@@ -1,6 +1,7 @@
 import { afterEach,describe,expect,it,vi } from "vitest";
 import { HOLIDAY_WEEKLY_RULE } from "./holiday-rule-config.js";
 import { previousRuleHolidayCases,weeklyHolidayCases,WEEKLY_HOLIDAY } from "../../fixtures/holiday-weekly-rule.js";
+import { WITHOUT_LINK_PERIOD,withoutLinkAdmittedScenario,withoutLinkNoteScenario,withoutLinkScenario } from "../../fixtures/employee-without-link.js";
 import {
   attStatus,
   describeHolidayPayRule,
@@ -9,6 +10,9 @@ import {
   buildPermissionEmail,
   canEditAttendance,
   employeeRelevantInPeriod,
+  employeeRelevantOnDate,
+  hasNoRegisteredEmploymentLink,
+  isEmployeeEmployedOnDate,
   getAtt,
   getDays,
   getHolidayPayRule,
@@ -218,5 +222,71 @@ describe("regra semanal do feriado (feriados depois de 01/01/2027)",()=>{
     expect(describeHolidayPayRule(getHolidayPayRule(anterior,{id:"e1",dailyRate:150},"2026-06-24",getOfficialHolidaysCaruaruPE(2026))))
       .toBe("Perdido por falta em 23/06 (dia útil anterior).");
     expect(holidayPayRuleSummary(WEEKLY_HOLIDAY)).toContain("falta sem justificativa na semana dele (segunda a sábado)");
+  });
+});
+
+// Cadastro sem vínculo registrado (29/12/2026): mesma fixture da Folha, do motor e do DRE do servidor.
+describe("vínculo de quem não tem admissão nem desligamento no cadastro",()=>{
+  const quinzena=getQ(WITHOUT_LINK_PERIOD.year,WITHOUT_LINK_PERIOD.month).q2;
+  const [copiado,saida,ativa]=withoutLinkScenario().employees;
+
+  it("cadastro copiado, inativo e sem datas não está empregado em dia nenhum e sai da quinzena",()=>{
+    const data=withoutLinkScenario();
+    expect(hasNoRegisteredEmploymentLink(copiado)).toBe(true);
+    expect(quinzena.filter(date=>isEmployeeEmployedOnDate(copiado,date,data))).toEqual([]);
+    expect(isEmployeeEmployedOnDate(copiado,"2026-12-25")).toBe(false);
+    expect(employeeRelevantInPeriod(data,copiado,quinzena)).toBe(false);
+    expect(employeeRelevantOnDate(data,copiado,"2026-12-22")).toBe(false);
+  });
+
+  it("quem tem data ou está ativo segue só as datas, como antes",()=>{
+    const data=withoutLinkScenario();
+    expect(hasNoRegisteredEmploymentLink(saida)).toBe(false);
+    expect(quinzena.filter(date=>isEmployeeEmployedOnDate(saida,date,data)).at(-1)).toBe("2026-12-28");
+    expect(employeeRelevantInPeriod(data,saida,quinzena)).toBe(true);
+    expect(quinzena.every(date=>isEmployeeEmployedOnDate(ativa,date,data))).toBe(true);
+    for(const antigo of [
+      {id:"a",active:true},{id:"b"},{id:"c",active:false,endDate:"2026-12-31"},
+{id:"e",active:true,status:"desligamento_agendado",endDate:"2027-01-10"},
+    ]){
+      expect(hasNoRegisteredEmploymentLink(antigo)).toBe(false);
+      expect(isEmployeeEmployedOnDate(antigo,"2026-12-25",data)).toBe(true);
+      expect(isEmployeeEmployedOnDate(antigo,"2026-12-25")).toBe(true);
+    }
+  });
+
+  it("admissão não é critério: inativo com admissão e sem data de saída também fica fora",()=>{
+    const data=withoutLinkScenario(),semSaida={id:"d",active:false,startDate:"2026-01-01",dailyRate:100};
+    expect(hasNoRegisteredEmploymentLink(semSaida)).toBe(true);
+    expect(isEmployeeEmployedOnDate(semSaida,"2026-12-25",data)).toBe(false);
+    expect(employeeRelevantInPeriod(data,semSaida,quinzena)).toBe(false);
+    const comPonto={attendance:{d:{"2025-12-30":"P","2026-12-23":"P"}}};
+    expect(isEmployeeEmployedOnDate(semSaida,"2025-12-30",comPonto)).toBe(false);
+    expect(isEmployeeEmployedOnDate(semSaida,"2026-12-23",comPonto)).toBe(true);
+  });
+
+  it("inativo antigo sem datas mas com ponto mantém o vínculo do primeiro ao último dia marcado",()=>{
+    const antigo={id:"antigo",active:false,status:"desligado",startDate:"",endDate:"",dailyRate:100};
+    const data={attendance:{antigo:{"2026-12-23":"P","2026-12-24":{status:"F"},"2026-12-28":{status:"P",obraId:"o1"},"2026-12-30":{note:"só observação"}}}};
+    expect(quinzena.filter(date=>isEmployeeEmployedOnDate(antigo,date,data)))
+      .toEqual(["2026-12-23","2026-12-24","2026-12-25","2026-12-26","2026-12-27","2026-12-28"]);
+    expect(getHolidayPayRule(data,antigo,"2026-12-25",getPayrollHolidays(data,2026)).amount).toBe(0);
+    data.attendance.antigo["2026-12-24"]={status:"P"};
+    expect(getHolidayPayRule(data,antigo,"2026-12-25",getPayrollHolidays(data,2026)).amount).toBe(100);
+    expect(isEmployeeEmployedOnDate(antigo,"2027-01-01",data)).toBe(false);
+    expect(employeeRelevantInPeriod(data,antigo,quinzena)).toBe(true);
+  });
+
+  it("observação sozinha mostra a pessoa na quinzena, mas não cria vínculo",()=>{
+    const data=withoutLinkNoteScenario();
+    expect(employeeRelevantInPeriod(data,copiado,quinzena)).toBe(true);
+    expect(quinzena.some(date=>isEmployeeEmployedOnDate(copiado,date,data))).toBe(false);
+  });
+
+  it("depois de Registrar admissão, conta a partir da admissão",()=>{
+    const data=withoutLinkAdmittedScenario(),admitido=data.employees[0];
+    expect(hasNoRegisteredEmploymentLink(admitido)).toBe(false);
+    expect(quinzena.filter(date=>isEmployeeEmployedOnDate(admitido,date,data))).toEqual(["2027-01-04","2027-01-05"]);
+    expect(employeeRelevantInPeriod(data,admitido,quinzena)).toBe(true);
   });
 });

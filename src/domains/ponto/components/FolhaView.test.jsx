@@ -12,6 +12,7 @@ import { checkPayrollCertificates } from '../../../api.js';
 import { cltPayrollExpected,cltPayrollTitleScenario } from '../../../fixtures/clt-payroll-title.js';
 import { applyOperationalCommand,OPERATIONAL_COMMAND } from '../../sync/operational-commands.js';
 import { yearTurnFortnightExpected,yearTurnFortnightScenario } from '../../../fixtures/year-turn-fortnight.js';
+import { withoutLinkAdmittedScenario,withoutLinkExpected,withoutLinkNoteScenario,withoutLinkScenario } from '../../../fixtures/employee-without-link.js';
 import { previousRuleHolidayCases,weeklyHolidayCases } from '../../../fixtures/holiday-weekly-rule.js';
 import { HOLIDAY_WEEKLY_RULE } from '../holiday-rule-config.js';
 
@@ -446,4 +447,24 @@ it('a folha de 21/12/2026 a 05/01/2027 paga R$ 500, com os feriados de 25/12 e d
   const total=Number(container.querySelector('.payroll-summary-strip__net strong').textContent.replace(/[^0-9,]/g,'').replace(',','.'));
   expect(total).toBe(yearTurnFortnightExpected.fortnight);
   expect(container.querySelector('.payroll-person__work').textContent).toMatch(/2 feriados pagos \(R\$\s*200,00\)/);
+});
+
+// Cadastro sem vínculo registrado (29/12/2026): mesmo cenário e valores do motor e do DRE do servidor.
+const pessoasDaFolha=()=>[...container.querySelectorAll('.payroll-person__trigger')].map(item=>item.textContent);
+it.each([['sem ponto',withoutLinkScenario],['com uma observação no ponto',withoutLinkNoteScenario]])(
+  'folha, cadastro copiado sem vínculo %s: paga R$ 1.920 e não lista o copiado',(_,scenario)=>{
+  expect(montarFolhaDoFeriado(scenario(),[2026,11,28])).toBe(withoutLinkExpected.fortnight);
+  const pessoas=pessoasDaFolha();
+  expect(pessoas).toHaveLength(2);
+  expect(pessoas.join(' ')).toContain('Ana Ativa');
+  expect(pessoas.join(' ')).toContain('Dora Desligada');
+  expect(container.textContent).not.toContain('Caio Copiado');
+  const trabalho=[...container.querySelectorAll('.payroll-person__work')].map(item=>item.textContent).join(' | ');
+  expect(trabalho).toMatch(/2 feriados pagos \(R\$\s*200,00\)/);
+  expect(trabalho).toMatch(/1 feriado pago \(R\$\s*120,00\)/);
+});
+it('folha: depois de Registrar admissão, o copiado volta com os dias a partir da admissão e sem o feriado anterior',()=>{
+  expect(montarFolhaDoFeriado(withoutLinkAdmittedScenario(),[2026,11,28])).toBe(withoutLinkExpected.afterAdmission.fortnight);
+  expect(pessoasDaFolha()).toHaveLength(3);
+  expect(container.textContent).toContain('Caio Copiado');
 });

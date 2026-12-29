@@ -292,10 +292,10 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
   // nao possuir nenhum apontamento.
   const funcionariosParaConferencia = useMemo(() => (data.employees || [])
     .filter(e=>matchesLaborArea(e,laborGroup))
-    .filter(e => days.some(d => isEmployeeEmployedOnDate(e, d)&&remunerationModeOnDate(e,d)==="daily"))
+    .filter(e => days.some(d => isEmployeeEmployedOnDate(e, d, data)&&remunerationModeOnDate(e,d)==="daily"))
     .filter(e => e.active !== false || hasAttendanceInPeriod(e) || (e.endDate && e.endDate >= (days[0] || "")))
     .filter(e => filterObra === "all" || e.obra === filterObra || e.lastObra === filterObra || days.some(d => {
-      if (!isEmployeeEmployedOnDate(e, d)) return false;
+      if (!isEmployeeEmployedOnDate(e, d, data)) return false;
       const a = getAtt(data, e.id, d);
       return (a?.obraId || getEmpObraIdOnDate(e, d)) === filterObra;
     }))
@@ -305,7 +305,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
   const hojeConferencia = today();
   const pendenciasRelatorio = useMemo(() => funcionariosParaConferencia.map(e => {
     const datasEsperadas = days.filter(d => {
-      if (d > hojeConferencia || !isEmployeeEmployedOnDate(e, d) || holidaysInPeriod.includes(d)||remunerationModeOnDate(e,d)!=="daily") return false;
+      if (d > hojeConferencia || !isEmployeeEmployedOnDate(e, d, data) || holidaysInPeriod.includes(d)||remunerationModeOnDate(e,d)!=="daily") return false;
       if (filterObra === "all") return true;
       const a = getAtt(data, e.id, d);
       return (a?.obraId || getEmpObraIdOnDate(e, d)) === filterObra;
@@ -532,7 +532,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
   // Espelho diario auditavel. Inclui sem registro e feriados para que o total
   // consolidado possa ser conferido data a data no Excel.
   const pontoDiario = rows.flatMap(r => days.map(d => {
-    if (!isEmployeeEmployedOnDate(r, d)) return null;
+    if (!isEmployeeEmployedOnDate(r, d, data)) return null;
     const feriado = holidaysInPeriod.includes(d);
     const regraFer = feriado ? (r.holidayRules || []).find(h => h.holidayIso === d) : null;
     const a = feriado ? null : getAtt(data, r.id, d);
@@ -1122,7 +1122,7 @@ function Folha({ data, showToast, onTab, currentUser, dispatchCommand }) {
                 {days.map(d => {
                   const a = getAtt(data, r.id, d);
                   const st = a?.status;
-                  const isHoliday = holidaysInPeriod.includes(d) && isEmployeeEmployedOnDate(r, d);
+                  const isHoliday = holidaysInPeriod.includes(d) && isEmployeeEmployedOnDate(r, d, data);
                   return (
                     <div key={d} className="payroll-day" title={fmtDateFull(d)}>
                       <span>{fmtDate(d)}</span>

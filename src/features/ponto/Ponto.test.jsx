@@ -4,6 +4,7 @@ import {createRoot} from 'react-dom/client';
 import {registrarConfirmacao} from '../../design-system/confirmacao.js';
 import {Ponto,PontoGeral} from './Ponto.jsx';
 import {OPERATIONAL_COMMAND} from '../../domains/sync/operational-commands';
+import {withoutLinkAdmittedScenario,withoutLinkScenario} from '../../fixtures/employee-without-link.js';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 let container,root;
@@ -569,4 +570,30 @@ it('engenheiro vê a falta justificada, mas não tem Justificar falta nem Rever 
   await abrirGeral({currentUser:engenheiro},comFalta());
   await act(async()=>container.querySelector('.ponto-dia-cell button[title="Falta"]').click());
   expect(naTela('Presente')).toBeTruthy();expect(naTela('Justificar falta')).toBeUndefined();
+}));
+
+// Cadastro sem vínculo registrado (29/12/2026): mesma fixture da Folha, do motor e do DRE do servidor.
+const naQuinzenaDeDezembro=async teste=>{vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(new Date('2026-12-28T12:00:00-03:00'));try{await teste();}finally{vi.useRealTimers();}};
+const nomesDaGrade=()=>[...container.querySelectorAll('.ponto-employee-name')].map(item=>item.textContent);
+const cargoDe=nome=>[...container.querySelectorAll('.ponto-col-funcionario')].find(item=>item.textContent.includes(nome))?.querySelector('.ponto-employee-role').textContent;
+it('na Gestão do ponto, cadastro copiado sem vínculo não aparece; quem saiu no meio da quinzena continua como Desligado',()=>naQuinzenaDeDezembro(async()=>{
+  await abrirGeral({},withoutLinkScenario());
+  expect(nomesDaGrade()).toEqual(['Ana Ativa','Dora Desligada']);
+  expect(cargoDe('Dora Desligada')).toContain('Desligado · PEDREIRO');
+  expect(cargoDe('Ana Ativa')).not.toContain('Desligado');
+  expect(container.textContent).not.toContain('Caio Copiado');
+}));
+it('na Gestão do ponto, depois de Registrar admissão a pessoa volta para a grade sem o rótulo Desligado',()=>naQuinzenaDeDezembro(async()=>{
+  await abrirGeral({},withoutLinkAdmittedScenario());
+  expect(nomesDaGrade()).toEqual(['Ana Ativa','Caio Copiado','Dora Desligada']);
+  expect(cargoDe('Caio Copiado')).not.toContain('Desligado');
+}));
+it('no Ponto por obra, o cadastro copiado sem vínculo não entra na lista do dia, nem em Todas as obras',()=>naQuinzenaDeDezembro(async()=>{
+  await abrirObra(withoutLinkScenario());
+  expect(container.textContent).toContain('Ana Ativa');
+  expect(container.textContent).toContain('Dora Desligada');
+  expect(container.textContent).not.toContain('Caio Copiado');
+  await abrirObra(withoutLinkScenario(),{obraIdFixo:''});
+  expect(container.textContent).toContain('Ana Ativa');
+  expect(container.textContent).not.toContain('Caio Copiado');
 }));

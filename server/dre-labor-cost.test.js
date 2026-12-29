@@ -7,6 +7,7 @@ import { unlinkedPayrollScenario } from "../src/fixtures/payroll-unlinked-work.j
 import { cltPayrollExpected,cltPayrollTitleArgs,cltPayrollTitleScenario } from "../src/fixtures/clt-payroll-title.js";
 import { laborByEmployeeScenario } from "../src/fixtures/labor-by-employee.js";
 import { yearTurnFortnightExpected,yearTurnFortnightScenario } from "../src/fixtures/year-turn-fortnight.js";
+import { WITHOUT_LINK_PERIOD,withoutLinkAdmittedScenario,withoutLinkExpected,withoutLinkNoteScenario,withoutLinkScenario } from "../src/fixtures/employee-without-link.js";
 import { previousRuleHolidayCases,weeklyHolidayCases,WEEKLY_HOLIDAY_PERIOD } from "../src/fixtures/holiday-weekly-rule.js";
 import { HOLIDAY_WEEKLY_RULE } from "../src/domains/ponto/holiday-rule-config.js";
 
@@ -207,5 +208,27 @@ describe("DRE do servidor — 2ª quinzena de dezembro com o feriado de 01/01",(
     const valores=rows.map(row=>row.payload.moData?.laborCost??row.payload.laborCost??row.payload.laborTotal);
     const {december,january}=yearTurnFortnightExpected;
     expect(valores).toEqual([december,december,december,january,january,january]);
+  });
+});
+
+// Cadastro sem vínculo registrado (29/12/2026): mesmo cenário e valores da Folha e do motor.
+describe("DRE do servidor — cadastro copiado sem vínculo não entra no custo",()=>{
+  const {year,month}=WITHOUT_LINK_PERIOD;
+  const valor=row=>row.payload.moData?.laborCost??row.payload.laborCost??row.payload.laborTotal;
+  const quinzena=data=>buildRequestedDreProjectionRows(data,["o1","empresa"].map(scope=>({year,month,period:"q2",scope}))).map(valor);
+  const meses=data=>buildRequestedDreProjectionRows(data,[[2026,11],[2027,0]].flatMap(([y,m])=>
+    ["o1","empresa","company_dre"].map(scope=>({year:y,month:m,period:"mes",scope})))).map(valor);
+
+  it.each([["sem ponto",withoutLinkScenario],["com uma observação no ponto",withoutLinkNoteScenario]])(
+    "%s: obra e empresa reconhecem os mesmos R$ 1.920 da Folha",(_,scenario)=>{
+    const {fortnight,december,january}=withoutLinkExpected;
+    expect(quinzena(scenario())).toEqual([fortnight,fortnight]);
+    expect(meses(scenario())).toEqual([december,december,december,january,january,january]);
+  });
+
+  it("depois de Registrar admissão, a empresa reconhece os dias a partir da admissão",()=>{
+    const {afterAdmission,december}=withoutLinkExpected;
+    expect(quinzena(withoutLinkAdmittedScenario())).toEqual([afterAdmission.fortnight,afterAdmission.fortnight]);
+    expect(meses(withoutLinkAdmittedScenario())).toEqual([december,december,december,afterAdmission.january,afterAdmission.january,afterAdmission.january]);
   });
 });
