@@ -1,4 +1,5 @@
 import {test,expect} from "@playwright/test";
+import {selectWorkspaceArea} from "../../e2e/helpers/workspace-navigation.js";
 import {readFile} from "node:fs/promises";
 import {getPayrollHolidays} from "../../src/domains/ponto/attendance-engine.js";
 
@@ -68,7 +69,7 @@ for(const width of [1440,390])test(`confere a obra simulada por todas as abas em
   await expect(page.locator(".arcd-client-financial-grid article").first()).toHaveCSS("background-color","rgba(248, 251, 253, 0.76)");
   await page.screenshot({path:`artifacts/portal-simulation-overview-${width}.png`,fullPage:true});
   const visit=async(id,label)=>{
-    if(width===390)await page.getByRole("combobox",{name:"Páginas do portal",exact:true}).selectOption(id);
+    if(width===390)await selectWorkspaceArea(page,"Páginas do portal",label);
     else{const button=page.getByRole("button",{name:label,exact:true});if(!await button.isVisible())await page.locator(".workspace-navigation__tools>summary").click();await button.click();}
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   };

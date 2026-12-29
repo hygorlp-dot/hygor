@@ -1,10 +1,11 @@
-import { Select } from "../../design-system/primitives/Select.jsx";
 import {Button} from '../../design-system/primitives/Button.jsx';
 import { ChevronDown } from "lucide-react";
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { consultarDreCanonico, consultarDreEmpresaCanonico } from "../../api.js";
 import { podeAcessarAba } from "../../domains/administracao/abas-acesso.js";
 import { useScrollEdges } from "../../hooks/useScrollEdges.js";
+import { useBreakpoint } from "../../hooks/useBreakpoint.js";
+import { ToolsLabel } from "../../design-system/patterns/WorkspaceNavigation.jsx";
 import { dreImpactMetrics, normalizeWorkflowScope } from "./workflow-model.js";
 import { Termo } from "../../design-system/patterns/Termo.jsx";
 import { DICA_DRE } from "../../design-system/copy.js";
@@ -22,16 +23,19 @@ export function useRememberWorkflowScope(screen,scope){
 
 export function FlowTabs({label,steps,tools=[],active,onChange,toolsLabel="Consultas e configurações"}){
   const selected=[...steps,...tools].find(item=>item.id===active);
+  // No celular as áreas menos usadas abrem sobre a tela, na ponta da faixa; no computador ficam numa segunda linha.
+  const tool=tools.find(item=>item.id===active),{isMobile}=useBreakpoint();
   const faixa=useRef(null);
   useScrollEdges(faixa,[steps.map(item=>`${item.id}:${item.label}:${item.count??""}`).join("|"),active]);
   return <section className="workflow-tabs" aria-label={label}>
-    <div className="workflow-tabs__mobile"><Select label={label} value={active} onChange={event=>onChange(event.target.value)}><optgroup label="Áreas de trabalho">{steps.map(item=><option key={item.id} value={item.id}>{item.label}{item.count!=null?` · ${item.count}`:""}</option>)}</optgroup>{tools.length>0&&<optgroup label={toolsLabel}>{tools.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</optgroup>}</Select></div>
     <nav ref={faixa} aria-label={label}>{steps.map(item=><Button variant="quiet" key={item.id} type="button" aria-current={active===item.id?"page":undefined} onClick={()=>onChange(item.id)} aria-label={item.count!=null?`${item.label} ${item.count}`:item.label}>
       <span>{item.label}</span>{item.count!=null&&<small>{' '}{item.count}</small>}
     </Button>)}</nav>
-    {tools.length>0&&<details className="workflow-tools" key={active} open={tools.some(item=>item.id===active)}>
-      <summary data-disclosure-marker="own"><span>{toolsLabel}{tools.some(item=>item.id===active)?` · ${selected.label}`:""}</span><ChevronDown aria-hidden="true" /></summary>
-      <nav aria-label={toolsLabel}>{tools.map(item=><Button variant="quiet" key={item.id} type="button" aria-current={active===item.id?"page":undefined} onClick={()=>onChange(item.id)}>
+    {tools.length>0&&<details className="workflow-tools" key={active} open={!!tool&&!isMobile} onKeyDown={event=>{
+      if(isMobile&&event.key==="Escape"){event.currentTarget.open=false;event.currentTarget.querySelector("summary")?.focus();}
+    }}>
+      <summary data-disclosure-marker="own" data-active={tool?true:undefined}><ToolsLabel label={toolsLabel} selected={tool}/><ChevronDown aria-hidden="true" /></summary>
+      <nav aria-label={toolsLabel}>{tools.map(item=><Button variant="quiet" key={item.id} type="button" aria-current={active===item.id?"page":undefined} onClick={event=>{if(isMobile)event.currentTarget.closest("details").open=false;onChange(item.id);}}>
         <span>{item.label}</span>{item.count!=null&&<small>{' '}{item.count}</small>}
       </Button>)}</nav>
     </details>}

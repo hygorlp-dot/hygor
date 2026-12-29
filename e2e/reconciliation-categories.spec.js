@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { applyReconciliationCommand } from "../server/reconciliation-command.js";
 import { buildFinancialLedger, selectDRE } from "../src/domains/financeiro/ledger.js";
-import {openFinanceModule} from '../scripts/finance-browser-navigation.mjs';
+import {openFinanceModule} from './helpers/finance-navigation.js';
+import {openScreen,selectWorkspaceArea} from './helpers/workspace-navigation.js';
 import {suggestRentalCollections} from '../src/domains/conciliacao/rental-collection.js';
 
 const profile = { id:"reconciliation-qa", nome:"Financeiro QA", email:"reconciliation@arcd.test", role:"admin", active:true };
@@ -11,7 +12,7 @@ async function openReconciliation(page) {
   if (await page.locator(".reconciliation-workspace").isVisible()) return;
   if (page.viewportSize().width < 1100) {
     await page.getByRole("button", { name:"Abrir Financeiro", exact:true }).click();
-    await page.getByRole('combobox',{name:'Telas de Financeiro',exact:true}).selectOption('conc');
+    await openScreen(page,'Conciliação');
   } else {
     const group=page.locator(".arcd-sidebar .nav-grp-hd").filter({hasText:/^Financeiro/});
     const body=group.locator("xpath=following-sibling::*[contains(@class,'nav-body')][1]");
@@ -114,9 +115,7 @@ for(const [kind,theme] of [['servico','marcell'],['servico','noite'],['rateio_sa
   const pixDescription='Pix recebido · Cliente QA';
   const app=await enter(page,{startFinance:true,creditDescription:pixDescription});
   async function planning(label){
-    const select=page.getByRole('combobox',{name:'Planejamento de pagamentos e recebimentos'});
-    if(await select.isVisible())await select.selectOption({label});
-    else await page.getByRole('button',{name:label,exact:true}).click();
+    await selectWorkspaceArea(page,'Planejamento de pagamentos e recebimentos',label);
   }
   await planning('A receber');
   await page.getByRole('button',{name:'Novo valor a receber'}).click();

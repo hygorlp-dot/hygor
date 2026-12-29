@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { buildRentalData } from "../src/domains/equipamentos/rental-operations.fixture.js";
 import { applyOperationalCommand } from "../src/domains/sync/operational-commands.js";
+import { selectWorkspaceArea } from "./helpers/workspace-navigation.js";
 
 // Central operacional de locações (aba "Locações"): integração com a tela
 // real - filtros, menu, detalhe e os modais/confirmações que já existiam - e
@@ -71,7 +72,7 @@ async function abrirCentral(page, {desconto=false,revisao=false,checklist=false,
     await body.locator(".nav-item").filter({ hasText:/^Locação de equipamentos$/ }).click();
   }
   if (page.viewportSize().width < 700) {
-    await page.getByRole("combobox",{name:"Fluxo de equipamentos e locações",exact:true}).selectOption("locacoes");
+    await selectWorkspaceArea(page,"Fluxo de equipamentos e locações","Locações");
   } else {
     await page.getByRole("button", { name:/^Locações/ }).click();
   }
@@ -381,7 +382,7 @@ for (const theme of ["marcell", "noite"]) for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width > 700 ? 900 : 844 });
     await page.addInitScript(value => localStorage.setItem("arcd-theme", value), theme);
     await abrirCentral(page, { direto: width < 700 });
-    if (width < 700) await page.getByRole("combobox",{name:"Fluxo de equipamentos e locações",exact:true}).selectOption("gestao");
+    if (width < 700) await selectWorkspaceArea(page,"Fluxo de equipamentos e locações","Mapa de ocupação");
     else await page.getByRole("button", { name:/^Mapa de ocupação/ }).click();
     const grade = page.getByRole("region", { name:/^Mapa de ocupação de / });
     await expect(grade).toBeVisible();

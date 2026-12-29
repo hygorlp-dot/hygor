@@ -163,8 +163,8 @@ it('a área inicial se chama "A pagar e receber" e continua abrindo a fila de ve
   await act(async()=>root.render(<Financeiro data={data} update={vi.fn()} showToast={vi.fn()} currentUser={{id:'a',nome:'Admin',role:'admin'}} onOpenWork={vi.fn()} dispatchCommand={vi.fn()}/>));
   const aba=container.querySelector('nav[aria-label="Áreas do financeiro"] [aria-current="page"]');
   expect(aba.textContent).toBe('A pagar e receber');
-  const seletor=[...container.querySelectorAll('select')].find(s=>s.labels?.[0]?.textContent==='Áreas do financeiro');
-  expect(seletor.value).toBe('hoje');
-  expect(seletor.selectedOptions[0].textContent).toBe('A pagar e receber');
+  // A mesma faixa vale no celular: não há mais caixa de seleção para as áreas, e só uma aba fica marcada.
+  expect([...container.querySelectorAll('select')].find(s=>s.labels?.[0]?.textContent==='Áreas do financeiro')).toBeUndefined();
+  expect(container.querySelectorAll('nav[aria-label="Áreas do financeiro"] [aria-current="page"]')).toHaveLength(1);
   expect(container.querySelector('.finance-today')).not.toBeNull();
 });

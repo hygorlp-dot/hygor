@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {selectWorkspaceArea} from './helpers/workspace-navigation.js';
 for(const width of [1440,390])for(const theme of ['marcell','noite','vidro'])test(`Minha equipe: filtros, cadastro e permissões sem gravação · ${width} · ${theme}`,async({page},info)=>{
  await page.setViewportSize({width,height:1000});
  const user={id:'users-qa',nome:'Administrador QA',email:'admin@local.test',role:'admin',active:true};
@@ -13,9 +14,7 @@ for(const width of [1440,390])for(const theme of ['marcell','noite','vidro'])tes
  if(theme==='vidro'){
   const area=page.getByRole('region',{name:'Áreas da administração',exact:true});
   await expect(area).toBeVisible();
-  const menu=area.getByRole('combobox',{name:'Áreas da administração',exact:true});
-  if(await menu.isVisible())await menu.selectOption('usuarios');
-  else await area.getByRole('button',{name:'Usuários e permissões',exact:true}).click();
+  await selectWorkspaceArea(page,'Áreas da administração','Usuários e permissões');
  }else if(width===390){
   await page.locator('summary').filter({hasText:/^Usuários e permissões$/}).click();
  }

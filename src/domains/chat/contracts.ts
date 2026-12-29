@@ -39,4 +39,5 @@ export type FloatingChatProps = {
   usuarios: ChatParticipant[];
   showToast?: (message: string, tone?: "info" | "error") => void;
   bottomOffset?: number | string;
+  onUnread?: (count: number) => void;
 };

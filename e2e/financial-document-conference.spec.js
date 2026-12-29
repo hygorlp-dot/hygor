@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {openFinanceModule,selectFinanceArea} from '../scripts/finance-browser-navigation.mjs';
+import {openFinanceModule,selectFinanceArea} from './helpers/finance-navigation.js';
 import {applyOperationalCommand} from '../src/domains/sync/operational-commands.js';
 
 const user={id:'qa-documentos',nome:'Financeiro QA',email:'documentos@local.test',role:'admin',active:true};

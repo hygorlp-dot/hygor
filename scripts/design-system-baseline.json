@@ -383,10 +383,6 @@
     "src/domains/rh/payroll-readiness.js": {
       "plural-parenthesis": 1
     },
-    "src/domains/suppliers/SupplierCategoriesField.jsx": {
-      "literal-spacing": 2,
-      "inline-style": 5
-    },
     "src/domains/suprimentos/components/MarcosCurvaASuprimentos.jsx": {
       "literal-typography": 6,
       "inline-style": 79
@@ -396,9 +392,6 @@
     },
     "src/domains/terceirizados/components/TerceirosView.jsx": {
       "inline-style": 171
-    },
-    "src/edit-engine/EditorForm.jsx": {
-      "inline-style": 2
     },
     "src/features/conciliacao/ConciliacaoView.jsx": {
       "native-control": 12,

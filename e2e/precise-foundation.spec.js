@@ -1,6 +1,10 @@
 import {test,expect} from '@playwright/test';
 import {data,profile} from '../scripts/fixtures/workflow-priorities-data.mjs';
-import {openFinanceModule} from '../scripts/finance-browser-navigation.mjs';
+import {openFinanceModule} from './helpers/finance-navigation.js';
+import {compactShell,openAppearance} from './helpers/workspace-navigation.js';
+
+// Aparência: popover no computador; abaixo de 1100 px, diálogo aberto por "Mais opções".
+const appearancePanel=page=>compactShell(page)?page.getByRole('dialog',{name:'Alterar aparência',exact:true}):page.locator('.theme-menu');
 
 test('fundação precisa mantém identidade, fonte, densidade e contexto da tarefa',async({page},info)=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -17,7 +21,7 @@ test('fundação precisa mantém identidade, fonte, densidade e contexto da tare
  });
  expect(font.split(',')[0].replace(/["']/g,'').trim()).toBe('Inter');
  const search=page.getByLabel('Buscar na fila',{exact:true});await search.fill('cimento');const before=await page.locator('.purchase-queue-table tbody').innerText();
- const changeDensity=async value=>{await page.getByRole('button',{name:'Alterar aparência',exact:true}).click();await page.locator('.theme-menu').getByLabel('Densidade',{exact:true}).selectOption(value);await page.keyboard.press('Escape');};
+ const changeDensity=async value=>{await openAppearance(page);await appearancePanel(page).getByLabel('Densidade',{exact:true}).selectOption(value);await page.keyboard.press('Escape');await expect(appearancePanel(page)).toBeHidden();};
  for(const density of ['compact','comfortable']){
   await changeDensity(density);await expect(search).toHaveValue('cimento');expect(await page.locator('.purchase-queue-table tbody').innerText()).toBe(before);
   const geometry=await page.evaluate(()=>{
@@ -34,7 +38,7 @@ test('fundação precisa mantém identidade, fonte, densidade e contexto da tare
   expect(geometry.fits).toBe(true);expect(geometry.font).toBe(geometry.expectedFont);if(page.viewportSize().width<768)expect(Math.min(...geometry.controls)).toBeGreaterThanOrEqual(44);
   await page.screenshot({path:info.outputPath(`compras-${density}.png`),animations:'disabled'});
  }
- const primary=page.getByRole('button',{name:'Nova solicitação',exact:true});await expect(primary).toHaveCSS("background-color","rgb(13, 27, 46)");
+ const primary=page.getByRole('button',{name:'Nova solicitação',exact:true}).first();await expect(primary).toHaveCSS("background-color","rgb(13, 27, 46)");
  if(page.viewportSize().width>=1100){await expect(page.locator('.arcd-sidebar')).toHaveCSS('background-color','rgb(13, 27, 46)');await expect(page.locator('.arcd-sidebar > div:last-of-type')).toHaveCSS('background-color','rgb(13, 27, 46)');await expect(page.locator('.arcd-sidebar img[alt=MRC]')).toBeVisible();}
  await openFinanceModule(page);await expect(page.locator('.finance-today')).toBeVisible();await expect(page.locator('.finance-today')).toHaveCSS('font-family',font);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);await page.screenshot({path:info.outputPath('financeiro.png'),animations:'disabled'});
  await page.getByRole('button',{name:'Ajuda',exact:true}).click();await expect(page.getByRole('complementary',{name:'Central de ajuda'})).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('.finance-today')).toBeVisible();expect(errors).toEqual([]);

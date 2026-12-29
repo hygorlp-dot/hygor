@@ -1,6 +1,7 @@
 import {applyOperationalCommand} from '../src/domains/sync/operational-commands.js';
 import {test,expect} from '@playwright/test';
 import {data as fixture,profile} from '../scripts/fixtures/workflow-priorities-data.mjs';
+import {selectWorkspaceArea} from './helpers/workspace-navigation.js';
 async function enter(page,tab,{many=false,readonly=false,reject=0,withheldCent=false}={}){
  const account={...profile,...(readonly?{role:"visualizador",accessTabs:["home","cmp","fin"]}:{})};
  let data=structuredClone(fixture),writes=[],errors=[];data.usuarios=[account];data.condominios=[];data.orcamentos=[];
@@ -74,7 +75,7 @@ test('Obras: Chegou reaproveita o recebimento confirmado quando a resposta se pe
 });
 
 test('Pagamento: adiantamento e recuperação da resposta não duplicam a baixa',async({page},info)=>{
- const app=await enter(page,'cmp',{reject:503});if(page.viewportSize().width<768)await page.getByRole('combobox',{name:'Fluxo de compras',exact:true}).selectOption('financeiro');else await page.getByRole('button',{name:/^Pagamentos(?: \d+)?$/}).click();await page.getByRole('button',{name:'Registrar pagamento',exact:true}).first().click();const modal=page.getByRole('dialog').last();await modal.getByRole('button',{name:'Ajuda',exact:true}).click();await expect(page.getByRole('complementary',{name:'Central de ajuda'})).toContainText('Compras · Registrar pagamento');await page.keyboard.press('Escape');await modal.getByLabel('Valor pago *',{exact:true}).fill('100');await expect(modal).toContainText('Este valor será registrado como adiantamento');await modal.getByLabel('Motivo do adiantamento (recomendado)',{exact:true}).fill('Sinal para reservar material');await modal.getByRole('button',{name:'Registrar pagamento',exact:true}).click();await page.keyboard.press('Escape');await expect(modal).toBeVisible();await expect(modal).toContainText('Sem confirmação do servidor');await expect(modal.getByLabel('Valor pago *',{exact:true})).toBeDisabled();await capture(page,info,'pagamento-sem-confirmacao.png');await modal.getByRole('button',{name:'Registrar pagamento',exact:true}).click();await expect(modal).toHaveCount(0);expect(app.writes).toHaveLength(2);expect(app.writes[1]).toEqual(app.writes[0]);expect(app.getData().pedidos[0].pagamentos).toHaveLength(2);expect(app.getData().pedidos[0].pagamentos.at(-1).tipo).toBe('adiantamento');app.check();
+ const app=await enter(page,'cmp',{reject:503});await selectWorkspaceArea(page,'Fluxo de compras','Pagamentos');await page.getByRole('button',{name:'Registrar pagamento',exact:true}).first().click();const modal=page.getByRole('dialog').last();await modal.getByRole('button',{name:'Ajuda',exact:true}).click();await expect(page.getByRole('complementary',{name:'Central de ajuda'})).toContainText('Compras · Registrar pagamento');await page.keyboard.press('Escape');await modal.getByLabel('Valor pago *',{exact:true}).fill('100');await expect(modal).toContainText('Este valor será registrado como adiantamento');await modal.getByLabel('Motivo do adiantamento (recomendado)',{exact:true}).fill('Sinal para reservar material');await modal.getByRole('button',{name:'Registrar pagamento',exact:true}).click();await page.keyboard.press('Escape');await expect(modal).toBeVisible();await expect(modal).toContainText('Sem confirmação do servidor');await expect(modal.getByLabel('Valor pago *',{exact:true})).toBeDisabled();await capture(page,info,'pagamento-sem-confirmacao.png');await modal.getByRole('button',{name:'Registrar pagamento',exact:true}).click();await expect(modal).toHaveCount(0);expect(app.writes).toHaveLength(2);expect(app.writes[1]).toEqual(app.writes[0]);expect(app.getData().pedidos[0].pagamentos).toHaveLength(2);expect(app.getData().pedidos[0].pagamentos.at(-1).tipo).toBe('adiantamento');app.check();
 });
 for(const status of [401,403,409])test(`Rejeição ${status}: mantém quantidades e permite revisão`,async({page})=>{
  const app=await enter(page,'cmp',{reject:status});await page.getByRole('button',{name:'Receber materiais · PC-A',exact:true}).click();const modal=page.getByRole('dialog').last(),input=modal.getByLabel(/Chegou agora/).first();await input.fill('3');await modal.getByRole('button',{name:'Dar entrada no estoque',exact:true}).click();await expect(modal).toContainText(status===401?'Sua sessão expirou':status===409?'O pedido foi alterado':'Seu acesso foi revogado');await expect(input).toHaveValue('3');await expect(input).toBeEnabled();expect(app.getData().pedidos[0].itens[0].qtdRecebida).toBe(2);app.check();
@@ -88,15 +89,14 @@ test('Financeiro restrito: valor original, liquidado e saldo sem ação operacio
 });
 
 test('Financeiro: resposta perdida preserva a operação e a próxima confirmação não duplica pagamento',async({page},info)=>{
- const app=await enter(page,'fin',{reject:503});if(page.viewportSize().width<768)await page.getByRole('combobox',{name:'Áreas do financeiro',exact:true}).selectOption('pagamentos');else await page.getByRole('navigation',{name:'Áreas do financeiro'}).getByRole('button',{name:/^Pagamentos(?: \d+)?$/}).click();
+ const app=await enter(page,'fin',{reject:503});await selectWorkspaceArea(page,'Áreas do financeiro','Pagamentos');
  await page.getByLabel('Pesquisar pagamentos',{exact:true}).fill('NF-P2-0');await page.locator('.payment-workspace article').getByRole('button',{name:'Registrar pagamento',exact:true}).click();const modal=page.getByRole('dialog').last();await expect(modal).toContainText('Há pagamento no pedido ainda sem vínculo');await modal.getByLabel('Valor pago *',{exact:true}).fill('10');await modal.getByRole('button',{name:'Registrar pagamento',exact:true}).click();await page.keyboard.press('Escape');await expect(modal).toBeVisible();await expect(modal).toContainText('Sem confirmação do servidor');await expect(modal.getByLabel('Valor pago *',{exact:true})).toBeDisabled();await capture(page,info,'financeiro-reenvio.png');await modal.getByRole('button',{name:'Registrar pagamento',exact:true}).click();await expect(modal).toHaveCount(0);expect(app.writes).toHaveLength(2);expect(app.writes[1]).toEqual(app.writes[0]);expect(app.getData().notasFiscais[0].pagamentos).toHaveLength(2);app.check();
 });
 
 test('Financeiro: último centavo de nota retida permanece na fila e pode ser pago',async({page})=>{
  const app=await enter(page,'fin',{withheldCent:true});
  const openPayments=async()=>{
-  if(page.viewportSize().width<768)await page.getByRole('combobox',{name:'Áreas do financeiro',exact:true}).selectOption('pagamentos');
-  else await page.getByRole('navigation',{name:'Áreas do financeiro'}).getByRole('button',{name:/^Pagamentos(?: \d+)?$/}).click();
+  await selectWorkspaceArea(page,'Áreas do financeiro','Pagamentos');
   await page.getByLabel('Pesquisar pagamentos',{exact:true}).fill('NF-P2-0');
  };
  await openPayments();

@@ -12,15 +12,17 @@ const model={rows:[],counts:{solicitacoes:0,cotacoes:0,aprovacoes:0,pedidos:0,re
 const render=async props=>{await act(async()=>root.render(<PurchaseWorkspace model={model} area="fila" scope="Obra Alfa"
   filters={{query:'',stage:'',risk:'',group:''}} onFiltersChange={()=>{}} onOpen={()=>{}} {...props}/>));};
 
-it('fila vazia diz por onde começa, mostra o recorte e leva à solicitação',async()=>{
+it('fila vazia diz por onde começa, não repete o escopo e leva à solicitação',async()=>{
   const nova=vi.fn();
-  await render({emptyAction:<button type="button" onClick={nova}>Começar uma solicitação</button>});
+  await render({emptyAction:<button type="button" onClick={nova}>Nova solicitação</button>});
   const estado=container.querySelector('.arcd-feedback-state[data-state="empty"]');
   expect(estado?.querySelector('h3')?.textContent).toBe('Nenhuma compra em andamento');
   expect(estado.textContent).toContain('começa por uma solicitação');
-  expect(estado.textContent).toContain('Recorte: Obra Alfa.');
+  // O escopo já aparece acima da fila (WorkScopeNote): o vazio não o repete com outro termo.
+  expect(estado.textContent).not.toContain('Recorte');
+  expect(estado.textContent).not.toContain('Obra Alfa');
   expect(container.textContent).not.toContain('Nenhuma pendência nesta fila');
-  await act(async()=>[...estado.querySelectorAll('button')].find(b=>b.textContent==='Começar uma solicitação').click());
+  await act(async()=>[...estado.querySelectorAll('button')].find(b=>b.textContent==='Nova solicitação').click());
   expect(nova).toHaveBeenCalledTimes(1);
 });
 

@@ -1,3 +1,5 @@
+import {isOwnRetry} from "./command-retry.js";
+
 export const MATERIAL_COMMAND=Object.freeze({MATERIAL_SAVED:"INSUMO_CATALOGO_SALVO"});
 export const MATERIAL_COMMAND_TYPES=new Set(Object.values(MATERIAL_COMMAND));
 const fail=reason=>({ok:false,reason});
@@ -10,7 +12,7 @@ export const applyMaterialCommand=(data={},command={},now=new Date().toISOString
   if(!id)return fail("Insumo sem identificação única.");
   if(!description)return fail("Descreva o insumo.");
   const materials=data.materiais||[],current=materials.find(item=>String(item.id)===id);
-  if(current&&versionOf(current)!==Number(command.expectedVersion))return fail("O insumo foi alterado por outra pessoa. Atualize a tela e tente novamente.");
+  if(current&&versionOf(current)!==Number(command.expectedVersion)&&!isOwnRetry(data,command,id))return fail("O insumo foi alterado por outra pessoa. Atualize a tela e tente novamente.");
   if(!current&&Number(command.expectedVersion)!==0)return fail("A criação do insumo exige versão inicial zero.");
   const code=String(raw.codigo||"").trim();
   if(code&&materials.some(item=>String(item.id)!==id&&String(item.codigo||"").trim().toUpperCase()===code.toUpperCase()))return fail("Já existe um insumo com este código.");

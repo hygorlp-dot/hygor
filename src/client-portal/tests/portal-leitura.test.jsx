@@ -102,13 +102,14 @@ it('Avanço físico mostra os três relatos mais recentes e leva ao Diário quem
 
 it('Administração e equipe some do menu enquanto não liberada, e o endereço direto continua explicando',()=>{
   const open=(path,data)=>{window.history.replaceState({},'',`/cliente/obra/a/${path}`);return render(<HelpProvider><ClientPortalRouter portalData={{project:{id:'a',name:'Obra A'},...data}} permissions={{viewAdministrationTeam:true,viewCosts:true}} selectedProject="a"/></HelpProvider>);};
-  const menu=host=>[...host.querySelectorAll('option')].map(item=>item.value);
-  expect(menu(open('gastos',{administrationTeam:[]}))).not.toContain('administration');
-  expect(menu(open('gastos',{administrationTeam:[{id:'administracao-a-2026-11',month:'2026-11',available:false}]}))).toContain('administration');
+  // As páginas são abas (botões) em qualquer largura: não há caixa de seleção no celular.
+  const menu=host=>{expect(host.querySelector('.workspace-navigation select')).toBeNull();return [...host.querySelectorAll('nav[aria-label="Páginas do portal"] button')].map(item=>item.textContent);};
+  expect(menu(open('gastos',{administrationTeam:[]}))).not.toContain('Administração e equipe');
+  expect(menu(open('gastos',{administrationTeam:[{id:'administracao-a-2026-11',month:'2026-11',available:false}]}))).toContain('Administração e equipe');
   const direto=open('administracao-equipe',{administrationTeam:[]});
-  expect(direto.textContent).toContain('Administração e equipe ainda não liberados');expect(menu(direto)).toContain('administration');
-  // O seletor do celular tem um rótulo que o cliente entende.
-  expect(direto.querySelector('.workspace-navigation__mobile label').textContent).toContain('Páginas do portal');expect(direto.textContent).not.toContain('Abas do portal do cliente');
+  expect(direto.textContent).toContain('Administração e equipe ainda não liberados');expect(menu(direto)).toContain('Administração e equipe');
+  // A faixa de abas tem um nome que o cliente entende, e a página aberta fica marcada.
+  expect(direto.querySelector('nav[aria-label="Páginas do portal"] [aria-current="page"]').textContent).toBe('Administração e equipe');expect(direto.textContent).not.toContain('Abas do portal do cliente');
 });
 
 it('o login mostra com quem falar, o mesmo contato das cobranças',()=>{

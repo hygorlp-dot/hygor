@@ -2,7 +2,7 @@ import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Cadastros} from './Cadastros.jsx';
-import {OPERATIONAL_COMMAND} from '../../domains/sync/operational-commands';
+import {OPERATIONAL_COMMAND,applyOperationalCommand} from '../../domains/sync/operational-commands';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 let container,root;
@@ -194,6 +194,31 @@ it('insumo e fornecedor novos que perderam a resposta são reenviados com o mesm
   };
   await salvarDuasVezes('Insumos','Novo insumo','Descrição','Brita 1',p=>p.material);
   await salvarDuasVezes('Fornecedores','Novo fornecedor','Nome','Areia Boa',p=>p.supplier);
+});
+
+// Decisão de 29/12/2026: a correção feita depois da resposta perdida atualiza o mesmo registro. A tela (`data`) não
+// sabe que o servidor (`servidor`) gravou a primeira tentativa; quem reconhece a nova tentativa é o servidor.
+it('insumo e fornecedor novos: o campo corrigido depois da resposta perdida atualiza o mesmo registro, sem duplicar',async()=>{
+  const corrigir=async(aba,novo,rotulo,lista,campo)=>{
+    let servidor={...data},perder=true;const comandos=[];
+    const dispatchCommand=async montarComando=>{const c=montarComando(data);comandos.push(c);const r=applyOperationalCommand(servidor,c);if(r.ok)servidor=r.data;
+      if(perder){perder=false;return {ok:false,status:0};}return r;};
+    await act(async()=>root.render(<Cadastros key={aba} data={data} update={vi.fn()} showToast={vi.fn()} onTab={()=>{}} currentUser={{id:'a',nome:'Admin',role:'admin'}} dispatchCommand={dispatchCommand}/>));
+    await act(async()=>botao(aba).click());
+    await act(async()=>botao(novo).click());
+    await digitar(campoPorRotulo(rotulo),'Areial');
+    await act(async()=>botao('Salvar').click());
+    expect(document.querySelector('[role="dialog"]')).toBeTruthy();
+    await digitar(campoPorRotulo(rotulo),'Areial Sul');
+    await act(async()=>botao('Salvar').click());
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    const novos=servidor[lista].slice(data[lista].length);
+    expect(novos).toMatchObject([{[campo]:'Areial Sul',version:2}]);
+    expect(comandos[1].payload.retryOf).toEqual([comandos[0].idempotencyKey]);
+    expect(comandos[0].payload).not.toHaveProperty('retryOf');
+  };
+  await corrigir('Insumos','Novo insumo','Descrição','materiais','descricao');
+  await corrigir('Fornecedores','Novo fornecedor','Nome','fornecedores','nome');
 });
 
 // Revisão da Etapa 2: sem comando do servidor, o insumo da primeira tentativa já está na lista; salvar de novo atualiza.

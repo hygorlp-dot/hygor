@@ -264,8 +264,8 @@ test('garantia separa bruto e líquido, recupera falha, libera, paga e estorna s
  expect(selectAccountsPayable(buildFinancialLedger(app.state()),{obraId:'work'}).balanceCents).toBe(10000);expect(selectDRE(buildFinancialLedger(app.state()),{obraId:'work'})).toEqual(dre);
  await section.scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath('garantia-saldo-reaberto.png'),fullPage:true});
  await app.open('Terceirizados');
- if(page.viewportSize().width<768)await page.locator('.terceiros-tabs').getByRole('combobox',{name:'Selecionar visão'}).selectOption('medicoes');
- else await page.locator('.terceiros-tabs').getByRole('button',{name:/^Medições/}).click();
+ await expect(page.locator('.terceiros-tabs').getByRole('combobox',{name:'Selecionar visão'})).toHaveCount(0);
+ await page.locator('.terceiros-tabs').getByRole('button',{name:/^Medições/}).click();
  await page.getByRole('combobox',{name:'Contrato',exact:true}).selectOption('t');
  await page.getByRole('button',{name:'Conferir garantia técnica',exact:true}).click();
  await expect(modal).toContainText('saldo da garantia: R$ 100,00');

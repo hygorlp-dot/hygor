@@ -22,6 +22,29 @@ it("mostra ferramentas selecionadas e mantém a etapa principal acessível",()=>
   expect(button("Configuração").getAttribute("aria-current")).toBe("page");
   act(()=>button("Trabalho").click());expect(select).toHaveBeenCalledWith("a");
 });
+it("no celular as abas continuam sendo botões com contagem, sem caixa de seleção, e as ferramentas abrem em Mais",()=>{
+  const largura=window.innerWidth;window.innerWidth=390;
+  try{
+    const select=vi.fn();
+    render(<FlowTabs label="Áreas da folha" steps={[{id:"a",label:"Folha da quinzena",count:2},{id:"c",label:"Prontuário"}]} tools={[{id:"b",label:"Configuração"}]} toolsLabel="Consultas" active="b" onChange={select}/>);
+    expect(container.querySelector("select")).toBeNull();
+    expect([...container.querySelectorAll('nav[aria-label="Áreas da folha"] button')].map(aba=>aba.getAttribute("aria-label"))).toEqual(["Folha da quinzena 2","Prontuário"]);
+    // Com uma ferramenta aberta, o menu fica recolhido na ponta da faixa e o resumo diz qual é.
+    const menu=container.querySelector("details.workflow-tools"),resumo=menu.querySelector("summary");
+    expect(menu.open).toBe(false);
+    expect(resumo.hasAttribute("data-active")).toBe(true);
+    expect([...resumo.querySelectorAll("span")].map(item=>item.textContent)).toEqual(["Configuração","Consultas · Configuração"]);
+    act(()=>{menu.open=true;});
+    act(()=>button("Configuração").click());
+    expect(menu.open).toBe(false);expect(select).toHaveBeenCalledWith("b");
+    act(()=>{menu.open=true;});
+    act(()=>resumo.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true})));
+    expect(menu.open).toBe(false);
+    act(()=>root.render(<FlowTabs label="Áreas da folha" steps={[{id:"a",label:"Folha da quinzena",count:2}]} tools={[{id:"b",label:"Configuração"}]} toolsLabel="Consultas" active="a" onChange={select}/>));
+    expect(container.querySelector('nav[aria-label="Áreas da folha"] [aria-current="page"]').getAttribute("aria-label")).toBe("Folha da quinzena 2");
+    expect([...container.querySelectorAll("details.workflow-tools summary span")].map(item=>item.textContent)).toEqual(["Mais","Consultas"]);
+  }finally{window.innerWidth=largura;}
+});
 it("não consulta valores nem apresenta atalhos financeiros para RH",()=>{
   render(<DreIntegration kind="payroll" currentUser={{id:"rh",role:"rh"}} year={2026} month={8}/>);
   expect(container.querySelectorAll("button")).toHaveLength(0);expect(consultarDreCanonico).not.toHaveBeenCalled();

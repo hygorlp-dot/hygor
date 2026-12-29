@@ -14,11 +14,10 @@
 - `src/design-system/primitives`: campos, botão, badge, dialog, drawer e spinner.
 - `src/design-system/patterns`: estrutura de módulo, cabeçalho, feedback, status e confirmação.
 - `src/design-system/data`: tabela local com busca, ordenação, paginação e cartões mobile.
-- `src/edit-engine`: editor orientado a schema, validação, estados e adaptadores legados.
 
 ## Uso e rollback
 
-Cada módulo migra por flag local em `src/config/features.js`. O fluxo legado é mantido enquanto a flag estiver desligada. O piloto atual é `newSupplierEditor`; ele carrega sob demanda e mantém `ModalFornecedor` como fallback.
+Decisão do responsável em 29/12/2026: o editor piloto de fornecedores (`src/edit-engine`, `SupplierEditor` e a flag `newSupplierEditor` em `src/config/features.js`), que estava desligado, saiu do app; `ModalFornecedor` é a única tela de fornecedor. O código fica no histórico do Git e pode voltar quando o piloto for retomado. As seções abaixo descrevem as regras para essa retomada.
 
 ## Adaptadores
 
@@ -35,4 +34,4 @@ Um adaptador sempre faz `toLegacy(values, original)` e preserva propriedades des
 
 ## Situação do piloto de Fornecedores
 
-O editor paralelo já cobre os campos de texto, endereço e categorias. A flag permanece desligada porque a busca automática de CNPJ na Receita e a busca de CEP (ViaCEP) do editor legado ainda não foram migradas. Não habilitar a flag antes de essa equivalência e a validação manual serem concluídas.
+Removido do app em 29/12/2026 (ver "Uso e rollback"). Quando saiu, o editor paralelo cobria os campos de texto, endereço e categorias, mas não a busca automática de CNPJ na Receita nem a busca de CEP (ViaCEP) do editor legado. A retomada exige essa equivalência e a validação manual antes de qualquer ativação.

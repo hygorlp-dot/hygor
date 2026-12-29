@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {selectWorkspaceArea,chooseWork,expectWork} from './helpers/workspace-navigation.js';
 import {profile} from '../scripts/fixtures/daily-production-data.mjs';
 import {data,accountingCsv} from '../scripts/fixtures/accounting-data.mjs';
 import {ACCOUNTING_COMMAND,accountingErpComparison,applyAccountingCommand} from '../src/domains/financeiro/accounting-indicators.js';
@@ -34,9 +35,9 @@ async function prepare(page,width,mutations){
  const password=page.locator('#login-senha');
  await password.fill('piloto-local');
  await password.press('Enter');
- if(width<768)await page.getByRole('combobox',{name:'Áreas do financeiro',exact:true}).selectOption('previsoes');else{await page.getByText('Mais áreas',{exact:true}).click();await page.getByRole('button',{name:'Previsões gerenciais',exact:true}).click();}
- await page.getByTestId('work-context-stamp').locator('select').selectOption('');await page.getByLabel('Data de referência da previsão',{exact:true}).fill('2026-11-02');
- if(width<768)await page.getByRole('combobox',{name:'Consulta de previsões',exact:true}).selectOption('accounting');else await page.getByRole('button',{name:'Indicadores contábeis',exact:true}).click();
+ await selectWorkspaceArea(page,'Áreas do financeiro','Previsões gerenciais');
+ await chooseWork(page,'');await page.getByLabel('Data de referência da previsão',{exact:true}).fill('2026-11-02');
+ await selectWorkspaceArea(page,'Consulta de previsões','Indicadores contábeis');
 }
 for(const width of [1440,390])test(`prévia, cancelamento e PDF somente com MARCELL em ${width}px`,async({page},testInfo)=>{
  const errors=[],mutations=[];
@@ -59,7 +60,7 @@ for(const width of [1440,390])test(`prévia, cancelamento e PDF somente com MARC
  await modal.getByRole('button',{name:'Cancelar',exact:true}).click();
  await expect(modal).toBeHidden();
  expect(popups).toBe(0);
- await expect(page.getByTestId('work-context-stamp').locator('select')).toHaveValue('');await expect(page.locator('#fin-prev-escopo')).toContainText('Todas as obras e empresa');
+ await expectWork(page,'');await expect(page.locator('#fin-prev-escopo')).toContainText('Todas as obras e empresa');
 
  await docButton.click();
  await expect(generate).toBeEnabled();

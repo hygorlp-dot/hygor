@@ -30,7 +30,7 @@ it('lista só fornecedores ativos e conta os pedidos do período',async()=>{
   expect(container.textContent).toContain('1 pedido');
 });
 
-it('com o editor novo desligado, "Novo fornecedor" abre o modal legado',async()=>{
+it('"Novo fornecedor" abre a janela de cadastro do fornecedor',async()=>{
   await act(async()=>root.render(<RankingFornecedores data={data} showToast={()=>{}} currentUser={{id:'u1',role:'admin'}} dispatchCommand={async()=>({ok:true})}/>));
   const botao=[...container.querySelectorAll('button')].find(b=>b.textContent.includes('Novo fornecedor'));
   await act(async()=>botao.click());
@@ -80,14 +80,6 @@ it('CNPJ já cadastrado não oferece salvar: leva ao cadastro existente',async()
 });
 
 const render=(dados,dispatch=vi.fn(async()=>({ok:true})))=>act(async()=>root.render(<RankingFornecedores data={dados} showToast={()=>{}} currentUser={{id:'u1',role:'admin'}} dispatchCommand={dispatch}/>));
-
-it('todos inativos: o vazio diz isso e mostra os inativos',async()=>{
-  await render({...data,fornecedores:[data.fornecedores[1]]});
-  const estado=container.querySelector('.arcd-feedback-state[data-state="empty"]');
-  expect(estado.textContent).toContain('Nenhum fornecedor ativo');
-  await act(async()=>[...estado.querySelectorAll('button')].find(b=>b.textContent==='Mostrar inativos').click());
-  expect(container.textContent).toContain('Fornecedor Inativo');
-});
 
 it('Editar na linha abre o cadastro; nome vazio mostra o erro no campo e não grava',async()=>{
   const dispatch=vi.fn(async()=>({ok:true}));
@@ -165,27 +157,60 @@ it('Limpar filtros aparece só com recorte e volta tudo ao padrão',async()=>{
   expect(limpar()).toBeUndefined();
 });
 
-it('fornecedor novo: reenvio após resposta perdida não duplica, corrigido é recusado e janela nova cadastra outro',async()=>{
-  let dados={...data},perder=false;const comandos=[];
-  const dispatch=async montar=>{const c=montar(dados);comandos.push(c);const r=applyOperationalCommand(dados,c);if(r.ok)dados=r.data;
-    if(perder){perder=false;return {ok:false,status:0};}return r;};
-  await render(dados,dispatch);
+// Decisão de 29/12/2026: depois de uma resposta perdida, a nova tentativa com o campo corrigido atualiza o mesmo
+// fornecedor. `local` é o que a tela conhece: sem resposta, ela não sabe que o servidor (`dados`) já gravou.
+const fornecedorNovo=async()=>{
+  const estado={dados:{...data},local:{...data},perder:false,comandos:[]};
+  const dispatch=async montar=>{const c=montar(estado.local);estado.comandos.push(c);const r=applyOperationalCommand(estado.dados,{...c,actorId:'u1'});if(r.ok)estado.dados=r.data;
+    if(estado.perder){estado.perder=false;return {ok:false,status:0};}if(r.ok)estado.local=estado.dados;return r;};
+  const showToast=vi.fn();
+  await act(async()=>root.render(<RankingFornecedores data={estado.local} showToast={showToast} currentUser={{id:'u1',role:'admin'}} dispatchCommand={dispatch}/>));
   const janela=()=>document.querySelector('[role="dialog"]');
   const nome=v=>act(async()=>{const i=janela().querySelector('input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,v);i.dispatchEvent(new Event('input',{bubbles:true}));});
   const abrir=async()=>{await act(async()=>[...container.querySelectorAll('button')].find(b=>b.textContent.includes('Novo fornecedor')).click());await nome('Areial');};
   const salvar=()=>act(async()=>[...janela().querySelectorAll('button')].find(b=>b.textContent.trim()==='Salvar').click());
-  const total=()=>dados.fornecedores.length-2;
-  await abrir();perder=true;await salvar();await salvar();
+  const novos=()=>estado.dados.fornecedores.slice(2);
+  return {estado,showToast,janela,nome,abrir,salvar,novos};
+};
+
+it('fornecedor novo: reenvio após resposta perdida não duplica e janela nova cadastra outro',async()=>{
+  const {estado,janela,abrir,salvar,novos}=await fornecedorNovo();
+  await abrir();estado.perder=true;await salvar();await salvar();
   expect(janela()).toBeNull();
-  expect(total()).toBe(1);
-  expect(comandos[1]).toEqual(comandos[0]);
-  expect(dados.fornecedores.at(-1)).not.toHaveProperty('rascunhoId');
+  expect(novos()).toHaveLength(1);
+  expect(estado.comandos[1]).toEqual(estado.comandos[0]);
+  expect(estado.comandos[0].payload).not.toHaveProperty('retryOf');
+  expect(novos()[0]).not.toHaveProperty('rascunhoId');
   await abrir();await salvar();
-  expect(total()).toBe(2);
-  await abrir();perder=true;await salvar();await nome('Areial Sul');await salvar();
+  expect(novos()).toHaveLength(2);
+});
+
+it('fornecedor novo: depois da resposta perdida, o campo corrigido atualiza o mesmo fornecedor, sem duplicar e sem fechar a janela',async()=>{
+  const {estado,janela,nome,abrir,salvar,novos}=await fornecedorNovo();
+  await abrir();estado.perder=true;await salvar();
   expect(janela()).not.toBeNull();
-  expect(total()).toBe(3);
-  expect(dados.fornecedores.some(f=>f.nome==='Areial Sul')).toBe(false);
+  expect(novos()).toMatchObject([{nome:'Areial',version:1}]);
+  await nome('Areial Sul');estado.perder=true;await salvar();
+  expect(novos()).toMatchObject([{nome:'Areial Sul',version:2}]);
+  await nome('Areial Sul Ltda');await salvar();
+  expect(janela()).toBeNull();
+  expect(novos()).toHaveLength(1);
+  expect(novos()[0]).toMatchObject({id:estado.comandos[0].payload.supplier.id,nome:'Areial Sul Ltda',version:3});
+  expect(novos()[0]).not.toHaveProperty('retryOf');
+  expect(estado.comandos.map(c=>c.expectedVersion)).toEqual([0,0,0]);
+  expect(estado.comandos[2].payload.retryOf).toEqual([estado.comandos[0].idempotencyKey,estado.comandos[1].idempotencyKey]);
+});
+
+it('fornecedor novo: se outra pessoa alterou o cadastro depois da resposta perdida, a correção continua recusada',async()=>{
+  const {estado,showToast,janela,nome,abrir,salvar,novos}=await fornecedorNovo();
+  await abrir();estado.perder=true;await salvar();
+  const gravado=novos()[0];
+  const outro=applyOperationalCommand(estado.dados,{type:estado.comandos[0].type,idempotencyKey:'outra-pessoa-0001',expectedVersion:1,actorId:'u9',actorName:'Outra pessoa',payload:{supplier:{...gravado,contato:'Marta'}}});
+  expect(outro.ok).toBe(true);estado.dados=outro.data;
+  await nome('Areial Sul');await salvar();
+  expect(janela()).not.toBeNull();
+  expect(showToast).toHaveBeenLastCalledWith('O fornecedor foi alterado por outra pessoa. Atualize a tela e tente novamente.','error');
+  expect(novos()).toMatchObject([{nome:'Areial',contato:'Marta',version:2,updatedById:'u9'}]);
 });
 
 it('a nota acima dos indicadores diz o recorte local; o topo diz que a tela é da empresa e o filtro não muda a Obra em foco',async()=>{
@@ -208,4 +233,31 @@ it('a nota acima dos indicadores diz o recorte local; o topo diz que a tela é d
 it('para o usuário vinculado a uma obra, a nota diz o acesso dele, sem "filtro desta tela"',async()=>{
   await act(async()=>root.render(<RankingFornecedores data={data} showToast={()=>{}} currentUser={{id:'u2',role:'engenheiro',obraId:'o1'}} dispatchCommand={async()=>({ok:true})}/>));
   expect(container.querySelector('#fornecedores-escopo').textContent).toBe('Escopo: Seu acesso · obra Obra Alfa · Últimos 12 meses');
+});
+
+it('sem cadastro, o vazio oferece Novo fornecedor, o mesmo nome da ação principal, e esconde como a nota é calculada',async()=>{
+  await act(async()=>root.render(<RankingFornecedores data={{...data,fornecedores:[]}} showToast={()=>{}} currentUser={{id:'u1',role:'admin'}} dispatchCommand={async()=>({ok:true})}/>));
+  const estado=container.querySelector('.arcd-feedback-state[data-state="empty"]');
+  expect(estado.querySelector('h3').textContent).toBe('Nenhum fornecedor cadastrado');
+  expect([...estado.querySelectorAll('button')].map(b=>b.textContent.trim())).toEqual(['Novo fornecedor']);
+  expect(container.textContent).not.toContain('Cadastrar fornecedor');
+  expect(container.textContent).not.toContain('Como a nota é calculada');
+});
+
+it('com cadastros escondidos pelo filtro Situação, o vazio diz que são os filtros e mostra os inativos',async()=>{
+  await act(async()=>root.render(<RankingFornecedores data={{...data,fornecedores:[data.fornecedores[1]]}} showToast={()=>{}} currentUser={{id:'u1',role:'admin'}} dispatchCommand={async()=>({ok:true})}/>));
+  const estado=container.querySelector('.arcd-feedback-state[data-state="empty"]');
+  expect(estado.querySelector('h3').textContent).toBe('Nenhum fornecedor com estes filtros');
+  expect(estado.textContent).not.toContain('cadastrado');
+  expect(estado.textContent).toContain('1 fornecedor está inativo, e Situação mostra só os ativos.');
+  await act(async()=>[...estado.querySelectorAll('button')].find(b=>b.textContent==='Mostrar inativos').click());
+  expect(container.textContent).toContain('Fornecedor Inativo');
+});
+
+it('Como a nota é calculada só aparece quando algum fornecedor tem nota',async()=>{
+  await act(async()=>root.render(<RankingFornecedores data={data} showToast={()=>{}} currentUser={{id:'u1',role:'admin'}} dispatchCommand={async()=>({ok:true})}/>));
+  expect(container.textContent).not.toContain('Como a nota é calculada');
+  const comNota={...data,pedidos:[{...data.pedidos[0],status:'recebido',itens:[{qtd:2,qtdRecebida:2,preco:50}]}]};
+  await act(async()=>root.render(<RankingFornecedores data={comNota} showToast={()=>{}} currentUser={{id:'u1',role:'admin'}} dispatchCommand={async()=>({ok:true})}/>));
+  expect(container.textContent).toContain('Como a nota é calculada');
 });
