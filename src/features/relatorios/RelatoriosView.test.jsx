@@ -210,3 +210,28 @@ it('Dias sem ponto conta até hoje no mês atual, o mês inteiro no passado e ze
     expect([noMesAtual, noMesPassado]).toEqual([9, 28]);
   } finally { vi.useRealTimers(); }
 });
+
+// Crítica Impeccable 4 (29/12/2026): a equipe e os dias sem ponto seguem a lotação histórica
+// do cadastro (mesma regra do Modo TV), não só o campo atual "obra".
+it('equipe e Dias sem ponto seguem a lotação na data: transferido depois do mês conta na obra de origem, MEI fica fora', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 29, 12));
+  try {
+    const dados = { ...data, attendance: {},
+      employees: [
+        // Hoje na Horizonte, mas só foi transferido em 10/12: em novembro era da Alameda.
+        { id: 'e1', name: 'Ana', active: true, startDate: '2026-01-01', obra: 'o2', dailyRate: 100 },
+        // MEI não tem ponto: não é pendência nem entra na equipe.
+        { id: 'e2', name: 'Caio MEI', active: true, startDate: '2026-11-16', obra: 'o1', remunerationMode: 'mei', meiMonthlyValue: 3000 },
+      ],
+      changeLog: [{ type: 'transfer', empId: 'e1', date: '2026-12-10', fromId: 'o1', toId: 'o2' }] };
+    const { setWorkContextObra } = await import('../workflow/work-context.js');
+    act(() => setWorkContextObra('o1'));
+    await act(async () => root.render(<RelatoriosView data={dados} showToast={vi.fn()} currentUser={{ id: 'a', role: 'admin' }}/>));
+    await act(async () => botao('Mês anterior').click());
+    const cartao = () => [...container.querySelectorAll('.mrc-box')].find(b => b.textContent.includes('Alameda')).textContent;
+    // Novembro de 2026: 30 dias corridos menos os feriados em dia útil (02/11 e 20/11), só da Ana.
+    expect(Number(indicadorDe('Dias sem ponto'))).toBe(28);
+    expect(cartao()).toContain('1 trabalhador');
+    expect(container.textContent).toContain('dias corridos até hoje, por pessoa, sem feriados');
+  } finally { vi.useRealTimers(); const { setWorkContextObra } = await import('../workflow/work-context.js'); act(() => setWorkContextObra('')); }
+});
