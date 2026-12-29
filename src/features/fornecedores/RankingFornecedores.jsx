@@ -189,7 +189,7 @@ export function RankingFornecedores({data,showToast,currentUser,dispatchCommand}
     <section className="supplier-ranking-card">
       <div className="supplier-card-title"><h2 className="mr-auto!">Ranking {ordem==="geral"?"geral":`por ${criterios.find(([k])=>k===ordem)?.[1].toLowerCase()}`}</h2><span>{nomeObra(obraId)||(obraId?"Obra selecionada":"Todas as obras")} · {periodoLabel}</span>
         {filtrado&&lista.length>0&&<Btn size="sm" v="quiet" onClick={()=>{setBusca("");setObraId("");setPeriodo("12");setInativos("");}}>Limpar filtros</Btn>}</div>
-      {avaliados.length>0&&<div className="px-3"><TaskDisclosure summary="Como a nota é calculada">
+      {lista.some(r=>r.geral!==null)&&<div className="px-3"><TaskDisclosure summary="Como a nota é calculada">
         <p>Preço 35% · Frete 15% · Prazo 25% · Qualidade 25%</p><p>Preço compara propostas do mesmo item. Prazo usa o prazo da proposta e as remessas recebidas. Qualidade usa quantidade atendida e divergências. Frete usa valores, condições e CT-e. Só entram critérios com dados. Com poucos dados, a nota aparece só no detalhe.</p>
       </TaskDisclosure></div>}
       {!lista.length?<EmptyState inset headingLevel={3}

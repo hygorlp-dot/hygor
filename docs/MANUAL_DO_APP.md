@@ -1348,7 +1348,7 @@ Selecione a obra e os materiais que quer analisar.
 
 ### Como fazer
 
-1. Com o filtro Obra, classe ABC, prazos, indicadores e economia são só dessa obra; a quantidade de todas as obras aparece ao lado. O Escopo, acima dos indicadores, repete o filtro; ele não muda a Obra em foco. Sem material na curva, os filtros não aparecem e o Escopo mostra todas as obras.
+1. Com o filtro Obra, classe ABC, prazos, indicadores e economia são só dessa obra; a quantidade de todas as obras aparece ao lado. O Escopo, acima dos indicadores, repete o filtro; ele não muda a Obra em foco. Sem material na curva, os filtros não aparecem e o Escopo mostra o que a tela abrange.
 2. Escolha a consulta de curva, preços ou alertas.
 3. Se a curva estiver vazia por causa de uma só obra, o aviso Nenhum material na curva diz o que falta nela. Com várias obras, abra O que falta em cada obra e confira cada uma. Use Abrir Orçamento ou Abrir Planejamento para consultar a obra, se seu perfil permitir.
 4. Localize o material e confira unidade, período e fornecedor. Compare registros equivalentes e consulte a origem quando houver diferença.
