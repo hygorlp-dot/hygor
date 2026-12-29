@@ -119,4 +119,20 @@ describe("célula multilinha (descrição que quebra)", () => {
     expect(onCommit).not.toHaveBeenCalled();
     expect(area.value).toBe("Descrição original");
   });
+
+  // Crítica Impeccable 4 (29/12/2026): "Unit. sem BDI" mostrava "500" ao lado de "R$ 616,25".
+  it("com exibir, mostra o valor formatado fora da edição e edita o número cru como antes", () => {
+    const onCommit = vi.fn();
+    const moeda = n => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    const input = render({ value:"500", type:"number", exibir:moeda, onCommit });
+    expect(input.value.replace(/\s/g," ")).toBe("R$ 500,00");
+    expect(input.type).toBe("text");
+    act(() => input.focus());
+    expect(input.type).toBe("number");
+    expect(input.value).toBe("500");
+    act(() => { typeText(input,"512.5"); });
+    act(() => input.blur());
+    expect(onCommit).toHaveBeenCalledWith("512.5");
+    expect(input.type).toBe("text");
+  });
 });

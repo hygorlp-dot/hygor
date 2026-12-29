@@ -4083,7 +4083,7 @@ ${notasExportacaoSapatas().map(n=>`<p>${escapeHtml(n)}</p>`).join("")}
                     </div>
                     {colsOrc.custoUnit && (
                     <div className="budget-c-price" title={alterado?`Base: ${fmt(it.precoRef)} - editado`:"Custo unitário sem BDI"}>
-                        <CelulaTexto className={`budget-cell is-num ${alterado?"is-edited":""}`} aria-label={`Custo unitário do ${rotuloItem}${alterado?" (preço editado)":""}`} type="number" step="any" inputMode="decimal" value={String(it.precoUnit ?? "")}
+                        <CelulaTexto className={`budget-cell is-num ${alterado?"is-edited":""}`} aria-label={`Custo unitário do ${rotuloItem}${alterado?" (preço editado)":""}`} type="number" step="any" inputMode="decimal" value={String(it.precoUnit ?? "")} exibir={fmt}
                           onCommit={valor => updItemNumero(it.id, "precoUnit", valor)}
                           title={alterado?`Preço editado. Base da composição: ${fmt(it.precoRef)}. Duplo clique para restaurar.`:"Custo unitário sem BDI"}
                           onDoubleClick={()=>{ if(alterado) restaurarPrecoRef(it.id); }}/>

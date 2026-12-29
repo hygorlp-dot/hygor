@@ -6,7 +6,8 @@ import {TextareaControl} from '../../design-system/primitives/Textarea.jsx';
 // <textarea> de uma linha que cresce com o conteúdo: descrições longas quebram
 // na célula em vez de ficarem cortadas por reticências. Enter continua
 // confirmando (nunca insere quebra de linha), então o comportamento de edição
-// é o mesmo nos dois modos.
+// é o mesmo nos dois modos. `exibir` formata o valor fora da edição (ex.: moeda);
+// ao focar, o campo volta ao valor cru e ao tipo original, editando como antes.
 export const BudgetTextCell = memo(function BudgetTextCell({
   value,
   onCommit,
@@ -17,9 +18,12 @@ export const BudgetTextCell = memo(function BudgetTextCell({
   resetKey,
   onSearchEnd,
   multiline = false,
+  exibir,
   ...props
 }) {
   const [local, setLocal] = useState(value ?? "");
+  const [editando, setEditando] = useState(false);
+  const formatado = exibir && !editando;
   const focused = useRef(false);
   const cancelling = useRef(false);
   const campo = useRef(null);
@@ -62,14 +66,16 @@ export const BudgetTextCell = memo(function BudgetTextCell({
     {...props}
     ref={campo}
     rows={multiline ? 1 : undefined}
-    value={local}
-    onFocus={() => { focused.current = true; }}
+    type={formatado ? "text" : props.type}
+    value={formatado ? exibir(value) : local}
+    onFocus={() => { focused.current = true; if (exibir) setEditando(true); }}
     onChange={event => {
       setLocal(event.target.value);
       onDigitar?.(event);
     }}
     onBlur={event => {
       focused.current = false;
+      if (exibir) setEditando(false);
       const text = event.target.value;
       if (searchOnly) {
         cancelling.current = false;
