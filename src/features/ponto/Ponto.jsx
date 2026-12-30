@@ -585,7 +585,7 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
       <span className="ponto-legend-chip"><strong>·</strong>Sem registro</span>
       {feriadosDoCiclo.map(date=><span key={date}>Feriado {diaLabel(date)}{prIsWeekdayIso(date)?"":` (${semana(date)})`} · {nomesFeriados.get(date)||"Feriado"}</span>)}
       {isMobile&&<span>Deslize a grade para o lado para ver os outros dias.</span>}
-      <span className="ponto-legend-help ml-0">Dias: Presente vale 1 e Meio dia vale 0,5. Só dias úteis. Teclado: setas mudam de célula; P, M e F marcam; Enter abre as opções.</span>
+      <span className="ponto-legend-help ml-0">Dias: Presente vale 1 e Meio dia vale 0,5. Só dias úteis. Para mudar a obra do dia, toque no nome da obra abaixo da situação. Teclado: setas mudam de célula; P, M e F marcam; Enter abre as opções.</span>
     </div>
 
     {!arqMeta&&<div className="flex min-h-(--arcd-control-height) flex-wrap items-center gap-2 text-sm">
@@ -628,22 +628,20 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
                 {/* Hífen opcional (U+00AD): na coluna de 64 px do celular a palavra quebra em "Justifi-cada" em vez de invadir o dia vizinho. */}
                 {isJustifiedAbsence(att)&&<span className="block text-center text-xs text-muted-foreground">{"Justifi\u00ADcada"}</span>}
                 {st==="AT"&&<RecordAction title="Anexar atestado" onClick={()=>openCertificate(emp,date,true)}>Anexar atestado</RecordAction>}
-                {/* Obra: a troca fica no menu da célula. Mostra um chip discreto só
-                    quando a obra do dia difere da lotação; toque abre a troca. */}
+                {/* Obra: todo dia marcado mostra a obra do dia; o toque abre a troca
+                    (pedido do responsável em 30/12/2026: a engenharia precisa ver o
+                    controle). Destaque só quando difere da lotação. */}
                 {aberto ? (
                   <SelectControl autoFocus aria-label="Obra do dia" value={obraId} onChange={e=>{salvarCelula(emp,date,{obraId:e.target.value});setObraCell(null);}} onBlur={()=>setObraCell(null)}
                     className="mt-[var(--arcd-space-half)]">
                     <option value="">Sem obra</option>
                     {(data.obras||[]).map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
                   </SelectControl>
-                ) : foraDeLotacao ? (
-                  <RecordAction layout="cell" data-cell-action="link" data-cell-tone="warning"
-                    onClick={()=>setObraCell(cellKey)} title={`Obra do dia: ${obraName(obraId)}`}>
-                    {obraName(obraId)}
-                  </RecordAction>
-                ) : st==="AT" ? (
-                  <RecordAction layout="cell" data-cell-action="link" onClick={()=>setObraCell(cellKey)} title="Trocar a obra deste dia">
-                    Trocar obra
+                ) : st ? (
+                  <RecordAction layout="cell" data-cell-action="link" data-cell-tone={foraDeLotacao?"warning":undefined}
+                    onClick={()=>setObraCell(cellKey)} title={`Obra do dia: ${obraId?obraName(obraId):"Sem obra"}. Toque para trocar.`}
+                    aria-label={`Trocar a obra de ${emp.name} em ${fmtDateFull(date)}. Obra do dia: ${obraId?obraName(obraId):"Sem obra"}`}>
+                    {obraId?obraName(obraId):"Sem obra"}
                   </RecordAction>
                 ) : null}
               </>}
