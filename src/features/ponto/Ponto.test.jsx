@@ -591,7 +591,7 @@ it('na Gestão do ponto, depois de Registrar admissão a pessoa volta para a gra
 it('todo dia marcado mostra a obra do dia como botão visível, que abre a troca de obra',()=>noDia(async()=>{
   await abrirGeral();
   const marcada=container.querySelector('.ponto-dia-cell button[title="Presente"]').closest('td');
-  const obra=marcada.querySelector('button[aria-label^="Trocar a obra de"]');
+  const obra=marcada.querySelector('button[title^="Obra do dia:"]');
   expect(obra).not.toBeNull();
   expect(obra.textContent.trim()).not.toBe('');
   await act(async()=>obra.click());

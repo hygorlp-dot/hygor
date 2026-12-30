@@ -639,8 +639,7 @@ export function PontoGeral({ data, update, showToast, currentUser, onTab, dispat
                   </SelectControl>
                 ) : st ? (
                   <RecordAction layout="cell" data-cell-action="link" data-cell-tone={foraDeLotacao?"warning":undefined}
-                    onClick={()=>setObraCell(cellKey)} title={`Obra do dia: ${obraId?obraName(obraId):"Sem obra"}. Toque para trocar.`}
-                    aria-label={`Trocar a obra de ${emp.name} em ${fmtDateFull(date)}. Obra do dia: ${obraId?obraName(obraId):"Sem obra"}`}>
+                    onClick={()=>setObraCell(cellKey)} title={`Obra do dia: ${obraId?obraName(obraId):"Sem obra"}. Toque para trocar.`}>
                     {obraId?obraName(obraId):"Sem obra"}
                   </RecordAction>
                 ) : null}
