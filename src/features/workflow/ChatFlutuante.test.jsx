@@ -97,3 +97,53 @@ it('Esc fecha o chat e devolve o foco ao botão que o abre',async()=>{
   expect(container.querySelector('[aria-label="Mensagem"]')).toBeNull();
   expect(document.activeElement).toBe(container.querySelector('[aria-label="Abrir chat da equipe"]'));
 });
+
+it('conserva avisos com chat fechado, acelera ao abrir e volta ao foco',async()=>{
+  const {listarMensagensChat}=await import('../../api.js');
+  const showToast=vi.fn();
+  const user={id:'u1',nome:'Bruno',role:'user'};
+  const scrollOriginal=Object.getOwnPropertyDescriptor(HTMLElement.prototype,"scrollIntoView");
+  Object.defineProperty(HTMLElement.prototype,"scrollIntoView",{configurable:true,value:vi.fn()});
+  let hidden=false;
+  const hiddenMock=vi.spyOn(document,'hidden','get').mockImplementation(()=>hidden);
+  vi.useFakeTimers();
+  listarMensagensChat.mockClear();
+  const tick=ms=>act(async()=>{await vi.advanceTimersByTimeAsync(ms)});
+  const visibility=async value=>{hidden=value; await act(async()=>document.dispatchEvent(new Event('visibilitychange')))};
+  try {
+    await act(async()=>root.render(<ChatFlutuante currentUser={user} usuarios={[user]} showToast={showToast}/>));
+    expect(listarMensagensChat).toHaveBeenCalledTimes(1);
+    listarMensagensChat.mockResolvedValueOnce({ok:true,mutados:[],mensagens:[...mensagens,{id:'m4',userId:'u2',userName:'Ana',text:'@Bruno',mentions:[{id:'u1',nome:'Bruno'}],createdAt:'2026-12-23T10:03:00Z'}]});
+    await tick(29999);
+    expect(listarMensagensChat).toHaveBeenCalledTimes(1);
+    await tick(1);
+    expect(listarMensagensChat).toHaveBeenCalledTimes(2);
+    expect(showToast).toHaveBeenCalledWith(expect.stringContaining('Ana'),'info');
+    await act(async()=>container.querySelector('[aria-label="Abrir chat da equipe"]').click());
+    expect(listarMensagensChat).toHaveBeenCalledTimes(3);
+    await tick(7999);
+    expect(listarMensagensChat).toHaveBeenCalledTimes(3);
+    await tick(1);
+    expect(listarMensagensChat).toHaveBeenCalledTimes(4);
+    await act(async()=>container.querySelector('[aria-label="Minimizar"]').click());
+    await tick(29999);
+    expect(listarMensagensChat).toHaveBeenCalledTimes(4);
+    await tick(1);
+    expect(listarMensagensChat).toHaveBeenCalledTimes(5);
+    await visibility(true);
+    await tick(30000);
+    expect(listarMensagensChat).toHaveBeenCalledTimes(6);
+    await tick(59999);
+    expect(listarMensagensChat).toHaveBeenCalledTimes(6);
+    await tick(1);
+    expect(listarMensagensChat).toHaveBeenCalledTimes(7);
+    await visibility(false);
+    expect(listarMensagensChat).toHaveBeenCalledTimes(8);
+    await tick(30000);
+    expect(listarMensagensChat).toHaveBeenCalledTimes(9);
+  } finally {
+    if(scrollOriginal) Object.defineProperty(HTMLElement.prototype,"scrollIntoView",scrollOriginal);
+    else Reflect.deleteProperty(HTMLElement.prototype,"scrollIntoView");
+    hiddenMock.mockRestore();vi.useRealTimers();
+  }
+});
