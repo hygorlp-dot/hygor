@@ -95,14 +95,23 @@ const employeeHasRecordInPeriod=(data,employee,days)=>
     );
   });
 
+// Regra canônica da Gestão do ponto (responsável, 30/12/2026): desligado não
+// aparece. Única exceção: quem saiu com data dentro do período continua até o
+// período acabar, para conferir os dias trabalhados. Lançamento ou observação
+// de ponto não traz um desligado de volta para a tela.
+const dismissedWithinDates=(employee,date)=>Boolean(employee.endDate)
+  &&date<=employee.endDate&&!(employee.startDate&&date<employee.startDate);
+
 export const employeeRelevantInPeriod=(data,employee,days)=>{
   if(!employee)return false;
+  if(employee.active===false)return (days||[]).some(date=>dismissedWithinDates(employee,date));
   return (days||[]).some(date=>isEmployeeEmployedOnDate(employee,date,data))
     || employeeHasRecordInPeriod(data,employee,days);
 };
 
-export const employeeRelevantOnDate=(data,employee,date)=>
-  isEmployeeEmployedOnDate(employee,date,data)||Boolean(getAtt(data,employee?.id,date));
+export const employeeRelevantOnDate=(data,employee,date)=>employee?.active===false
+  ?dismissedWithinDates(employee,date)
+  :isEmployeeEmployedOnDate(employee,date,data)||Boolean(getAtt(data,employee?.id,date));
 
 const dateAtNoon=(year,monthIndex,day)=>new Date(year,monthIndex,day,12,0,0);
 const iso=date=>toLocalISODate(date);

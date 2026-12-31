@@ -274,13 +274,28 @@ describe("vínculo de quem não tem admissão nem desligamento no cadastro",()=>
     data.attendance.antigo["2026-12-24"]={status:"P"};
     expect(getHolidayPayRule(data,antigo,"2026-12-25",getPayrollHolidays(data,2026)).amount).toBe(100);
     expect(isEmployeeEmployedOnDate(antigo,"2027-01-01",data)).toBe(false);
-    expect(employeeRelevantInPeriod(data,antigo,quinzena)).toBe(true);
+    // O custo dos dias marcados fica; a tela não mostra desligado sem data de saída.
+    expect(employeeRelevantInPeriod(data,antigo,quinzena)).toBe(false);
   });
 
-  it("observação sozinha mostra a pessoa na quinzena, mas não cria vínculo",()=>{
+  it("regra canônica: desligado não aparece na Gestão do ponto, nem com lançamento ou observação",()=>{
     const data=withoutLinkNoteScenario();
-    expect(employeeRelevantInPeriod(data,copiado,quinzena)).toBe(true);
-    expect(quinzena.some(date=>isEmployeeEmployedOnDate(copiado,date,data))).toBe(false);
+    expect(employeeRelevantInPeriod(data,copiado,quinzena)).toBe(false);
+    const antes={id:"x",active:false,status:"desligado",startDate:"2026-01-05",endDate:"2026-12-10"};
+    const comPonto={attendance:{x:{"2026-12-22":"P","2026-12-23":{note:"voltou um dia"}}}};
+    expect(employeeRelevantInPeriod(comPonto,antes,quinzena)).toBe(false);
+    expect(employeeRelevantOnDate(comPonto,antes,"2026-12-22")).toBe(false);
+  });
+
+  it("quem saiu com data dentro da quinzena fica até ela acabar; na lista do dia, até o dia da saída",()=>{
+    const data=withoutLinkScenario();
+    expect(employeeRelevantInPeriod(data,saida,quinzena)).toBe(true);
+    expect(employeeRelevantOnDate(data,saida,"2026-12-28")).toBe(true);
+    expect(employeeRelevantOnDate(data,saida,"2026-12-29")).toBe(false);
+    const seguinte=getQ(2027,0).q1.filter(d=>d>quinzena.at(-1));
+    expect(employeeRelevantInPeriod(data,saida,seguinte)).toBe(false);
+    expect(employeeRelevantInPeriod(data,ativa,quinzena)).toBe(true);
+    expect(employeeRelevantInPeriod({attendance:{}},{id:"semdata",active:true},quinzena)).toBe(true);
   });
 
   it("depois de Registrar admissão, conta a partir da admissão",()=>{

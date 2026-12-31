@@ -588,6 +588,22 @@ it('na Gestão do ponto, depois de Registrar admissão a pessoa volta para a gra
   expect(nomesDaGrade()).toEqual(['Ana Ativa','Caio Copiado','Dora Desligada']);
   expect(cargoDe('Caio Copiado')).not.toContain('Desligado');
 }));
+it('todo dia marcado mostra a obra do dia como botão visível, que abre a troca de obra',()=>noDia(async()=>{
+  await abrirGeral();
+  const marcada=container.querySelector('.ponto-dia-cell button[title="Presente"]').closest('td');
+  const obra=marcada.querySelector('button[title^="Obra do dia:"]');
+  expect(obra).not.toBeNull();
+  expect(obra.textContent.trim()).not.toBe('');
+  await act(async()=>obra.click());
+  expect(container.querySelector('select[aria-label="Obra do dia"]')).not.toBeNull();
+}));
+it('regra canônica: desligado com lançamento na quinzena não aparece na Gestão do ponto; quem saiu nela aparece',()=>naQuinzenaDeDezembro(async()=>{
+  const data=withoutLinkScenario();
+  data.employees.push({...data.employees[2],id:'saiu-antes',name:'Sara Saiu Antes',active:false,status:'desligado',endDate:'2026-12-10'});
+  data.attendance={...data.attendance,'saiu-antes':{'2026-12-22':{status:'P'}},[data.employees[0].id]:{'2026-12-23':{note:'observação'}}};
+  await abrirGeral({},data);
+  expect(nomesDaGrade()).toEqual(['Ana Ativa','Dora Desligada']);
+}));
 it('no Ponto por obra, o cadastro copiado sem vínculo não entra na lista do dia, nem em Todas as obras',()=>naQuinzenaDeDezembro(async()=>{
   await abrirObra(withoutLinkScenario());
   expect(container.textContent).toContain('Ana Ativa');
