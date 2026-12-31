@@ -162,6 +162,9 @@ class Processador:
         return self.cofre.pendencias(company)
 
 
+INTERVALO_RODADA_S=300
+
+
 def main():
     parser=argparse.ArgumentParser(description='Emissão e entrega privada de comprovantes')
     parser.add_argument('--uma-vez',action='store_true');args=parser.parse_args()
@@ -184,7 +187,9 @@ def main():
             try:print(json.dumps(processor.rodada()),flush=True)
             except Exception:print('{"situacao":"processamento_indisponivel"}',flush=True)
             if args.uma_vez:break
-            time.sleep(15)
+            # 5 min entre rodadas: a 15 s eram ~280 mil chamadas por mês à produção,
+            # sozinhas acima da cota de processador da Vercel, mesmo sem nada a enviar.
+            time.sleep(INTERVALO_RODADA_S)
     finally:cofre.fechar()
 
 
