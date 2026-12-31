@@ -17,7 +17,7 @@ export const criarPollingAdaptativo = ({
   let ativo = false;
   let rodando = false;
 
-  const proximoIntervalo = () => (documento?.hidden ? ocultoMs : visivelMs);
+  const proximoIntervalo = () => (documento?.hidden ? ocultoMs : (typeof visivelMs === "function" ? visivelMs() : visivelMs));
   const agendarProximo = () => { if (ativo && timer === null) timer = agendar(rodar, proximoIntervalo()); };
 
   async function rodar() {
@@ -29,13 +29,20 @@ export const criarPollingAdaptativo = ({
     agendarProximo();
   }
 
-  const aoMudarVisibilidade = () => {
-    if (!ativo || documento?.hidden) return;
+  const reagendar = () => {
+    if (!ativo || rodando) return;
+    if (timer !== null) { cancelar(timer); timer = null; }
+    agendarProximo();
+  };
+  const atualizarAgora = () => {
+    if (!ativo || rodando || documento?.hidden) return;
     if (timer !== null) { cancelar(timer); timer = null; }
     rodar();
   };
 
+  const aoMudarVisibilidade = atualizarAgora;
   return {
+    atualizarAgora, reagendar,
     iniciar() {
       if (ativo) return;
       ativo = true;

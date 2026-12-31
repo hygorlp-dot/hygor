@@ -88,7 +88,7 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
   const ultimoIdRef = useRef(/** @type {string | null} */ (null));
   const primeiraCargaRef = useRef(true);
   const abertoRef = useRef(false);
-  useEffect(() => { abertoRef.current = aberto; }, [aberto]);
+  const pollingRef = useRef(/** @type {ReturnType<typeof criarPollingAdaptativo>|null} */ (null));
 
   const ehAdmin = currentUser?.role === "admin";
   const usuariosMencionaveis = (usuarios || []).filter(u => u.active !== false && u.id !== currentUser?.id);
@@ -128,12 +128,13 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
     primeiraCargaRef.current = false;
   }, [currentUser?.id, showToast]);
 
-  // 8 s com a aba visível; oculta, 60 s (ver domains/sync/polling.js).
+  // 8 s com chat aberto, 30 s minimizado, 60 s com a aba oculta.
   useEffect(() => {
     if (!currentUser) return undefined;
-    const polling = criarPollingAdaptativo({ tarefa: carregarChat, visivelMs: 8000, ocultoMs: 60000 });
+    const polling = criarPollingAdaptativo({ tarefa: carregarChat, visivelMs: () => abertoRef.current ? 8000 : 30000, ocultoMs: 60000 });
+    pollingRef.current = polling;
     polling.iniciar();
-    return polling.parar;
+    return () => { pollingRef.current = null; polling.parar(); };
   }, [carregarChat, currentUser]);
 
   // Só desce quando chega mensagem nova: a consulta periódica não tira a pessoa do que está lendo.
@@ -154,7 +155,15 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
     return () => clearTimeout(t);
   }, [aberto, mencaoParaAbrirId, mensagens]);
 
-  const abrirPainel = () => { setAberto(true); setNaoLidas(0); setTemMencaoNaoLida(false); };
+  const abrirPainel = () => {
+    const jaAberto = abertoRef.current;
+    abertoRef.current = true; setAberto(true); setNaoLidas(0); setTemMencaoNaoLida(false);
+    if (!jaAberto && !primeiraCargaRef.current) pollingRef.current?.atualizarAgora();
+    else if (!jaAberto) pollingRef.current?.reagendar();
+  };
+  const fecharPainel = () => {
+    abertoRef.current = false; setAberto(false); pollingRef.current?.reagendar();
+  };
   // Outras telas (Comunicação) pedem para abrir a conversa sem duplicar o chat.
   // Ao abrir assim, o foco vai para o campo Mensagem (V-06), para a pessoa já poder escrever.
   const focarMensagem = useRef(false);
@@ -243,7 +252,7 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
   if (!currentUser) return null;
   const tentarDeNovo = <DesignSystemButton variant="secondary" size="sm" onClick={() => { setCarga("carregando"); carregarChat(); }}>Tentar de novo</DesignSystemButton>;
   const launcher=(
-      <DesignSystemButton variant="secondary" size="icon" onClick={() => (aberto ? setAberto(false) : abrirPainel())} title="Comunicação da equipe" aria-label={aberto?"Fechar chat da equipe":"Abrir chat da equipe"} aria-expanded={aberto}
+      <DesignSystemButton variant="secondary" size="icon" onClick={() => (aberto ? fecharPainel() : abrirPainel())} title="Comunicação da equipe" aria-label={aberto?"Fechar chat da equipe":"Abrir chat da equipe"} aria-expanded={aberto}
         className={["arcd-chat-launcher",launcherTarget?"":"arcd-chat-launcher--floating",temMencaoNaoLida?"chat-mention-pulse":""].filter(Boolean).join(" ")}>
         <IconeChat size={20} />
         <span className="app-header-action__label">Chat</span>
@@ -256,7 +265,7 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
       {aberto && (
         <div onKeyDown={e => {
           if (e.key !== "Escape" || e.defaultPrevented) return;
-          setAberto(false);
+          fecharPainel();
           const lancador=/** @type {HTMLElement | null} */ (document.querySelector(".arcd-chat-launcher"));
           // No celular o botão fica dentro de "Mais opções": com o menu fechado, o foco volta ao botão do menu.
           (/** @type {HTMLElement | null} */ (lancador?.closest("details:not([open])")?.querySelector("summary"))||lancador)?.focus();
@@ -281,7 +290,7 @@ export function ChatFlutuante({ currentUser, usuarios, showToast, bottomOffset=2
                 <Ic n="settings" s={16} />
               </button>
             )}
-            <button onClick={() => setAberto(false)} title="Minimizar" aria-label="Minimizar"
+            <button onClick={fecharPainel} title="Minimizar" aria-label="Minimizar"
               style={{ background: "transparent", border: 0, color: WA.headerText, cursor: "pointer", padding: "var(--arcd-space-1)" }}>
               <Ic n="chevron" s={16} />
             </button>
